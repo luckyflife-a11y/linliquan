@@ -28,7 +28,9 @@ async function setupLang() {
   try {
     if (state.lang === 'zh-TW') {
       if (!window.OpenCC || !window.OpenCC.__full) { await loadScript('https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js'); window.OpenCC.__full = true; }
-      conv = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
+      const base = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
+      const fixes = [['鄰裡', '鄰里'], ['👍 贊', '👍 讚']];
+      conv = (s) => { let r = base(s); for (const [a, b] of fixes) r = r.split(a).join(b); return r; };
     } else {
       if (!window.OpenCC) await loadScript('https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/t2cn.js');
       conv = window.OpenCC.Converter({ from: 'tw', to: 'cn' });

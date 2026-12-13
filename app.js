@@ -315,7 +315,7 @@ async function renderOnboard(step = 1, found = null) {
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
     <a class="brand" href="#/"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
-    <div class="ob-bar"><span style="width:${[0, 16, 32, 48, 64, 80, 95][step]}%"></span></div>`;
+    <div class="ob-bar"><span style="width:${[0, 14, 28, 42, 56, 70, 84, 100, 100][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
       <h1>太好了！现在来找你的社区</h1>
@@ -451,7 +451,7 @@ async function renderOnboard(step = 1, found = null) {
     const box = $('#obG'); if (!box) return;
     box.innerHTML = pick.map((g) => groupCard(g, joined.has(g.id))).join('');
     bindJoin(box, joined);
-  } else {
+  } else if (step === 6) {
     const p = state.profile || {};
     let newAvatar = null;
     v.innerHTML = `<div class="ob">${head}
@@ -460,7 +460,7 @@ async function renderOnboard(step = 1, found = null) {
       <div class="row" style="margin:18px 0"><span id="avPrev">${avatar(p, meId(), 'lg')}</span><label class="upload-btn">${icon('photo', 's')}上传头像（可选）<input type="file" id="obAv" accept="image/*"></label></div>
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
       <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
-      <div class="ob-actions"><button class="btn big-r" id="obDone">完成</button></div></div>`;
+      <div class="ob-actions"><button class="btn big-r" id="obDone">继续</button></div></div>`;
     $('#obBack').onclick = () => renderOnboard(5, found);
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
@@ -473,7 +473,51 @@ async function renderOnboard(step = 1, found = null) {
         if (newAvatar) upd.avatar_url = await uploadImage(newAvatar, 400);
         const { error } = await sb.from('linli_profiles').update(upd).eq('id', meId());
         if (error) throw error;
-        await loadProfile(); toast('欢迎加入邻里圈！'); location.hash = '#/';
+        await loadProfile(); renderOnboard(7, found);
+      } catch (e) { toast(zhError(e)); btn.disabled = false; }
+    };
+  } else if (step === 7) {
+    const rules = [['help', '乐于助人', '邻居之间互相帮一把，分享有用的信息和经验，让大家的生活更方便。'],
+      ['chat', '互相尊重', '可以有不同意见，但请好好说话。不骂人、不嘲讽、不人身攻击。'],
+      ['shield', '不伤害他人', '不发虚假信息、骚扰和诈骗内容，不公开别人的住址电话等隐私。'],
+      ['groups', '欢迎所有人', '不管来自哪里、说什么话、有什么背景，每位邻居都值得被友善对待。']];
+    v.innerHTML = `<div class="ob">${head}<h1>最后一件事！让我们一起维护邻里圈的安全和友善</h1>
+      <div class="rules-list">${rules.map(([i, t, d]) => `<div class="rule">${icon(i)}<div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>
+      <p class="small muted">完整内容见 <a href="#/rules" target="_blank" style="text-decoration:underline">社区守则</a>。违反守则的内容可能会被删除。</p>
+      <div class="ob-actions"><button class="btn big-r" id="obOk">我明白了</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(6, found);
+    $('#obOk').onclick = async () => {
+      $('#obOk').disabled = true;
+      await sb.from('linli_profiles').update({ guidelines_accepted_at: new Date().toISOString() }).eq('id', meId());
+      renderOnboard(8, found);
+    };
+  } else {
+    document.body.classList.add('is-intro');
+    const ideas = [['求推荐', '💡', '大家好！我刚搬到这里，想请大家推荐一下附近好吃的餐馆、好用的超市和靠谱的家庭医生。'],
+      ['我的爱好', '🏸', '大家好！平时喜欢打羽毛球和爬山，有同好的邻居欢迎约起来！'],
+      ['我最爱的地方', '💖', '大家好！我最喜欢附近的这个地方：'],
+      ['我家宠物照', '🐶', '大家好！给大家介绍一下我家的毛孩子：']];
+    let img = null;
+    v.innerHTML = `<div class="intro-card">
+      <div class="intro-top"><button class="plain" id="ipSkip">跳过</button><button class="btn" id="ipPost">发布</button></div>
+      <h1>跟邻居打个招呼</h1>
+      <textarea id="ipText" maxlength="2000" placeholder="介绍一下自己吧！不知道写什么？试试下面的提示。"></textarea>
+      <div class="thumbs" id="ipThumb"></div>
+      <div class="ideas"><b>灵感 ✨</b><div class="row" style="margin-top:8px">${ideas.map(([t, e], i) => `<button class="idea" data-i="${i}">${t} ${e}</button>`).join('')}</div></div>
+      <label class="imgbtn" title="添加图片">${icon('photo')}<input type="file" id="ipImg" accept="image/*" hidden></label></div>`;
+    const done = () => { document.body.classList.remove('is-intro'); location.hash = '#/'; route(); };
+    v.querySelectorAll('.idea').forEach((b) => b.onclick = () => { const t = $('#ipText'); t.value = T(ideas[+b.dataset.i][2]); t.focus(); });
+    $('#ipImg').onchange = (e) => { img = e.target.files[0] || null; $('#ipThumb').innerHTML = img ? `<div><img src="${URL.createObjectURL(img)}" alt=""></div>` : ''; };
+    $('#ipSkip').onclick = done;
+    $('#ipPost').onclick = async () => {
+      const content = $('#ipText').value.trim();
+      if (!content) return toast('写一句话打个招呼吧，或者点"跳过"');
+      const btn = $('#ipPost'); btn.disabled = true;
+      try {
+        const image_urls = img ? [await uploadImage(img)] : [];
+        const { error } = await sb.from('linli_posts').insert({ category: '动态', topic: '新邻居', title: `大家好，我是${state.profile?.nickname || '新邻居'} 👋`, content, image_urls, neighborhood: state.profile?.neighborhood || found.hood });
+        if (error) throw error;
+        toast('发布成功，欢迎你！'); done();
       } catch (e) { toast(zhError(e)); btn.disabled = false; }
     };
   }

@@ -331,3 +331,18 @@ textarea{min-height:120px;resize:vertical}
 .ghead{display:flex;gap:16px;align-items:flex-start}
 .ghead h2{margin:0;font-size:22px}
 @media (max-width:760px){.ggrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px}.ghead{flex-wrap:wrap}}
+.rules-list{display:flex;flex-direction:column;gap:22px;margin:8px 0 24px}
+.rule{display:flex;gap:16px;align-items:flex-start}
+.rule svg{width:30px;height:30px;flex:none;margin-top:2px}
+.rule b{font-size:17px}
+.rule p{margin:2px 0 0;color:var(--ink2)}
+.is-intro .layout{background:#eef0f3;min-height:100vh;padding:40px 16px}
+.intro-card{max-width:620px;margin:0 auto;background:#fff;border-radius:12px;padding:24px 26px}
+.intro-top{display:flex;justify-content:flex-end;gap:8px;align-items:center}
+.intro-top .plain{margin:0;padding:8px 14px;font-size:15px}
+.intro-card h1{font-size:22px;margin:10px 0 12px}
+.intro-card textarea{border:none;padding:0;min-height:150px;font-size:17px;outline:none!important;resize:none}
+.ideas{margin-top:20px}
+.idea{border:none;background:var(--hover);border-radius:999px;padding:9px 16px;font-size:15px;font-weight:600;cursor:pointer}
+.idea:hover{background:#e4e7eb}
+.imgbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--hover);margin-top:22px;cursor:pointer}

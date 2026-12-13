@@ -1947,7 +1947,7 @@ async function renderBlocked() {
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
 // ---------- 管理后台 ----------
-const ADMIN_TABS = [['reports', '举报处理'], ['ads', '广告审核'], ['posts', '最新帖子'], ['users', '邻居']];
+const ADMIN_TABS = [['overview', '概览'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理']];
 const TARGET_NAME = { post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
 function targetLink(r) {
   return { post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
@@ -1957,7 +1957,7 @@ async function adminDelete(type, id) {
   if (!t) return { error: { message: '这种内容不能直接删除' } };
   return sb.from(t).delete().eq('id', +id);
 }
-async function renderAdmin(tab = 'reports') {
+async function renderAdmin(tab = 'overview') {
   if (!state.session) { location.hash = '#/login'; return; }
   if (!state.isAdmin) { $('#view').innerHTML = '<div class="card empty">只有管理员才能进入管理后台</div>'; return; }
   const [{ count: openN }, { count: adN }] = await Promise.all([
@@ -2018,11 +2018,82 @@ async function renderAdmin(tab = 'reports') {
       const { error } = await adminDelete('post', el.dataset.id); if (error) return toast(zhError(error)); toast('已删除'); el.remove();
     });
   }
+  if (tab === 'overview') {
+    const { data: users, error } = await sb.rpc('linli_admin_users');
+    if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+    const cnt = async (t) => (await sb.from(t).select('id', { count: 'exact', head: true })).count || 0;
+    const [posts, bizN, events] = await Promise.all([cnt('linli_posts'), cnt('linli_businesses'), cnt('linli_events')]);
+    const week = Date.now() - 7 * 864e5, month = Date.now() - 30 * 864e5;
+    const newW = users.filter((u) => new Date(u.created_at) > week).length;
+    const activeM = users.filter((u) => u.last_sign_in_at && new Date(u.last_sign_in_at) > month).length;
+    const bizUsers = users.filter((u) => u.businesses > 0).length;
+    const regions = {}; users.forEach((u) => { const r = u.neighborhood || '未填写'; regions[r] = (regions[r] || 0) + 1; });
+    const top = Object.entries(regions).sort((a, b) => b[1] - a[1]);
+    const max = top[0]?.[1] || 1;
+    const stat = (n, l, href) => `<a class="ov-stat" ${href ? `href="${href}"` : ''}><b>${n}</b><span>${l}</span></a>`;
+    body.innerHTML = `<div class="ov-grid">${stat(users.length, '注册邻居', '#/admin/users')}${stat(newW, '最近 7 天新加入', '#/admin/users')}${stat(activeM, '30 天内登录过', '')}
+      ${stat(bizUsers, '商家用户', '#/admin/users')}${stat(bizN, '商家页面', '#/admin/biz')}${stat(posts, '帖子', '#/admin/posts')}
+      ${stat(events, '活动', '')}${stat(openN || 0, '待处理举报', '#/admin/reports')}${stat(adN || 0, '待审核广告', '#/admin/ads')}</div>
+      <div class="card ov-card"><b>各社区的邻居人数</b>${top.map(([r, n]) => `<a class="ov-bar" href="#/admin/users" data-r="${esc(r)}"><span>${esc(r)}</span><i style="width:${Math.max(4, n / max * 100)}%"></i><em>${n}</em></a>`).join('')}</div>`;
+    body.querySelectorAll('.ov-bar').forEach((a) => a.onclick = () => sessionStorage.setItem('admRegion', a.dataset.r));
+  }
   if (tab === 'users') {
-    const { data } = await sb.from('linli_profiles').select('id,nickname,neighborhood,created_at,avatar_url').order('created_at', { ascending: false }).limit(100);
-    const { data: reps } = await sb.from('linli_reports').select('target_user').not('target_user', 'is', null);
-    const rc = {}; (reps || []).forEach((r) => { rc[r.target_user] = (rc[r.target_user] || 0) + 1; });
-    body.innerHTML = `<div class="card">${(data || []).map((p) => `<a class="adm-row" href="#/u/${p.id}">${avatar(p, p.id, 'sm')}<div style="flex:1"><b>${esc(p.nickname)}</b><p class="muted small">${esc(p.neighborhood || '')} · ${timeAgo(p.created_at)}加入</p></div>${rc[p.id] ? `<em class="st rejected">被举报 ${rc[p.id]} 次</em>` : ''}</a>`).join('')}</div>`;
+    const { data: users, error } = await sb.rpc('linli_admin_users');
+    if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+    const regions = [...new Set(users.map((u) => u.neighborhood || '未填写'))].sort();
+    const f = { q: '', type: '', region: sessionStorage.getItem('admRegion') || '', status: '' };
+    sessionStorage.removeItem('admRegion');
+    body.innerHTML = `<div class="card adm-filters">
+        <input id="auQ" placeholder="搜索昵称或邮箱">
+        <select id="auType" class="fsel"><option value="">全部类别</option><option value="normal">普通用户</option><option value="biz">商家用户</option><option value="admin">管理员</option></select>
+        <select id="auRegion" class="fsel"><option value="">全部社区</option>${regions.map((r) => `<option ${r === f.region ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+        <select id="auSt" class="fsel"><option value="">全部状态</option><option value="ok">正常</option><option value="banned">已封禁</option><option value="reported">被举报过</option></select>
+      </div>
+      <p class="muted small" id="auCount"></p>
+      <div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>邻居</th><th>邮箱</th><th>社区</th><th>类别</th><th>帖子</th><th>注册时间</th><th>最近登录</th><th>状态</th><th></th></tr></thead><tbody id="auBody"></tbody></table></div>
+      <p class="muted small">为了保护隐私，这里只显示邻居所在的社区，不显示具体门牌地址。</p>`;
+    const d = (t) => t ? new Date(t).toLocaleDateString('zh-CN') : '—';
+    const draw = () => {
+      const q = f.q.toLowerCase();
+      const list = users.filter((u) => (!q || (u.nickname || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q))
+        && (!f.type || (f.type === 'biz' ? u.businesses > 0 : f.type === 'admin' ? u.is_admin : u.businesses == 0))
+        && (!f.region || (u.neighborhood || '未填写') === f.region)
+        && (!f.status || (f.status === 'banned' ? u.banned_at : f.status === 'reported' ? u.reports > 0 : !u.banned_at)));
+      $('#auCount').textContent = T(`共 ${list.length} 位邻居`);
+      $('#auBody').innerHTML = list.map((u) => `<tr data-id="${u.id}" class="${u.banned_at ? 'banned' : ''}">
+        <td><a class="au-name" href="#/u/${u.id}">${avatar(u, u.id, 'sm')}<b>${esc(u.nickname)}</b></a></td>
+        <td class="small">${esc(u.email || '')}</td><td>${esc(u.neighborhood || '未填写')}</td>
+        <td>${u.is_admin ? '<em class="st">管理员</em> ' : ''}${u.businesses > 0 ? `<em class="st active" title="${esc(u.business_names || '')}">商家 ${u.businesses}</em>` : '<span class="muted small">普通用户</span>'}</td>
+        <td>${u.posts}</td><td class="small">${d(u.created_at)}</td><td class="small">${u.last_sign_in_at ? timeAgo(u.last_sign_in_at) : '—'}</td>
+        <td>${u.banned_at ? `<em class="st rejected" title="${esc(u.ban_reason || '')}">已封禁</em>` : u.reports ? `<em class="st pending">被举报 ${u.reports}</em>` : '<span class="muted small">正常</span>'}</td>
+        <td>${u.is_admin ? '' : `<button class="btn small ${u.banned_at ? '' : 'gray'}" data-ban="${u.banned_at ? 0 : 1}">${u.banned_at ? '解封' : '封禁'}</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">没有符合条件的邻居</td></tr>';
+      $('#auBody').querySelectorAll('[data-ban]').forEach((b) => b.onclick = async () => {
+        const uid = b.closest('tr').dataset.id, ban = b.dataset.ban === '1';
+        let reason = null;
+        if (ban) { reason = prompt(T('封禁原因（对方发帖、留言、私信都会被禁止）：'), T('违反社区守则')); if (reason === null) return; }
+        const { error: e } = await sb.rpc('linli_admin_set_ban', { target: uid, banned: ban, reason });
+        if (e) return toast(zhError(e));
+        const u = users.find((x) => x.id === uid); u.banned_at = ban ? new Date().toISOString() : null; u.ban_reason = reason;
+        toast(ban ? '已封禁' : '已解封'); draw();
+      });
+    };
+    $('#auQ').oninput = () => { f.q = $('#auQ').value.trim(); draw(); };
+    $('#auType').onchange = () => { f.type = $('#auType').value; draw(); };
+    $('#auRegion').onchange = () => { f.region = $('#auRegion').value; draw(); };
+    $('#auSt').onchange = () => { f.status = $('#auSt').value; draw(); };
+    draw();
+  }
+  if (tab === 'biz') {
+    const { data } = await sb.from('linli_businesses').select('id,name,categories,category,neighborhood,phone,views,created_at,owner_id,linli_profiles!linli_businesses_owner_id_fkey(nickname),linli_business_faves(count)').order('created_at', { ascending: false }).limit(200);
+    body.innerHTML = `<div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>商家</th><th>类别</th><th>社区</th><th>店主</th><th>浏览</th><th>收藏</th><th>创建时间</th><th></th></tr></thead><tbody>
+      ${(data || []).map((b) => `<tr data-id="${b.id}"><td><a href="#/b/${b.id}"><b>${esc(b.name)}</b></a></td><td class="small">${esc((b.categories?.length ? b.categories.slice(0, 2) : [b.category || '']).join('、'))}</td>
+        <td>${esc(b.neighborhood || '')}</td><td><a href="#/u/${b.owner_id}">${esc(b.linli_profiles?.nickname || '')}</a></td><td>${b.views}</td><td>${b.linli_business_faves?.[0]?.count || 0}</td>
+        <td class="small">${new Date(b.created_at).toLocaleDateString('zh-CN')}</td><td><button class="btn small danger" data-del>删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">还没有商家</td></tr>'}</tbody></table></div>`;
+    body.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+      if (!confirm(T('确定删除这个商家页面吗？删除后不能恢复。'))) return;
+      const tr = b.closest('tr'); const { error } = await adminDelete('business', tr.dataset.id);
+      if (error) return toast(zhError(error)); toast('已删除'); tr.remove();
+    });
   }
 }
 
@@ -2036,7 +2107,7 @@ function route() {
   const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules', '/reset'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
-  document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h) || h.startsWith('/messages'));
+  document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h) || h.startsWith('/messages') || h.startsWith('/admin'));
   document.body.classList.toggle('is-bizland', h === '/business');
   if (onboard) return renderOnboard(1);
   if (state.session && sessionStorage.getItem('afterLogin')) { const t = sessionStorage.getItem('afterLogin'); sessionStorage.removeItem('afterLogin'); location.hash = '#' + t; return; }
@@ -2047,7 +2118,7 @@ function route() {
   if (h === '/blocked') return renderBlocked();
   if (h === '/forgot') return renderForgot();
   if (h === '/reset') return renderReset();
-  if (h === '/admin' || h.startsWith('/admin/')) return renderAdmin(h.slice(7) || 'reports');
+  if (h === '/admin' || h.startsWith('/admin/')) return renderAdmin(h.slice(7) || 'overview');
   if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
   if (h === '/groups') return renderGroups();

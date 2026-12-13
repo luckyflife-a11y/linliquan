@@ -807,3 +807,17 @@ body.wide .rightbar{display:none}
 @media (max-width:760px){.adm-ad{flex-direction:column}.adm-ad-prev{width:100%;flex:none}}
 .forgot-line{text-align:center;margin:10px 0 0;font-size:14px}.forgot-line a,.forgot-a{color:#2f6fde}
 .okbox{margin-top:14px;padding:12px 14px;background:#eef6ee;border:1px solid #cfe6cf;border-radius:10px;font-size:14px;line-height:1.6}
+/* ===== 管理后台：概览、用户管理 ===== */
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.ov-stat{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px;color:inherit}
+.ov-stat b{font-size:26px}.ov-stat span{font-size:13px;color:#6b7280}
+a.ov-stat[href]:hover{border-color:#2f6fde}
+.ov-card{padding:16px}.ov-bar{display:grid;grid-template-columns:150px 1fr 40px;gap:10px;align-items:center;padding:6px 0;font-size:14px;color:inherit}
+.ov-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ov-bar i{height:10px;background:#2f6fde;border-radius:6px;display:block}.ov-bar em{font-style:normal;text-align:right;color:#6b7280}
+.adm-filters{display:flex;gap:8px;flex-wrap:wrap;padding:12px}.adm-filters input{flex:1;min-width:180px;margin:0}
+.adm-table-wrap{padding:0;overflow-x:auto}
+.adm-table{width:100%;border-collapse:collapse;font-size:14px}
+.adm-table th{text-align:left;font-weight:600;color:#6b7280;font-size:12px;padding:10px;border-bottom:1px solid #e3e6ea;white-space:nowrap;background:#fafbfc}
+.adm-table td{padding:8px 10px;border-bottom:1px solid #f0f1f3;vertical-align:middle;white-space:nowrap}
+.adm-table tr.banned td{background:#fff6f6}
+.au-name{display:flex;align-items:center;gap:8px}

@@ -159,6 +159,7 @@ const ICONS = {
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>',
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   locate: '<path d="M21 3L3 10.5l8 2.5 2.5 8z"/>',
@@ -289,12 +290,18 @@ async function renderLanding() {
 
 // ================= 新用户引导：找社区 → 填昵称 =================
 const NOMI = 'https://nominatim.openstreetmap.org';
+function wxText(c) {
+  if (c === 0) return '晴'; if (c <= 2) return '大致晴朗'; if (c === 3) return '多云'; if (c <= 48) return '有雾';
+  if (c <= 57) return '毛毛雨'; if (c <= 67) return '下雨'; if (c <= 77) return '下雪'; if (c <= 82) return '阵雨'; if (c <= 86) return '阵雪'; return '雷雨';
+}
+function wxIcon(c) { return c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '❄️' : c <= 82 ? '🌦️' : c <= 86 ? '🌨️' : '⛈️'; }
 function hoodFrom(addr = {}) {
   const local = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || addr.village || addr.town;
   const city = addr.city || addr.town || addr.municipality || addr.county || '';
   return (local && local !== city ? local : city || local || '').slice(0, 40);
 }
 const PROV = { Ontario: 'ON', Quebec: 'QC', Québec: 'QC', 'British Columbia': 'BC', Alberta: 'AB', Manitoba: 'MB', Saskatchewan: 'SK', 'Nova Scotia': 'NS', 'New Brunswick': 'NB', 'Newfoundland and Labrador': 'NL', 'Prince Edward Island': 'PE', Yukon: 'YT', 'Northwest Territories': 'NT', Nunavut: 'NU' };
+function streetOf(r) { const a = r.address || {}; return [a.house_number, a.road].filter(Boolean).join(' ') || r.name || ''; }
 function shortAddr(r) {
   const a = r.address || {};
   const road = (a.road || '').replace(/ Street$/, ' St').replace(/ Avenue$/, ' Ave').replace(/ Road$/, ' Rd').replace(/ Drive$/, ' Dr').replace(/ Boulevard$/, ' Blvd').replace(/ Crescent$/, ' Cres').replace(/ Court$/, ' Crt');
@@ -306,7 +313,7 @@ function renderOnboard(step = 1, found = null) {
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
     <a class="brand" href="#/"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
-    <div class="ob-bar"><span style="width:${step === 1 ? 45 : 90}%"></span></div>`;
+    <div class="ob-bar"><span style="width:${[0, 35, 65, 90][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
       <h1>太好了！现在来找你的社区</h1>
@@ -339,8 +346,8 @@ function renderOnboard(step = 1, found = null) {
       navigator.geolocation.getCurrentPosition(async (pos) => {
         try {
           const r = await fetch(`${NOMI}/reverse?format=jsonv2&addressdetails=1&accept-language=en&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`).then((x) => x.json());
-          chosen = { hood: hoodFrom(r.address), label: shortAddr(r) };
-          $('#obAddr').value = shortAddr(r);
+          chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: pos.coords.latitude, lon: pos.coords.longitude, street: streetOf(r) };
+          $('#obAddr').value = shortAddr(r); setErr(false);
           showFound();
         } catch { toast('定位查询失败，请手动输入地址'); }
         modal.classList.remove('show'); $('#useLoc').disabled = false;
@@ -363,7 +370,7 @@ function renderOnboard(step = 1, found = null) {
         box.hidden = !results.length;
         box.querySelectorAll('button').forEach((b) => b.onclick = () => {
           const r = results[+b.dataset.i];
-          chosen = { hood: hoodFrom(r.address), label: shortAddr(r) };
+          chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: +r.lat, lon: +r.lon, street: streetOf(r) };
           $('#obAddr').value = shortAddr(r); box.hidden = true; setErr(false); showFound();
         });
       }, 700);
@@ -378,6 +385,37 @@ function renderOnboard(step = 1, found = null) {
       }
       renderOnboard(2, chosen);
     };
+  } else if (step === 2) {
+    v.innerHTML = `<div class="ob">${head}
+      <h1>你的社区找到了！来看看 ${esc(found.hood)}</h1>
+      <div class="pk-grid">
+        <div class="pk map" id="pkMap"><div class="pin">${icon('check', 's')}${esc(found.street || found.hood)}</div><span class="osm">© OpenStreetMap</span></div>
+        <div class="pk"><div class="num" id="pkTemp">…</div><div class="muted" id="pkWx">天气</div></div>
+        <div class="pk"><div class="num" id="pkN">…</div><div class="muted">位邻居</div></div>
+        <div class="pk wide">${icon('chat')}<b id="pkP">…</b><div class="muted">来自邻居的动态和讨论</div></div>
+      </div>
+      <div class="ob-actions"><button class="btn big-r" id="obNext2">继续</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(1, found);
+    $('#obNext2').onclick = () => renderOnboard(3, found);
+    if (found.lat != null) {
+      const z = 16, n = 2 ** z, lat = found.lat * Math.PI / 180;
+      const fx = (found.lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n;
+      const tx = Math.floor(fx), ty = Math.floor(fy), ox = (fx - tx) * 256, oy = (fy - ty) * 256;
+      const m = $('#pkMap'); const W = m.clientWidth, H = m.clientHeight;
+      let tiles = '';
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++)
+        tiles += `<img src="https://tile.openstreetmap.org/${z}/${tx + dx}/${ty + dy}.png" alt="" style="left:${W / 2 - ox + dx * 256}px;top:${H / 2 - oy + dy * 256}px">`;
+      m.insertAdjacentHTML('afterbegin', `<div class="tiles">${tiles}</div>`);
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${found.lat}&longitude=${found.lon}&current=temperature_2m,weather_code`).then((x) => x.json()).then((w) => {
+        const c = w.current || {};
+        $('#pkTemp').textContent = Math.round(c.temperature_2m) + '°C ' + wxIcon(c.weather_code);
+        $('#pkWx').textContent = T(wxText(c.weather_code));
+      }).catch(() => { $('#pkTemp').textContent = '—'; });
+    } else { $('#pkTemp').textContent = '—'; }
+    sb.from('linli_profiles').select('id', { count: 'exact', head: true }).eq('neighborhood', found.hood).then(({ count }) => { $('#pkN').textContent = (count || 0) + 1; });
+    sb.from('linli_posts').select('id', { count: 'exact', head: true }).eq('neighborhood', found.hood).then(({ count }) => {
+      $('#pkP').textContent = T(count ? `${count >= 9 ? '9+' : count} 条最新帖子` : '成为第一个发帖的邻居');
+    });
   } else {
     const p = state.profile || {};
     let newAvatar = null;
@@ -388,7 +426,7 @@ function renderOnboard(step = 1, found = null) {
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
       <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">完成</button></div></div>`;
-    $('#obBack').onclick = () => renderOnboard(1, found);
+    $('#obBack').onclick = () => renderOnboard(2, found);
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
       const nickname = $('#obNick').value.trim(), neighborhood = $('#obHood').value.trim();

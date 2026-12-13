@@ -316,6 +316,7 @@ function shortAddr(r) {
   return [line || r.name, a.city || a.town || a.village || a.municipality, PROV[a.state] || a.state].filter(Boolean).join(', ');
 }
 async function renderOnboard(step = 1, found = null) {
+  sessionStorage.removeItem('newUser');
   if (!state.session) { location.hash = '#/'; return; }
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>

@@ -159,6 +159,7 @@ const ICONS = {
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   locate: '<path d="M21 3L3 10.5l8 2.5 2.5 8z"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
@@ -293,10 +294,12 @@ function hoodFrom(addr = {}) {
   const city = addr.city || addr.town || addr.municipality || addr.county || '';
   return (local && local !== city ? local : city || local || '').slice(0, 40);
 }
+const PROV = { Ontario: 'ON', Quebec: 'QC', Québec: 'QC', 'British Columbia': 'BC', Alberta: 'AB', Manitoba: 'MB', Saskatchewan: 'SK', 'Nova Scotia': 'NS', 'New Brunswick': 'NB', 'Newfoundland and Labrador': 'NL', 'Prince Edward Island': 'PE', Yukon: 'YT', 'Northwest Territories': 'NT', Nunavut: 'NU' };
 function shortAddr(r) {
   const a = r.address || {};
-  const line = [a.house_number, a.road].filter(Boolean).join(' ');
-  return [line || r.name, a.city || a.town || a.village, a.state].filter(Boolean).join(', ');
+  const road = (a.road || '').replace(/ Street$/, ' St').replace(/ Avenue$/, ' Ave').replace(/ Road$/, ' Rd').replace(/ Drive$/, ' Dr').replace(/ Boulevard$/, ' Blvd').replace(/ Crescent$/, ' Cres').replace(/ Court$/, ' Crt');
+  const line = [a.house_number, road].filter(Boolean).join(' ');
+  return [line || r.name, a.city || a.town || a.village || a.municipality, PROV[a.state] || a.state].filter(Boolean).join(', ');
 }
 function renderOnboard(step = 1, found = null) {
   if (!state.session) { location.hash = '#/'; return; }
@@ -307,9 +310,10 @@ function renderOnboard(step = 1, found = null) {
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
       <h1>太好了！现在来找你的社区</h1>
-      <div class="ob-field"><input type="text" id="obAddr" placeholder="门牌号和街道名" autocomplete="street-address">
+      <div class="ob-field" id="obWrap"><input type="text" id="obAddr" placeholder=" " autocomplete="street-address"><label for="obAddr">门牌号和街道名</label>
         <button class="ob-loc" id="obLoc" title="使用当前位置" aria-label="使用当前位置">${icon('locate')}</button>
         <div class="ob-sug" id="obSug" hidden></div></div>
+      <p class="ob-err" id="obErr" hidden>${icon('warn', 's')}请从下拉列表中选择有效地址</p>
       <p class="ob-note">${icon('shield', 's')}<span>你的地址只用来找到你所在的社区，不会显示给其他邻居。我们只保存社区名称。</span></p>
       <div id="obFound"></div>
       <div class="ob-actions"><button class="btn big-r" id="obNext">继续</button></div>
@@ -319,6 +323,7 @@ function renderOnboard(step = 1, found = null) {
         <button class="btn dark wide" id="useLoc">使用当前位置 ${icon('locate', 's')}</button>
         <button class="plain wide" id="typeAddr">手动输入地址</button></div></div></div>`;
     let chosen = found;
+    const setErr = (on) => { $('#obErr').hidden = !on; $('#obWrap').classList.toggle('err', on); };
     const showFound = () => {
       $('#obFound').innerHTML = chosen ? `<div class="ob-found">${icon('pin', 's')}<div>找到你的社区：<b>${esc(chosen.hood)}</b><div class="small muted">${esc(chosen.label)}</div></div></div>` : '';
     };
@@ -347,7 +352,7 @@ function renderOnboard(step = 1, found = null) {
       return r || [];
     };
     $('#obAddr').oninput = (e) => {
-      chosen = null; showFound();
+      chosen = null; showFound(); setErr(false);
       clearTimeout(t);
       const q = e.target.value.trim();
       if (q.length < 4) { $('#obSug').hidden = true; return; }
@@ -359,21 +364,17 @@ function renderOnboard(step = 1, found = null) {
         box.querySelectorAll('button').forEach((b) => b.onclick = () => {
           const r = results[+b.dataset.i];
           chosen = { hood: hoodFrom(r.address), label: shortAddr(r) };
-          $('#obAddr').value = shortAddr(r); box.hidden = true; showFound();
+          $('#obAddr').value = shortAddr(r); box.hidden = true; setErr(false); showFound();
         });
       }, 700);
     };
     $('#obNext').onclick = async () => {
-      const q = $('#obAddr').value.trim();
-      if (!chosen) {
-        if (q.length < 3) return toast('请输入你的地址，或使用当前位置');
-        $('#obNext').disabled = true;
-        const r = (await search(q))[0];
-        $('#obNext').disabled = false;
-        if (!r) return toast('没找到这个地址，请检查一下或换个写法');
-        chosen = { hood: hoodFrom(r.address), label: shortAddr(r) }; showFound();
-        if (!chosen.hood) return toast('没找到这个地址所在的社区');
-        return toast('请确认社区后再点继续');
+      if (!chosen || !chosen.hood) {
+        setErr(true);
+        const q = $('#obAddr').value.trim();
+        if (q.length >= 4) $('#obAddr').dispatchEvent(new Event('input'));
+        $('#obErr').hidden = false; $('#obWrap').classList.add('err');
+        return;
       }
       renderOnboard(2, chosen);
     };

@@ -346,3 +346,93 @@ textarea{min-height:120px;resize:vertical}
 .idea{border:none;background:var(--hover);border-radius:999px;padding:9px 16px;font-size:15px;font-weight:600;cursor:pointer}
 .idea:hover{background:#e4e7eb}
 .imgbtn{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--hover);margin-top:22px;cursor:pointer}
+
+/* ===== 主页面第三版：贴近参考布局 ===== */
+.topbar{border-bottom:none}
+.topbar-inner,.layout{max-width:1500px;display:grid;grid-template-columns:260px minmax(0,620px) 300px;justify-content:space-between;column-gap:28px}
+.topbar-inner{height:64px;padding:0 24px}
+.layout{padding:6px 24px 40px;align-items:start}
+.topbar-inner .search{max-width:none;grid-column:2}
+.topbar-inner .usernav{grid-column:3;justify-self:end}
+.search input{background:#fff;border:1px solid #cfd3d8;padding:10px 16px 10px 42px;font-size:16px}
+.iconbtn.round{background:var(--hover);width:42px;height:42px}
+.iconbtn.round:hover{background:#e4e7eb}
+.me-wrap,.more-wrap{position:relative}
+.me-btn{display:flex;align-items:center;background:none;border:none;cursor:pointer;padding:0;position:relative}
+.me-btn .avatar{width:42px;height:42px}
+.me-btn .caret{position:absolute;right:-4px;bottom:-2px;background:#fff;border-radius:50%;width:18px;height:18px;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.me-btn .caret svg{width:12px;height:12px}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);min-width:180px;padding:6px;z-index:40}
+.menu[hidden]{display:none}
+.menu a,.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:8px;background:none;border:none;font-size:15px;cursor:pointer;color:var(--ink);text-align:left}
+.menu a:hover,.menu button:hover{background:var(--hover)}
+/* 左侧菜单 */
+.leftnav{height:calc(100vh - 90px);display:flex;flex-direction:column;justify-content:space-between}
+.nav-item{gap:16px;padding:11px 12px;font-size:17px;color:var(--ink);font-weight:500}
+.nav-item svg{width:26px;height:26px}
+.nav-item.on{background:none;font-weight:800}
+.nav-item.on svg{fill:currentColor;fill-opacity:.12}
+.nav-item:hover{background:var(--hover)}
+.nav-item em.soon{font-style:normal;margin-left:auto;font-size:11px;color:var(--muted)}
+.nav-post{margin-top:14px;padding:12px;font-size:16px;width:86%}
+.nav-foot{display:flex;flex-direction:column;gap:8px;padding:0 12px 6px;font-size:15px}
+.nav-foot a:hover{text-decoration:underline}
+/* 中间 */
+.composer2{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.composer2 .fake{flex:1;background:var(--hover);border-radius:999px;padding:11px 18px;color:var(--muted);font-size:16px}
+.composer2 .fake:hover{background:#e8ebee}
+.fchips{display:flex;gap:8px;margin:16px 0 14px}
+.fchip{background:#fff;border:1px solid #cfd3d8;border-radius:8px;padding:6px 12px;font-size:14px;font-weight:700;cursor:pointer;color:var(--ink)}
+.fchip.on{border:2px solid var(--ink);padding:5px 11px}
+.post{padding:16px 0 6px;overflow:hidden}
+.post>*:not(.carousel){margin-left:16px;margin-right:16px}
+.post-meta{font-size:13px}
+.post-meta b{font-size:15px}
+svg.i.xs{width:13px;height:13px;vertical-align:-2px;stroke-width:1.8}
+.iconbtn.more{width:36px;height:36px}
+.tags{margin:0 0 4px}
+.tags .tag{margin:0 6px 0 0}
+.ptitle{display:block;font-weight:700;font-size:16px;margin:2px 0 2px}
+.ptitle:hover{text-decoration:underline}
+.body-wrap{position:relative}
+.post .body{color:var(--ink);font-size:16px}
+.post .body.clip{-webkit-line-clamp:2}
+.seemore{display:block;margin-left:auto;background:none;border:none;font-weight:700;font-size:15px;cursor:pointer;color:var(--ink);padding:0}
+.carousel{position:relative;margin-top:12px}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.track img{flex:0 0 100%;width:100%;max-height:520px;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:start;cursor:zoom-in;background:var(--hover)}
+.cnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:none;background:rgba(20,22,26,.6);color:#fff;cursor:pointer;display:grid;place-items:center}
+.cnav.prev{left:10px}.cnav.next{right:10px}
+.ccount{position:absolute;right:10px;top:10px;background:rgba(20,22,26,.6);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px}
+.actions{border-top:none;align-items:center;gap:6px;padding:10px 0 6px}
+.act{flex:none;width:auto;min-width:42px;height:42px;padding:0 10px;border-radius:999px;background:var(--hover);color:var(--ink);gap:6px}
+.act:hover{background:#e4e7eb}
+.act.on{background:#fdecec;color:var(--red)}
+.act .em{font-size:20px}
+.act.share{margin-left:auto}
+.actions .rs{font-size:13px;color:var(--muted);margin-left:4px}
+.picker{bottom:54px}
+/* 右侧 */
+.side-card{padding:0;overflow:hidden}
+.hood-row{display:flex;gap:12px;align-items:center;padding:16px}
+.hood-row .dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none;background:radial-gradient(circle,var(--brand) 0 6px,transparent 7px)}
+.hood-row b{font-size:17px}
+.side-link{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-top:1px solid var(--line);font-weight:700;font-size:15px}
+.side-link:hover{background:var(--hover)}
+.promo img{display:block;width:calc(100% - 32px);margin:16px 16px 0;aspect-ratio:3/2;object-fit:cover;border-radius:6px}
+.promo-in{padding:14px 16px}
+.promo-in b{font-size:17px}
+.promo-in p{margin:6px 0 0;color:var(--ink2)}
+.footlinks a:hover{text-decoration:underline}
+@media (max-width:1180px){
+  .topbar-inner,.layout{grid-template-columns:220px minmax(0,1fr)}
+  .topbar-inner .usernav{grid-column:3}
+  .topbar-inner{grid-template-columns:220px minmax(0,1fr) auto}
+}
+@media (max-width:760px){
+  .topbar-inner{grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;padding:0 12px}
+  .layout{display:block;padding:0 0 84px}
+  .leftnav{display:none}
+  .post>*:not(.carousel){margin-left:14px;margin-right:14px}
+}

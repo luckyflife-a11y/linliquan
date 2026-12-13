@@ -1206,7 +1206,7 @@ async function renderBizAds(id) {
   const { data } = await sb.from('linli_campaigns').select('*').eq('business_id', id).order('created_at', { ascending: false });
   const st = { draft: '草稿', active: '投放中', paused: '已暂停', ended: '已结束' };
   $('#view').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 class="page-title" style="margin:0">广告</h2><a class="btn" href="#/ba/${id}/ads/new">${icon('plus', 's')} 创建推广活动</a></div>
-    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<div class="camp-row"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></div>`).join('')
+    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<a class="camp-row" href="#/ba/${id}/ads/${c.id}/ad"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></a>`).join('')
       : '<div class="empty">还没有推广活动。创建一个，让附近的邻居认识你。</div>'}</div>`;
 }
 async function renderBizCampaign(id) {
@@ -1225,11 +1225,80 @@ async function renderBizCampaign(id) {
   document.querySelectorAll('.obj').forEach((x) => x.onclick = () => { obj = x.dataset.k; document.querySelectorAll('.obj').forEach((y) => y.classList.toggle('on', y === x)); });
   $('#cNext').onclick = async () => {
     const btn = $('#cNext'); btn.disabled = true;
-    const { error } = await sb.from('linli_campaigns').insert({ business_id: id, name: $('#cName').value.trim() || null, special_category: $('#cSpecial').checked, objective: obj });
+    const { data, error } = await sb.from('linli_campaigns').insert({ business_id: id, name: $('#cName').value.trim() || null, special_category: $('#cSpecial').checked, objective: obj }).select('id').single();
     if (error) { toast(zhError(error)); btn.disabled = false; return; }
-    $('#view').innerHTML = `<div class="card soon-box">${icon('mega')}<h2>推广活动已保存为草稿</h2>
-      <p class="muted">下一步是设置预算和付款，这部分还在准备中，开通后就能正式投放。</p>
-      <a class="btn" href="#/ba/${id}/ads">查看我的推广活动</a></div>`;
+    location.hash = `#/ba/${id}/ads/${data.id}/ad`;
+  };
+}
+function adTemplates(b) {
+  const cat = (b.categories?.[0] || b.category || '本地服务');
+  const hood = b.neighborhood || '附近';
+  return {
+    h: [`${hood}邻居身边的${cat}`, `${b.name}：认真做好每一单`, `${hood}的老字号${cat}，欢迎邻居来坐坐`],
+    d: [`我们是${hood}的${b.name}，专注${cat}。价格实在、服务贴心，邻居推荐的邻居优先安排。有问题可以直接私信或打电话问我们！`,
+      `${b.name}为${hood}一带的街坊邻居提供${cat}服务。第一次光顾的邻居请提一下"邻里圈"，我们会给你一份小惊喜。`],
+  };
+}
+function adPreview(b, c) {
+  const cta = { message: '发私信给我们', call: '打电话给我们', website: '访问我们的网站' }[c.cta || 'message'];
+  return `<div class="adp"><div class="adp-top"><span class="avatar sm biz-av">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : icon('store', 's')}</span>
+      <div><b>${esc(b.name)}</b><span>赞助</span></div>${icon('dots', 's')}</div>
+    <b class="adp-h">${esc(c.headline || '标题')}</b><p class="adp-b">${esc(c.body || '正文内容')}</p>
+    <div class="adp-img">${c.image_url ? `<img src="${esc(c.image_url)}" alt="">` : icon('photo')}</div>
+    <div class="adp-cta">${cta}${icon('right', 's')}</div></div>`;
+}
+async function renderBizAd(id, cid) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  const { data: c } = await sb.from('linli_campaigns').select('*').eq('id', cid).eq('business_id', id).maybeSingle();
+  if (!c) { $('#view').innerHTML = '<div class="card empty">找不到这个推广活动</div>'; return; }
+  const { data: older } = await sb.from('linli_campaigns').select('id,name,headline,body,image_url,cta').eq('business_id', id).neq('id', cid).not('headline', 'is', null).order('created_at', { ascending: false }).limit(10);
+  const tpl = adTemplates(b); let ti = 0, di = 0, file = null;
+  const cur = { headline: c.headline || '', body: c.body || '', image_url: c.image_url || '', cta: c.cta || 'message' };
+  $('#view').innerHTML = `<div class="crumb-row"><a class="crumb plain-c" href="#/ba/${id}/ads">推广活动</a> ${icon('right', 's')} <span class="crumb">广告</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 14px"><h2 class="page-title big" style="margin:0">创建广告</h2>
+      ${older?.length ? `<select class="btn gray load-old" id="adLoad"><option value="">载入已有素材</option>${older.map((o) => `<option value="${o.id}">${esc(o.headline)}</option>`).join('')}</select>` : ''}</div>
+    <a class="card camp-card adv" href="#/b/${id}/edit"><div><b class="camp-h">广告主信息</b><p><b>广告主名称：</b>${esc(b.name)}</p><p><b>头像：</b>${b.cover_url ? '商家封面照片' : '默认头像'}</p></div>${icon('right')}</a>
+    <div class="card camp-card"><div class="row" style="justify-content:space-between;align-items:center"><b class="camp-h">广告内容</b><button class="btn gray small" id="adAll" type="button">✨ 一键帮我写</button></div>
+      <label class="ad-l">标题 <span class="info" title="一句简短有力的话，让邻居一眼知道你是做什么的。">i</span></label>
+      <input id="adH" maxlength="70" placeholder="简短、清楚地说明你的特色" value="${esc(cur.headline)}"><div class="cnt"><span id="adHc">0</span>/70</div>
+      <button class="ai-link" id="adHw" type="button">✨ 帮我写一个</button>
+      <label class="ad-l">描述 <span class="info" title="用 1 到 3 句话介绍你提供什么。">i</span></label>
+      <textarea id="adB" maxlength="1700" placeholder="用 1 到 3 句话介绍你提供的服务">${esc(cur.body)}</textarea><div class="cnt"><span id="adBc">0</span>/1700</div>
+      <button class="ai-link" id="adBw" type="button">✨ 帮我写一段</button>
+      <label class="ad-l">图片</label><label class="bz-photo ad-ph" id="adPh">${cur.image_url ? `<img src="${esc(cur.image_url)}" alt="">` : `${icon('photo')}<span>上传广告图片（建议横图）</span>`}<input type="file" id="adImg" accept="image/*" hidden></label>
+      <label class="ad-l">按钮</label><select id="adCta"><option value="message">发私信给我们</option><option value="call" ${cur.cta === 'call' ? 'selected' : ''}>打电话给我们</option><option value="website" ${cur.cta === 'website' ? 'selected' : ''}>访问我们的网站</option></select></div>
+    <div class="row ad-foot"><a class="btn gray big-r" href="#/ba/${id}/ads">返回</a><button class="btn dark big-r" id="adNext">下一步</button></div>`;
+  $('#rightbar').innerHTML = `<div class="card side-card adp-card"><b class="res-h">广告预览</b>
+    <p class="muted small">实际效果可能因设备和位置不同而略有差别。</p>
+    <div class="adp-tabs"><button class="on" data-t="ad" type="button">广告</button><button data-t="msg" type="button">私信</button></div><div id="adPrev"></div></div>`;
+  let tab = 'ad';
+  const draw = () => {
+    $('#adHc').textContent = $('#adH').value.length; $('#adBc').textContent = $('#adB').value.length;
+    cur.headline = $('#adH').value; cur.body = $('#adB').value; cur.cta = $('#adCta').value;
+    $('#adPrev').innerHTML = tab === 'ad' ? adPreview(b, cur) : `<div class="adp msgp"><div class="adp-top"><span class="avatar sm biz-av">${icon('store', 's')}</span><div><b>${esc(b.name)}</b><span>私信</span></div></div>
+      <div class="bubble">你好！看到你在邻里圈的广告「${esc(cur.headline || '标题')}」，想了解一下……</div><p class="muted small">邻居点广告按钮后，会这样给你发私信。</p></div>`;
+  };
+  document.querySelectorAll('.adp-tabs button').forEach((x) => x.onclick = () => { tab = x.dataset.t; document.querySelectorAll('.adp-tabs button').forEach((y) => y.classList.toggle('on', y === x)); draw(); });
+  ['adH', 'adB'].forEach((k) => $('#' + k).oninput = draw); $('#adCta').onchange = draw;
+  $('#adHw').onclick = () => { $('#adH').value = tpl.h[ti++ % tpl.h.length]; draw(); };
+  $('#adBw').onclick = () => { $('#adB').value = tpl.d[di++ % tpl.d.length]; draw(); };
+  $('#adAll').onclick = () => { $('#adHw').click(); $('#adBw').click(); };
+  $('#adImg').onchange = (e) => { file = e.target.files[0] || null; if (file) { cur.image_url = URL.createObjectURL(file); $('#adPh').innerHTML = `<img src="${cur.image_url}" alt="">`; draw(); } };
+  const ld = $('#adLoad'); if (ld) ld.onchange = () => { const o = older.find((x) => x.id === +ld.value); if (!o) return; $('#adH').value = o.headline || ''; $('#adB').value = o.body || ''; $('#adCta').value = o.cta || 'message'; cur.image_url = o.image_url || ''; file = null;
+    $('#adPh').innerHTML = cur.image_url ? `<img src="${esc(cur.image_url)}" alt="">` : `${icon('photo')}<span>上传广告图片（建议横图）</span>`; draw(); toast('已载入'); };
+  draw();
+  $('#adNext').onclick = async () => {
+    if (!$('#adH').value.trim()) return toast('请填写标题');
+    if (!$('#adB').value.trim()) return toast('请填写描述');
+    const btn = $('#adNext'); btn.disabled = true;
+    try {
+      const image_url = file ? await uploadImage(file, 1600) : (cur.image_url && !cur.image_url.startsWith('blob:') ? cur.image_url : null);
+      const { error } = await sb.from('linli_campaigns').update({ headline: $('#adH').value.trim(), body: $('#adB').value.trim(), cta: $('#adCta').value, image_url }).eq('id', cid);
+      if (error) throw error;
+      $('#view').innerHTML = `<div class="card soon-box">${icon('mega')}<h2>广告已保存</h2>
+        <p class="muted">下一步是设置预算和付款，这部分还在准备中，开通后就能正式投放给附近的邻居。</p>
+        <a class="btn" href="#/ba/${id}/ads">查看我的推广活动</a></div>`;
+    } catch (e) { toast(zhError(e)); btn.disabled = false; }
   };
 }
 async function renderBizFeed(id) {
@@ -1257,6 +1326,7 @@ function route() {
   if (h === '/groups') return renderGroups();
   if (h === '/biz/claim') return renderBizClaim();
   if (h.startsWith('/biz/new/')) return renderBizNew(+h.slice(9) || 1);
+  { const a = h.match(/^\/ba\/(\d+)\/ads\/(\d+)\/ad$/); if (a) return renderBizAd(+a[1], +a[2]); }
   { const m = h.match(/^\/ba\/(\d+)(\/ads\/new|\/ads|\/feed)?$/);
     if (m) { const id = +m[1]; return m[2] === '/ads/new' ? renderBizCampaign(id) : m[2] === '/ads' ? renderBizAds(id) : m[2] === '/feed' ? renderBizFeed(id) : renderBizDash(id); } }
   if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);

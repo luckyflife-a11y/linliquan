@@ -620,3 +620,54 @@ svg.i.xs{width:13px;height:13px;vertical-align:-2px;stroke-width:1.8}
 .msgp{padding-bottom:12px}
 .msgp p{padding:0 12px}
 .bubble{background:var(--brand);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 12px;margin:4px 12px 8px 40px;font-size:14px}
+/* 二手市场 */
+.mk-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.mk-head .btn{display:inline-flex;gap:4px;align-items:center}
+.mtabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.mtabs button{background:none;border:none;padding:10px 2px;font-size:15px;cursor:pointer;border-bottom:3px solid transparent;color:var(--ink2)}
+.mtabs button.on{border-color:var(--ink);color:var(--ink);font-weight:700}
+.mfilters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.fsel{height:34px;border:1px solid var(--line);border-radius:999px;padding:0 12px;font-size:14px;background:#fff;cursor:pointer;font-weight:600;color:var(--ink)}
+.plain-link{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.mcard{display:flex;flex-direction:column;font-size:14px}
+.mimg{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#eef0f3;display:grid;place-items:center;color:var(--muted)}
+.mimg img{width:100%;height:100%;object-fit:cover}
+.moff{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;font-style:normal;font-size:12px;border-radius:6px;padding:2px 6px}
+.msold{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,255,255,.6);font-style:normal;font-weight:800;font-size:18px;color:var(--ink)}
+.mprice{margin-top:6px;display:flex;gap:6px;align-items:baseline}
+.mprice s{color:var(--muted);font-size:13px}
+.mtitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmeta{color:var(--muted);font-size:12px}
+.mk-acts{margin:10px 0 4px;align-items:center}
+.sold-tag{background:#333;color:#fff}
+/* 本地好店 */
+.fhero{border-radius:14px;background:center/cover;color:#fff;padding:40px 28px;margin-bottom:14px}
+.fhero h1{font-size:34px;margin:0 0 6px}
+.fhero p{margin:0 0 14px;font-size:16px}
+.fhero .btn{display:inline-flex;gap:4px;align-items:center;background:#fff;color:var(--ink)}
+.frow{margin:16px 0}
+.frow h3{font-size:18px;margin:0 0 10px}
+.ftrack{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.fcard{position:relative;flex:0 0 200px;scroll-snap-align:start}
+.fimg{display:grid;place-items:center;height:150px;border-radius:12px;background:#5b6f8f center/cover;color:#fff;font-size:40px;font-weight:800;position:relative}
+.faward{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);font-style:normal;font-size:12px;border-radius:999px;padding:2px 8px}
+.fheart{position:absolute;right:8px;top:8px;width:34px;height:34px;border-radius:50%;border:none;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;display:grid;place-items:center}
+.fheart.on{background:var(--brand)}
+.finfo{display:flex;flex-direction:column;margin-top:6px;font-size:13px;color:var(--muted)}
+.finfo b{color:var(--ink);font-size:15px}
+.fcount{display:inline-flex;gap:4px;align-items:center;background:var(--brand-soft);color:var(--brand-dark);border-radius:999px;padding:1px 8px;width:max-content;margin-top:4px;font-weight:600}
+.fcount .i{width:12px;height:12px}
+/* 活动 */
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.ecard{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.eimg{aspect-ratio:1;border-radius:10px;overflow:hidden;background:#eef0f3;display:grid;place-items:center;color:var(--muted)}
+.eimg img{width:100%;height:100%;object-fit:cover}
+.eimg .i{width:48px;height:48px}
+.emeta{color:var(--muted);font-size:13px}
+.egoing{width:100%;justify-content:center;margin-top:4px}
+.egoing.on{background:var(--brand-soft);color:var(--brand-dark)}
+.ev-hero{width:100%;max-height:360px;object-fit:cover;display:block}
+.ev-hero.ph{height:200px;display:grid;place-items:center;background:#eef0f3;color:var(--muted)}
+.ev-hero.ph .i{width:56px;height:56px}
+#evPh img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

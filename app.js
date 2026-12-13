@@ -15,7 +15,7 @@ const TOPICS = ['二手买卖', '本地商家', '工作招聘', '本地活动', 
 const TOPIC_CAT = { 二手买卖: '二手', 本地商家: '商家推荐', 美食餐厅: '商家推荐', 装修维修: '商家推荐' };
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
 const COLORS = ['#c8553d', '#4f7c5a', '#3f78a8', '#d9952a', '#8a5a9e', '#2f8f8a'];
-const POST_FIELDS = 'id,category,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
+const POST_FIELDS = 'id,category,sold,orig_price,market_cat,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };
 
@@ -190,7 +190,7 @@ const NAV = [
   { label: '公共服务', icon: 'bank', path: '/t/公共服务' },
   { label: '安全提醒', icon: 'warn', path: '/t/安全提醒' },
   { label: '小组', icon: 'groups', path: '/groups' },
-  { label: '活动', icon: 'events', path: '/soon/活动', soon: true },
+  { label: '活动', icon: 'events', path: '/events' },
 ];
 
 // ================= 页面框架 =================
@@ -760,7 +760,16 @@ async function renderPost(id) {
     `<div class="comments"><div id="clist"></div>${state.session
       ? `<div class="row" style="margin-top:8px;align-items:flex-start">${avatar(state.profile, meId(), 'sm')}<textarea id="ctext" placeholder="写下你的留言…" style="min-height:44px;flex:1"></textarea><button class="btn" id="csend">发送</button></div>`
       : '<p class="muted"><a href="#/login">登录</a> 后可以留言</p>'}
+      ${p.category === '二手' ? `<div class="row mk-acts">${p.sold ? '<span class="tag sold-tag">已售出</span>' : ''}${mine ? `<button class="btn small ${p.sold ? 'gray' : ''}" id="soldBtn">${p.sold ? '重新上架' : '标记为已售出'}</button>` : state.session ? '<button class="btn small gray" id="saveBtn">收藏商品</button><button class="btn small gray" id="dmBtn">私信卖家</button>' : ''}</div>` : ''}
       ${mine ? '<p style="text-align:right;margin:8px 0 4px"><button class="linkbtn" id="delPost">🗑 删除这个帖子</button></p>' : ''}</div></article>`);
+  const sBtn = $('#soldBtn'); if (sBtn) sBtn.onclick = async () => { const { error } = await sb.from('linli_posts').update({ sold: !p.sold }).eq('id', p.id); if (error) toast(zhError(error)); else { toast(p.sold ? '已重新上架' : '已标记为售出'); renderPost(p.id); } };
+  const dBtn = $('#dmBtn'); if (dBtn) dBtn.onclick = () => toast('私信功能即将推出，先在下面留言联系卖家吧');
+  const svBtn = $('#saveBtn'); if (svBtn) {
+    const { data: sv } = await sb.from('linli_saved_posts').select('post_id').eq('post_id', p.id).eq('user_id', meId()).maybeSingle();
+    let saved = !!sv; svBtn.textContent = T(saved ? '✓ 已收藏' : '收藏商品');
+    svBtn.onclick = async () => { const r = saved ? await sb.from('linli_saved_posts').delete().eq('post_id', p.id).eq('user_id', meId()) : await sb.from('linli_saved_posts').insert({ post_id: p.id });
+      if (r.error) return toast(zhError(r.error)); saved = !saved; svBtn.textContent = T(saved ? '✓ 已收藏' : '收藏商品'); toast(saved ? '已收藏，可以在"已收藏"里找到' : '已取消收藏'); };
+  }
   bindPosts(v, [p]);
   if (mine) $('#delPost').onclick = async () => {
     if (!confirm(T('确定删除这个帖子吗？'))) return;
@@ -809,7 +818,9 @@ function renderNew() {
     </div></div>
     <div class="field"><label>话题（可选）</label><select id="ptopic"><option value="">不选</option>${TOPICS.map((t) => `<option ${sessionStorage.getItem('lastTopic') === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label>标题</label><input type="text" id="ptitle" maxlength="100" placeholder="一句话说清楚，比如：出九成新婴儿车"></div>
-    <div class="field" id="priceField"><label>价格（加元，填 0 表示免费送）</label><input type="number" id="pprice" min="0" step="0.01" placeholder="例如 50"></div>
+    <div id="priceField"><div class="field"><label>价格（加元，填 0 表示免费送）</label><input type="number" id="pprice" min="0" step="0.01" placeholder="例如 50"></div>
+      <div class="field"><label>原价（可选，填了会显示"打折"）</label><input type="number" id="porig" min="0" step="0.01" placeholder="例如 80"></div>
+      <div class="field"><label>商品分类</label><select id="pmcat">${MARKET_CATS.map((c) => `<option>${c}</option>`).join('')}</select></div></div>
     <div class="field"><label>内容</label><textarea id="pcontent" maxlength="5000" placeholder="详细说说…"></textarea></div>
     <div class="field"><label>图片（最多 6 张）</label>
       <label class="upload-btn">📷 添加图片<input type="file" id="pfiles" accept="image/*" multiple></label>
@@ -843,7 +854,7 @@ function renderNew() {
       for (let i = 0; i < files.length; i++) { btn.textContent = T(`上传图片 ${i + 1}/${files.length}…`); image_urls.push(await uploadImage(files[i])); }
       btn.textContent = T('发布中…');
       const gid = sessionStorage.getItem('postGroup');
-      const row = { business_id: recBiz ? recBiz.id : null, group_id: gid ? +gid : null, category, topic: $('#ptopic').value || null, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null };
+      const row = { business_id: recBiz ? recBiz.id : null, group_id: gid ? +gid : null, category, topic: $('#ptopic').value || null, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null, orig_price: category === '二手' && $('#porig').value !== '' ? Number($('#porig').value) : null, market_cat: category === '二手' ? $('#pmcat').value : null };
       const { data, error } = await sb.from('linli_posts').insert(row).select('id').single();
       if (error) throw error;
       sessionStorage.removeItem('postGroup'); sessionStorage.removeItem('recBiz');
@@ -1309,6 +1320,213 @@ async function renderBizFeed(id) {
   if (data?.length) bindPosts($('#list'), data);
 }
 
+const BIZ_GROUPS = {"美食饮品": ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩"], "购物": ["中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行"], "家居服务": ["装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控"], "汽车": ["汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾"], "个人护理": ["美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆"], "健康医疗": ["家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理"], "教育培训": ["补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训"], "专业服务": ["地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修"], "休闲娱乐": ["旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"]};
+// ================= 二手与免费 =================
+const MARKET_CATS = ['家具', '家电', '电子数码', '母婴儿童', '服装鞋包', '家居装饰', '厨房用品', '运动户外', '图书文具', '玩具游戏', '汽车配件', '工具园艺', '宠物用品', '房屋出租', '其他'];
+const mk = { tab: 'all', cat: '', free: false, near: false, sort: 'new', max: '', disc: false };
+function marketCard(p) {
+  const img = p.image_urls?.[0];
+  const price = p.price == null ? '' : Number(p.price) === 0 ? '免费' : money(p.price);
+  const disc = p.orig_price != null && p.price != null && Number(p.orig_price) > Number(p.price);
+  return `<a class="mcard ${p.sold ? 'sold' : ''}" href="#/post/${p.id}"><div class="mimg">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span>${icon('photo')}</span>`}
+      ${disc ? `<em class="moff">省 ${money(Number(p.orig_price) - Number(p.price))}</em>` : ''}${p.sold ? '<em class="msold">已售出</em>' : ''}</div>
+    <div class="mprice"><b>${price}</b>${disc ? `<s>${money(p.orig_price)}</s>` : ''}</div>
+    <div class="mtitle">${esc(p.title)}</div><div class="mmeta">${timeAgo(p.created_at)} · ${esc(p.neighborhood || '')}</div></a>`;
+}
+async function renderMarket() {
+  const v = $('#view');
+  const sel = (id, opts, val) => `<select class="fsel" id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${String(val) === String(k) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  v.innerHTML = `<div class="mk-head"><h2 class="page-title" style="margin:0">二手与免费</h2>${state.session ? `<a class="btn" href="#/new" id="mkNew">${icon('plus', 's')} 发布商品</a>` : ''}</div>
+    <div class="mtabs">${[['all', '全部商品'], ['mine', '我的商品'], ['saved', '已收藏']].map(([k, l]) => `<button class="${mk.tab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+    <div class="mfilters">
+      ${sel('fCat', [['', '分类：全部'], ...MARKET_CATS.map((c) => [c, c])], mk.cat)}
+      <button class="fchip ${mk.free ? 'on' : ''}" id="fFree">免费</button>
+      ${sel('fNear', [['', '范围：全部社区'], ['1', '范围：我的社区']], mk.near ? '1' : '')}
+      ${sel('fSort', [['new', '排序：最新'], ['low', '价格从低到高'], ['high', '价格从高到低']], mk.sort)}
+      ${sel('fMax', [['', '价格：不限'], ['20', '$20 以下'], ['50', '$50 以下'], ['100', '$100 以下'], ['500', '$500 以下']], mk.max)}
+      <button class="fchip ${mk.disc ? 'on' : ''}" id="fDisc">打折</button></div>
+    <div id="mgrid" class="mgrid"><p class="muted">加载中…</p></div>`;
+  const mn = $('#mkNew'); if (mn) mn.onclick = () => sessionStorage.setItem('lastCat', '二手');
+  v.querySelectorAll('.mtabs button').forEach((b) => b.onclick = () => {
+    if (b.dataset.t !== 'all' && !state.session) return toast('登录后才能看');
+    mk.tab = b.dataset.t; renderMarket(); });
+  $('#fCat').onchange = (e) => { mk.cat = e.target.value; renderMarket(); };
+  $('#fFree').onclick = () => { mk.free = !mk.free; renderMarket(); };
+  $('#fNear').onchange = (e) => { if (e.target.value && !state.profile) { toast('登录后才能按社区筛选'); e.target.value = ''; return; } mk.near = !!e.target.value; renderMarket(); };
+  $('#fSort').onchange = (e) => { mk.sort = e.target.value; renderMarket(); };
+  $('#fMax').onchange = (e) => { mk.max = e.target.value; renderMarket(); };
+  $('#fDisc').onclick = () => { mk.disc = !mk.disc; renderMarket(); };
+  let q = sb.from('linli_posts').select(POST_FIELDS).eq('category', '二手').limit(120);
+  if (mk.tab === 'mine') q = q.eq('user_id', meId());
+  if (mk.tab === 'saved') {
+    const { data: s } = await sb.from('linli_saved_posts').select('post_id').eq('user_id', meId());
+    q = q.in('id', (s || []).map((r) => r.post_id).concat([-1]));
+  }
+  if (mk.tab === 'all') q = q.eq('sold', false);
+  if (mk.cat) q = q.eq('market_cat', mk.cat);
+  if (mk.free) q = q.eq('price', 0);
+  if (mk.near && state.profile) q = q.eq('neighborhood', state.profile.neighborhood);
+  if (mk.max) q = q.lte('price', Number(mk.max));
+  q = mk.sort === 'low' ? q.order('price', { ascending: true, nullsFirst: false }) : mk.sort === 'high' ? q.order('price', { ascending: false, nullsFirst: false }) : q.order('created_at', { ascending: false });
+  const { data, error } = await q;
+  const g = $('#mgrid'); if (!g) return;
+  if (error) { g.innerHTML = `<div class="empty">${esc(zhError(error))}</div>`; return; }
+  let list = data || [];
+  if (mk.disc) list = list.filter((p) => p.orig_price != null && Number(p.orig_price) > Number(p.price));
+  g.innerHTML = list.length ? list.map(marketCard).join('') : `<div class="empty" style="grid-column:1/-1">${mk.tab === 'saved' ? '还没有收藏的商品' : mk.tab === 'mine' ? '你还没有发布商品' : '没有找到符合条件的商品'}</div>`;
+}
+
+// ================= 本地好店 =================
+const FAVES_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=1400&q=70';
+let favesFilter = '';
+function bizGroupOf(b) {
+  const cats = b.categories?.length ? b.categories : [b.category];
+  for (const [g, l] of Object.entries(BIZ_GROUPS)) if (cats.some((c) => l.includes(c))) return g;
+  return '其他';
+}
+function faveCard(b) {
+  const faved = b.linli_business_faves?.some((f) => f.user_id === meId());
+  const n = b.linli_business_faves?.length || 0;
+  return `<div class="fcard"><a href="#/b/${b.id}" class="fimg" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>${b.cover_url ? '' : `<span>${esc(b.name.slice(0, 1))}</span>`}
+      ${n >= 3 ? `<em class="faward">🏆 邻居最爱</em>` : ''}</a>
+    <button class="fheart ${faved ? 'on' : ''}" data-id="${b.id}" data-f="${faved ? 1 : 0}" aria-label="收藏">${icon('heart', 's')}</button>
+    <a href="#/b/${b.id}" class="finfo"><b>${esc(b.name)}</b><span>${esc((b.categories?.[0] || b.category || ''))}</span>
+      <span class="fcount">${icon('heart', 's')} ${n}</span></a></div>`;
+}
+async function renderFaves() {
+  const v = $('#view');
+  v.innerHTML = `<div class="fhero" style="background-image:linear-gradient(90deg,rgba(15,25,45,.75),rgba(15,25,45,.15)),url('${FAVES_PHOTO}')"><h1>本地好店</h1><p>发现邻居们都信得过的本地商家</p>
+      <a class="btn small" href="#/biz/claim">${icon('plus', 's')} 创建商家页面</a></div>
+    <div class="fchips" id="fGroups"></div><div id="fRows"><p class="muted">加载中…</p></div>
+    <h2 class="page-title" style="margin-top:22px">邻居的推荐</h2><div id="list"></div>`;
+  const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).order('created_at', { ascending: false }).limit(200);
+  const all = data || [];
+  const byG = {};
+  for (const b of all) (byG[bizGroupOf(b)] ||= []).push(b);
+  for (const g in byG) byG[g].sort((x, y) => (y.linli_business_faves?.length || 0) - (x.linli_business_faves?.length || 0));
+  const chips = [['', '全部'], ['mine', '我的收藏'], ...Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, g])];
+  $('#fGroups').innerHTML = chips.map(([k, l]) => `<button class="fchip ${favesFilter === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
+  $('#fGroups').querySelectorAll('button').forEach((b) => b.onclick = () => { if (b.dataset.k === 'mine' && !state.session) return toast('登录后才能看收藏'); favesFilter = b.dataset.k; renderFaves(); });
+  let rows;
+  if (favesFilter === 'mine') rows = [['我收藏的商家', all.filter((b) => b.linli_business_faves?.some((f) => f.user_id === meId()))]];
+  else if (favesFilter) rows = [[favesFilter, byG[favesFilter] || []]];
+  else rows = Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, byG[g]]);
+  $('#fRows').innerHTML = rows.length && rows.some(([, l]) => l.length) ? rows.filter(([, l]) => l.length).map(([g, l]) => `<section class="frow"><h3>${esc(g)}</h3><div class="ftrack">${l.map(faveCard).join('')}</div></section>`).join('')
+    : `<div class="card empty">${favesFilter === 'mine' ? '你还没有收藏商家' : '还没有商家页面。有生意的邻居，<a href="#/biz/claim" style="color:var(--brand);font-weight:600">来创建第一个吧！</a>'}</div>`;
+  $('#fRows').querySelectorAll('.fheart').forEach((h) => h.onclick = async () => {
+    if (!state.session) return toast('登录后才能收藏');
+    const id = +h.dataset.id;
+    const r = h.dataset.f === '1' ? await sb.from('linli_business_faves').delete().eq('business_id', id).eq('user_id', meId()) : await sb.from('linli_business_faves').insert({ business_id: id });
+    if (r.error) toast(zhError(r.error)); else renderFaves();
+  });
+  const { data: posts } = await sb.from('linli_posts').select(POST_FIELDS).eq('category', '商家推荐').order('created_at', { ascending: false }).limit(30);
+  const list = $('#list'); if (!list) return;
+  list.innerHTML = posts?.length ? posts.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有推荐，去过好店的话来写第一条吧！</div>';
+  if (posts?.length) bindPosts(list, posts);
+}
+
+// ================= 活动 =================
+const EVENT_TYPES = ['聚会交友', '亲子活动', '运动健身', '文化艺术', '节日庆祝', '义卖二手', '讲座课程', '志愿公益', '宗教信仰', '其他'];
+const ev = { mine: '', type: '', when: '' };
+const EV_FIELDS = 'id,created_by,title,description,type,starts_at,location,neighborhood,image_url,linli_event_rsvps(user_id)';
+function evTime(iso) {
+  const d = new Date(iso);
+  const w = '日一二三四五六'[d.getDay()];
+  return `${d.getMonth() + 1}月${d.getDate()}日 周${w} ${d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+}
+function eventCard(e) {
+  const going = e.linli_event_rsvps?.some((r) => r.user_id === meId());
+  return `<div class="ecard"><a href="#/e/${e.id}" class="eimg">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : `<span>${icon('events')}</span>`}</a>
+    <a href="#/e/${e.id}"><b>${esc(e.title)}</b></a><div class="emeta">${evTime(e.starts_at)}${e.neighborhood ? ' · ' + esc(e.neighborhood) : ''}</div>
+    <button class="btn gray egoing ${going ? 'on' : ''}" data-id="${e.id}" data-g="${going ? 1 : 0}">${going ? '✓ 感兴趣' : '感兴趣？'}${e.linli_event_rsvps?.length ? ` · ${e.linli_event_rsvps.length}` : ''}</button></div>`;
+}
+function bindGoing(root, again) {
+  root.querySelectorAll('.egoing').forEach((b) => b.onclick = async () => {
+    if (!state.session) return toast('登录后才能报名');
+    const id = +b.dataset.id;
+    const r = b.dataset.g === '1' ? await sb.from('linli_event_rsvps').delete().eq('event_id', id).eq('user_id', meId()) : await sb.from('linli_event_rsvps').insert({ event_id: id });
+    if (r.error) toast(zhError(r.error)); else again();
+  });
+}
+async function renderEvents() {
+  const v = $('#view');
+  const sel = (id, opts, val) => `<select class="fsel" id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${val === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  v.innerHTML = `<div class="mk-head"><h2 class="page-title big" style="margin:0">活动</h2>${state.session ? `<a class="btn dark" href="#/e/new">${icon('plus', 's')} 创建活动</a>` : ''}</div>
+    <div class="mfilters">${sel('eMine', [['', '我的活动：全部'], ['going', '我感兴趣的'], ['hosting', '我发起的']], ev.mine)}
+      ${sel('eType', [['', '类型：全部'], ...EVENT_TYPES.map((t) => [t, t])], ev.type)}
+      ${sel('eWhen', [['', '日期：即将开始'], ['week', '7 天内'], ['month', '30 天内'], ['past', '已结束']], ev.when)}
+      <button class="plain-link" id="eClr">清除筛选</button></div>
+    <div class="egrid" id="egrid"><p class="muted">加载中…</p></div>`;
+  $('#eMine').onchange = (e) => { if (e.target.value && !state.session) { toast('请先登录'); e.target.value = ''; return; } ev.mine = e.target.value; renderEvents(); };
+  $('#eType').onchange = (e) => { ev.type = e.target.value; renderEvents(); };
+  $('#eWhen').onchange = (e) => { ev.when = e.target.value; renderEvents(); };
+  $('#eClr').onclick = () => { ev.mine = ev.type = ev.when = ''; renderEvents(); };
+  const now = new Date();
+  let q = sb.from('linli_events').select(EV_FIELDS).limit(120);
+  if (ev.when === 'past') q = q.lt('starts_at', now.toISOString()).order('starts_at', { ascending: false });
+  else {
+    q = q.gte('starts_at', new Date(now - 3 * 3600e3).toISOString()).order('starts_at', { ascending: true });
+    if (ev.when) q = q.lte('starts_at', new Date(+now + (ev.when === 'week' ? 7 : 30) * 86400e3).toISOString());
+  }
+  if (ev.type) q = q.eq('type', ev.type);
+  if (ev.mine === 'hosting') q = q.eq('created_by', meId());
+  const { data, error } = await q;
+  const g = $('#egrid'); if (!g) return;
+  if (error) { g.innerHTML = `<div class="empty">${esc(zhError(error))}</div>`; return; }
+  let list = data || [];
+  if (ev.mine === 'going') list = list.filter((e) => e.linli_event_rsvps?.some((r) => r.user_id === meId()));
+  g.innerHTML = list.length ? list.map(eventCard).join('') : `<div class="empty" style="grid-column:1/-1">还没有活动。${state.session ? '<a href="#/e/new" style="color:var(--brand);font-weight:600">发起第一个活动吧！</a>' : ''}</div>`;
+  bindGoing(g, renderEvents);
+}
+function renderEventNew() {
+  if (!state.session) { location.hash = '#/login'; return; }
+  let file = null;
+  const d = new Date(Date.now() + 86400e3); d.setHours(18, 0, 0, 0);
+  const local = new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">创建活动</h2>
+    <div class="field"><label>活动名称</label><input id="evT" maxlength="100" placeholder="比如：周末社区烧烤聚会"></div>
+    <div class="field"><label>类型</label><select id="evType">${EVENT_TYPES.map((t) => `<option>${t}</option>`).join('')}</select></div>
+    <div class="field"><label>开始时间</label><input type="datetime-local" id="evAt" value="${local}"></div>
+    <div class="field"><label>地点</label><input id="evLoc" maxlength="200" placeholder="比如：Exhibition Park 野餐区"></div>
+    <div class="field"><label>社区</label><input id="evHood" maxlength="40" value="${esc(state.profile?.neighborhood || '')}"></div>
+    <div class="field"><label>活动介绍</label><textarea id="evD" maxlength="3000" placeholder="活动内容、要带什么、怎么报名……"></textarea></div>
+    <div class="field"><label>活动海报（可选）</label><label class="bz-photo" id="evPh">${icon('photo')}<span>上传图片</span><input type="file" id="evImg" accept="image/*" hidden></label></div>
+    <div class="row"><button class="btn" id="evSave">发布活动</button><a class="btn ghost" href="#/events">取消</a></div></div>`;
+  $('#evImg').onchange = (e) => { file = e.target.files[0] || null; if (file) $('#evPh').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; };
+  $('#evSave').onclick = async () => {
+    const title = $('#evT').value.trim(); if (!title) return toast('请填写活动名称');
+    const at = $('#evAt').value; if (!at) return toast('请选择开始时间');
+    const btn = $('#evSave'); btn.disabled = true;
+    try {
+      const image_url = file ? await uploadImage(file, 1600) : null;
+      const { data, error } = await sb.from('linli_events').insert({ title, type: $('#evType').value, starts_at: new Date(at).toISOString(), location: $('#evLoc').value.trim() || null, neighborhood: $('#evHood').value.trim() || null, description: $('#evD').value.trim() || null, image_url }).select('id').single();
+      if (error) throw error;
+      toast('活动已发布！'); location.hash = `#/e/${data.id}`;
+    } catch (e) { toast(zhError(e)); btn.disabled = false; }
+  };
+}
+async function renderEvent(id) {
+  const v = $('#view');
+  const { data: e } = await sb.from('linli_events').select(EV_FIELDS + ',linli_profiles(nickname,avatar_url)').eq('id', id).maybeSingle();
+  if (!e) { v.innerHTML = '<div class="card empty">找不到这个活动</div>'; return; }
+  const mine = e.created_by === meId(), going = e.linli_event_rsvps?.some((r) => r.user_id === meId());
+  v.innerHTML = `<p style="margin:0 0 10px;padding:0 4px"><a href="#/events" class="muted">← 所有活动</a></p>
+    <div class="card bpage">${e.image_url ? `<img class="ev-hero" src="${esc(e.image_url)}" alt="">` : `<div class="ev-hero ph">${icon('events')}</div>`}
+      <div class="bp-info"><span class="tag">${esc(e.type || '活动')}</span><h1 style="margin:4px 0">${esc(e.title)}</h1>
+        <div>${icon('events', 's')} ${evTime(e.starts_at)}</div>${e.location ? `<div>${icon('pin', 's')} ${esc(e.location)}${e.neighborhood ? ' · ' + esc(e.neighborhood) : ''}</div>` : ''}
+        <div class="row" style="align-items:center">${avatar(e.linli_profiles, e.created_by, 'sm')}<span class="muted">发起人：${esc(e.linli_profiles?.nickname || '邻居')}</span></div>
+        ${e.description ? `<p class="bp-desc">${esc(e.description)}</p>` : ''}
+        <div class="row"><button class="btn egoing ${going ? 'on' : ''}" data-id="${e.id}" data-g="${going ? 1 : 0}">${going ? '✓ 我感兴趣' : '感兴趣？'}</button>
+          <span class="muted">${e.linli_event_rsvps?.length || 0} 位邻居感兴趣</span>
+          ${mine ? '<button class="btn small gray" id="evDel">删除活动</button>' : ''}</div></div></div>`;
+  bindGoing(v, () => renderEvent(id));
+  const del = $('#evDel'); if (del) del.onclick = async () => {
+    if (!confirm(T('确定删除这个活动吗？'))) return;
+    const { error } = await sb.from('linli_events').delete().eq('id', id);
+    if (error) toast(zhError(error)); else { toast('已删除'); location.hash = '#/events'; }
+  };
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1332,6 +1550,11 @@ function route() {
   if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);
   if (h.startsWith('/b/')) return renderBiz(+h.slice(3));
   if (h.startsWith('/g/')) return renderGroup(+h.slice(3));
+  if (h === '/c/二手') { sessionStorage.setItem('lastCat', '二手'); return renderMarket(); }
+  if (h === '/c/商家推荐') { sessionStorage.setItem('lastCat', '商家推荐'); return renderFaves(); }
+  if (h === '/events') return renderEvents();
+  if (h === '/e/new') return renderEventNew();
+  if (/^\/e\/\d+$/.test(h)) return renderEvent(+h.slice(3));
   if (h.startsWith('/c/')) { sessionStorage.setItem('lastCat', h.slice(3)); return renderFeed(h.slice(3)); }
   if (h.startsWith('/s/')) return renderFeed('', h.slice(3));
   if (h.startsWith('/t/')) { sessionStorage.setItem('lastTopic', h.slice(3)); return renderFeed('', '', h.slice(3)); }

@@ -788,3 +788,4 @@ body.wide .rightbar{display:none}
 .feed-ad{padding:14px}.feed-ad .adp{border:0;padding:0;box-shadow:none}.feed-ad .adp-cta{cursor:pointer}
 @media (max-width:760px){.sum-row{grid-template-columns:90px 1fr auto}}
 .st{font-style:normal;font-size:13px;background:#eef0f3;border-radius:999px;padding:3px 12px;white-space:nowrap}
+.adp-img:not(:has(img)){display:none}

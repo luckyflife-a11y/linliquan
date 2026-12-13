@@ -1507,7 +1507,7 @@ function renderEventNew() {
 }
 async function renderEvent(id) {
   const v = $('#view');
-  const { data: e } = await sb.from('linli_events').select(EV_FIELDS + ',linli_profiles(nickname,avatar_url)').eq('id', id).maybeSingle();
+  const { data: e } = await sb.from('linli_events').select(EV_FIELDS + ',linli_profiles!linli_events_created_by_fkey(nickname,avatar_url)').eq('id', id).maybeSingle();
   if (!e) { v.innerHTML = '<div class="card empty">找不到这个活动</div>'; return; }
   const mine = e.created_by === meId(), going = e.linli_event_rsvps?.some((r) => r.user_id === meId());
   v.innerHTML = `<p style="margin:0 0 10px;padding:0 4px"><a href="#/events" class="muted">← 所有活动</a></p>

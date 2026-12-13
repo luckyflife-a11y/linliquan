@@ -760,3 +760,30 @@ body.wide .rightbar{display:none}
 .nav-av{position:relative}
 .nav-av i{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;border:2px solid #fff}
 .nav-av i .i{width:11px;height:11px}
+/* ===== 广告预算、确认、详情 ===== */
+.camp-steps{display:flex;align-items:center;gap:8px;margin:10px 0 4px;flex-wrap:wrap;font-size:13px;color:var(--muted,#6b7280)}
+.camp-steps span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.camp-steps i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#eef0f3;font-size:12px;font-weight:600}
+.camp-steps span.on{color:#111;font-weight:600}.camp-steps span.on i{background:#111;color:#fff}
+.camp-steps span.done i{background:#2f6fde;color:#fff}
+.camp-steps em{flex:0 0 24px;height:1px;background:#d8dce2}
+.pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pills button{border:1px solid #d8dce2;background:#fff;border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer}
+.pills button.on{border-color:#2f6fde;background:#eef4ff;color:#2f6fde;font-weight:600}
+.pill-in{display:flex;align-items:center;gap:4px;border:1px solid #d8dce2;border-radius:999px;padding:2px 6px 2px 14px;font-size:14px}
+.pill-in input{width:80px!important;border:0!important;padding:6px!important;margin:0!important;background:transparent}
+.when{margin:10px 0}.when label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#555;max-width:220px}
+.radio-l{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px;cursor:pointer}.radio-l input{width:auto;margin:0}
+.cost{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef0f3;font-size:14px}
+.cost.total{border:0;font-size:16px}.cost.total b{color:#2f6fde}
+.sum-row{display:grid;grid-template-columns:110px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid #eef0f3;font-size:14px;align-items:center}
+.sum-row:last-child{border:0}.sum-row span{color:#6b7280}.sum-row b{font-weight:500;word-break:break-word}.sum-row a{color:#2f6fde;font-size:13px}
+.pay-box{display:flex;gap:12px;align-items:flex-start;background:#f6f8fb;border-radius:10px;padding:14px;margin-top:8px}
+.pay-box svg{flex:0 0 22px;color:#2f6fde}.pay-box p{margin:4px 0 0}
+.agree{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}.agree input{width:auto;margin:0}.agree a{color:#2f6fde}
+.camp-note{background:#fff8e6;border-color:#f4dfa6;font-size:14px}
+.camp-acts{gap:8px;flex-wrap:wrap;margin-top:12px}
+.danger-t{color:#c62828}
+.st.pending{background:#fff4d6;color:#8a5a00}.st.active{background:#e3f4e8;color:#1e7a3a}.st.rejected{background:#fde8e8;color:#b42318}
+.feed-ad{padding:14px}.feed-ad .adp{border:0;padding:0;box-shadow:none}.feed-ad .adp-cta{cursor:pointer}
+@media (max-width:760px){.sum-row{grid-template-columns:90px 1fr auto}}

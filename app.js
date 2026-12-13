@@ -738,6 +738,7 @@ async function renderFeed(cat, search, topic) {
   }
   list.innerHTML = data.map((p) => postCard(p, false)).join('');
   bindPosts(list, data);
+  if (!cat && !search && !topic) injectFeedAd(list);
 }
 function renderRules() {
   $('#view').innerHTML = `<div class="card"><h2 class="page-title">社区守则与隐私说明</h2>
@@ -1217,9 +1218,9 @@ const OBJECTIVES = [['promote', '推广你的商家', '让更多附近的邻居�
 async function renderBizAds(id) {
   const b = await bizAdminChrome(id, 'ads'); if (!b) return;
   const { data } = await sb.from('linli_campaigns').select('*').eq('business_id', id).order('created_at', { ascending: false });
-  const st = { draft: '草稿', active: '投放中', paused: '已暂停', ended: '已结束' };
+  const st = CAMP_ST;
   $('#view').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 class="page-title" style="margin:0">广告</h2><a class="btn" href="#/ba/${id}/ads/new">${icon('plus', 's')} 创建推广活动</a></div>
-    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<a class="camp-row" href="#/ba/${id}/ads/${c.id}/ad"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></a>`).join('')
+    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<a class="camp-row" href="#/ba/${id}/ads/${c.id}"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''}${c.daily_budget ? ` · ${money(c.daily_budget)}/天` : ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></a>`).join('')
       : '<div class="empty">还没有推广活动。创建一个，让附近的邻居认识你。</div>'}</div>`;
 }
 async function renderBizCampaign(id) {
@@ -1308,9 +1309,7 @@ async function renderBizAd(id, cid) {
       const image_url = file ? await uploadImage(file, 1600) : (cur.image_url && !cur.image_url.startsWith('blob:') ? cur.image_url : null);
       const { error } = await sb.from('linli_campaigns').update({ headline: $('#adH').value.trim(), body: $('#adB').value.trim(), cta: $('#adCta').value, image_url }).eq('id', cid);
       if (error) throw error;
-      $('#view').innerHTML = `<div class="card soon-box">${icon('mega')}<h2>广告已保存</h2>
-        <p class="muted">下一步是设置预算和付款，这部分还在准备中，开通后就能正式投放给附近的邻居。</p>
-        <a class="btn" href="#/ba/${id}/ads">查看我的推广活动</a></div>`;
+      location.hash = `#/ba/${id}/ads/${cid}/budget`;
     } catch (e) { toast(zhError(e)); btn.disabled = false; }
   };
 }
@@ -1672,6 +1671,159 @@ async function renderNotifications() {
   const c = $('#nClear'); if (c) c.onclick = async () => { await sb.from('linli_notifications').delete().eq('user_id', meId()); renderNotifications(); };
 }
 
+// ================= 广告：预算、确认、详情、首页展示 =================
+const CAMP_ST = { draft: '草稿', pending: '审核中', active: '投放中', paused: '已暂停', ended: '已结束', rejected: '未通过' };
+const money = (n) => '$' + (+n).toFixed(+n % 1 ? 2 : 0);
+const todayStr = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function campSteps(cur) {
+  const s = ['目标', '广告', '预算和范围', '确认'];
+  return `<div class="camp-steps">${s.map((t, i) => `<span class="${i < cur ? 'done' : i === cur ? 'on' : ''}"><i>${i < cur ? '✓' : i + 1}</i>${t}</span>`).join('<em></em>')}</div>`;
+}
+function campDays(c) {
+  if (!c.end_date) return null;
+  const a = new Date(c.start_date || todayStr()), b = new Date(c.end_date);
+  return Math.max(1, Math.round((b - a) / 864e5) + 1);
+}
+async function loadCamp(id, cid) {
+  const { data: c } = await sb.from('linli_campaigns').select('*').eq('id', cid).eq('business_id', id).maybeSingle();
+  if (!c) $('#view').innerHTML = '<div class="card empty">找不到这个推广活动</div>';
+  return c;
+}
+async function renderCampBudget(id, cid) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  const c = await loadCamp(id, cid); if (!c) return;
+  let hoodN = 0;
+  if (b.neighborhood) { const { count } = await sb.from('linli_profiles').select('id', { count: 'exact', head: true }).eq('neighborhood', b.neighborhood); hoodN = count || 0; }
+  const cur = { area_km: c.area_km || 5, daily_budget: c.daily_budget || 10, start_date: c.start_date || todayStr(), end_date: c.end_date || '' };
+  const areas = [2, 5, 10, 25, 50], budgets = [5, 10, 20, 50];
+  $('#view').innerHTML = `<div class="crumb-row"><a class="crumb plain-c" href="#/ba/${id}/ads">推广活动</a> ${icon('right', 's')} <span class="crumb">预算和范围</span></div>
+    ${campSteps(2)}
+    <h2 class="page-title big">预算和投放范围</h2>
+    <div class="card camp-card"><b class="camp-h">投放范围</b><p class="muted small" style="margin:2px 0 10px">你的广告会展示给商家周边这个范围内的邻居。</p>
+      <div class="pills" id="cArea">${areas.map((k) => `<button type="button" data-v="${k}" class="${k === cur.area_km ? 'on' : ''}">${k} 公里</button>`).join('')}</div>
+      ${b.neighborhood ? `<p class="small muted" style="margin:10px 0 0">${icon('pin', 's')} 你的商家在 <b>${esc(b.neighborhood)}</b>，这个社区目前有 <b>${hoodN}</b> 位邻居在邻里圈。</p>` : ''}</div>
+    <div class="card camp-card"><b class="camp-h">每日预算</b><p class="muted small" style="margin:2px 0 10px">每天最多花这么多钱，随时可以修改或暂停（加元）。</p>
+      <div class="pills" id="cBud">${budgets.map((k) => `<button type="button" data-v="${k}" class="${k === +cur.daily_budget ? 'on' : ''}">${money(k)} / 天</button>`).join('')}
+        <label class="pill-in">自定义 $<input id="cBudIn" type="number" min="1" max="10000" step="1" value="${budgets.includes(+cur.daily_budget) ? '' : cur.daily_budget}" placeholder="金额"></label></div></div>
+    <div class="card camp-card"><b class="camp-h">投放时间</b>
+      <div class="when"><label>开始日期<input type="date" id="cStart" min="${todayStr()}" value="${cur.start_date}"></label></div>
+      <label class="radio-l"><input type="radio" name="cEnd" value="none" ${cur.end_date ? '' : 'checked'}> 一直投放，直到我暂停</label>
+      <label class="radio-l"><input type="radio" name="cEnd" value="date" ${cur.end_date ? 'checked' : ''}> 设定结束日期</label>
+      <div class="when" id="cEndRow" ${cur.end_date ? '' : 'hidden'}><label>结束日期<input type="date" id="cEndD" value="${cur.end_date}"></label></div></div>
+    <div class="row ad-foot"><a class="btn gray big-r" href="#/ba/${id}/ads/${cid}/ad">上一步</a><button class="btn dark big-r" id="cNext2">下一步</button></div>`;
+  const side = () => {
+    const days = campDays(cur);
+    $('#rightbar').innerHTML = `<div class="card side-card"><b class="res-h">花费估算</b>
+      <div class="cost"><span>每日预算</span><b>${money(cur.daily_budget)}</b></div>
+      <div class="cost"><span>投放天数</span><b>${days ? days + ' 天' : '不限'}</b></div>
+      <div class="cost total"><span>${days ? '最多总花费' : '每 30 天最多'}</span><b>${money(cur.daily_budget * (days || 30))}</b></div>
+      <p class="muted small">提交后会先审核。在线付款开通前，不会收取任何费用。</p></div>
+      <div class="card side-card adp-card"><b class="res-h">广告预览</b>${adPreview(b, c)}</div>`;
+  };
+  const pick = (box, key, conv) => box.querySelectorAll('button').forEach((x) => x.onclick = () => { cur[key] = conv(x.dataset.v); box.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y === x)); if (key === 'daily_budget') $('#cBudIn').value = ''; side(); });
+  pick($('#cArea'), 'area_km', Number); pick($('#cBud'), 'daily_budget', Number);
+  $('#cBudIn').oninput = () => { const v = +$('#cBudIn').value; if (v >= 1) { cur.daily_budget = v; $('#cBud').querySelectorAll('button').forEach((y) => y.classList.remove('on')); side(); } };
+  $('#cStart').onchange = () => { cur.start_date = $('#cStart').value || todayStr(); $('#cEndD').min = cur.start_date; side(); };
+  document.querySelectorAll('[name=cEnd]').forEach((r) => r.onchange = () => { const on = r.value === 'date' && r.checked; $('#cEndRow').hidden = !on; cur.end_date = on ? $('#cEndD').value : ''; side(); });
+  $('#cEndD').min = cur.start_date; $('#cEndD').onchange = () => { cur.end_date = $('#cEndD').value; side(); };
+  side();
+  $('#cNext2').onclick = async () => {
+    if (!(cur.daily_budget >= 1)) return toast('请填写每日预算');
+    if (document.querySelector('[name=cEnd]:checked').value === 'date' && !cur.end_date) return toast('请选择结束日期');
+    if (cur.end_date && cur.end_date < cur.start_date) return toast('结束日期不能早于开始日期');
+    const { error } = await sb.from('linli_campaigns').update({ area_km: cur.area_km, daily_budget: cur.daily_budget, start_date: cur.start_date, end_date: cur.end_date || null }).eq('id', cid);
+    if (error) return toast(zhError(error));
+    location.hash = `#/ba/${id}/ads/${cid}/review`;
+  };
+}
+function campSummary(id, c, edit = true) {
+  const days = campDays(c);
+  const row = (t, v, link) => `<div class="sum-row"><span>${t}</span><b>${v}</b>${edit && link ? `<a href="#/ba/${id}/ads/${c.id}/${link}">修改</a>` : ''}</div>`;
+  return row('目标', OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || '—', '')
+    + row('广告标题', esc(c.headline || '—'), 'ad')
+    + row('投放范围', `商家周边 ${c.area_km} 公里`, 'budget')
+    + row('每日预算', c.daily_budget ? money(c.daily_budget) : '—', 'budget')
+    + row('投放时间', `${c.start_date || '—'} 起，${c.end_date ? `到 ${c.end_date}（${days} 天）` : '一直投放'}`, 'budget')
+    + (c.daily_budget ? row(days ? '最多总花费' : '每 30 天最多', money(c.daily_budget * (days || 30)), '') : '');
+}
+async function renderCampReview(id, cid) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  const c = await loadCamp(id, cid); if (!c) return;
+  if (!c.headline) { location.hash = `#/ba/${id}/ads/${cid}/ad`; return; }
+  if (!c.daily_budget) { location.hash = `#/ba/${id}/ads/${cid}/budget`; return; }
+  $('#view').innerHTML = `<div class="crumb-row"><a class="crumb plain-c" href="#/ba/${id}/ads">推广活动</a> ${icon('right', 's')} <span class="crumb">确认</span></div>
+    ${campSteps(3)}
+    <h2 class="page-title big">确认并提交</h2>
+    <div class="card camp-card"><b class="camp-h">${esc(c.name || '推广活动')}</b>${campSummary(id, c)}</div>
+    <div class="card camp-card"><b class="camp-h">付款方式</b>
+      <div class="pay-box">${icon('shield')}<div><b>在线付款即将开通</b><p class="muted small">现在提交后，广告会先进入审核。审核期间、以及付款开通之前，都不会向你收取任何费用。</p></div></div></div>
+    <div class="card camp-card"><label class="agree"><input type="checkbox" id="cAgree"> 我确认广告内容真实，并同意 <a href="#/rules">商家广告条款</a></label></div>
+    <div class="row ad-foot"><a class="btn gray big-r" href="#/ba/${id}/ads/${cid}/budget">上一步</a><button class="btn big-r" id="cSubmit">提交审核</button></div>`;
+  $('#rightbar').innerHTML = `<div class="card side-card adp-card"><b class="res-h">广告预览</b>${adPreview(b, c)}</div>`;
+  $('#cSubmit').onclick = async () => {
+    if (!$('#cAgree').checked) return toast('请先勾选同意条款');
+    $('#cSubmit').disabled = true;
+    const { error } = await sb.from('linli_campaigns').update({ status: 'pending', submitted_at: new Date().toISOString() }).eq('id', cid);
+    if (error) { $('#cSubmit').disabled = false; return toast(zhError(error)); }
+    $('#view').innerHTML = `<div class="card soon-box">${icon('check')}<h2>已提交审核</h2>
+      <p class="muted">我们会尽快审核你的广告。审核通过后，附近的邻居就会在首页看到它。现在不会收取任何费用。</p>
+      <a class="btn" href="#/ba/${id}/ads/${cid}">查看推广活动</a></div>`;
+  };
+}
+async function renderCampDetail(id, cid) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  const c = await loadCamp(id, cid); if (!c) return;
+  const cnt = async (k) => (await sb.from('linli_ad_events').select('id', { count: 'exact', head: true }).eq('campaign_id', cid).eq('kind', k)).count || 0;
+  const [views, clicks] = await Promise.all([cnt('view'), cnt('click')]);
+  const ctr = views ? (clicks / views * 100).toFixed(1) + '%' : '—';
+  const acts = [];
+  if (c.status === 'draft') acts.push(`<a class="btn" href="#/ba/${id}/ads/${cid}/${!c.headline ? 'ad' : !c.daily_budget ? 'budget' : 'review'}">继续完成</a>`);
+  if (c.status === 'active') acts.push('<button class="btn gray" id="cPause">暂停投放</button>');
+  if (c.status === 'paused') acts.push(`<button class="btn" id="cResume" ${c.approved_at ? '' : 'disabled'}>继续投放</button>`);
+  acts.push(`<a class="btn gray" href="#/ba/${id}/ads/${cid}/ad">修改广告</a>`, `<a class="btn gray" href="#/ba/${id}/ads/${cid}/budget">修改预算</a>`, '<button class="btn gray danger-t" id="cDel">删除</button>');
+  const note = { pending: '广告正在审核中，通过后会自动开始投放。', rejected: '广告没有通过审核，请修改内容后重新提交。', draft: '这个推广活动还没有提交。' }[c.status];
+  $('#view').innerHTML = `<div class="crumb-row"><a class="crumb plain-c" href="#/ba/${id}/ads">推广活动</a> ${icon('right', 's')} <span class="crumb">${esc(c.name || '推广活动')}</span></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin:8px 0 12px"><h2 class="page-title big" style="margin:0">${esc(c.name || c.headline || '推广活动')}</h2><em class="st ${c.status}">${CAMP_ST[c.status]}</em></div>
+    ${note ? `<div class="card camp-note">${note}</div>` : ''}
+    <div class="card bdash"><b>广告效果</b><div class="ba-stats"><div><b>${views}</b><span>展示次数</span></div><div><b>${clicks}</b><span>按钮点击</span></div><div><b>${ctr}</b><span>点击率</span></div></div></div>
+    <div class="card camp-card"><b class="camp-h">设置</b>${campSummary(id, c)}</div>
+    <div class="row camp-acts">${acts.join('')}</div>`;
+  $('#rightbar').innerHTML = `<div class="card side-card adp-card"><b class="res-h">广告预览</b>${adPreview(b, c)}</div>`;
+  const set = async (st) => { const { error } = await sb.from('linli_campaigns').update({ status: st }).eq('id', cid); if (error) return toast(zhError(error)); renderCampDetail(id, cid); };
+  if ($('#cPause')) $('#cPause').onclick = () => set('paused');
+  if ($('#cResume')) $('#cResume').onclick = () => set('active');
+  $('#cDel').onclick = async () => {
+    if (!confirm('确定删除这个推广活动吗？')) return;
+    const { error } = await sb.from('linli_campaigns').delete().eq('id', cid);
+    if (error) return toast(zhError(error));
+    toast('已删除'); location.hash = `#/ba/${id}/ads`;
+  };
+}
+// 首页信息流里的赞助广告
+async function injectFeedAd(list) {
+  if (!state.session || !list) return;
+  const { data } = await sb.from('linli_campaigns').select('id,headline,body,image_url,cta,owner_id,linli_businesses(id,name,cover_url,phone,website,owner_id)').eq('status', 'active').limit(20);
+  if (!data?.length) return;
+  const c = data[Math.floor(Math.random() * data.length)], b = c.linli_businesses; if (!b) return;
+  const el = document.createElement('div');
+  el.className = 'card feed-ad';
+  el.innerHTML = adPreview(b, c);
+  const after = list.children[1] || list.lastElementChild;
+  after ? after.after(el) : list.append(el);
+  const mine = c.owner_id === meId();
+  const k = 'adv' + c.id;
+  if (!mine && !sessionStorage.getItem(k)) { sessionStorage.setItem(k, 1); sb.from('linli_ad_events').insert({ campaign_id: c.id, kind: 'view' }).then(() => {}); }
+  el.querySelector('.adp-top').style.cursor = 'pointer';
+  el.querySelector('.adp-top').onclick = () => { location.hash = '#/b/' + b.id; };
+  el.querySelector('.adp-cta').onclick = async () => {
+    if (!mine) sb.from('linli_ad_events').insert({ campaign_id: c.id, kind: 'click' }).then(() => {});
+    if (c.cta === 'call' && b.phone) location.href = 'tel:' + b.phone.replace(/[^\d+]/g, '');
+    else if (c.cta === 'website' && b.website) window.open(/^https?:/.test(b.website) ? b.website : 'https://' + b.website, '_blank', 'noopener');
+    else if (c.cta === 'message' && !mine) startDM(b.owner_id, { business_id: b.id });
+    else location.hash = '#/b/' + b.id;
+  };
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1695,7 +1847,8 @@ function route() {
   if (h === '/groups') return renderGroups();
   if (h === '/biz/claim') return renderBizClaim();
   if (h.startsWith('/biz/new/')) return renderBizNew(+h.slice(9) || 1);
-  { const a = h.match(/^\/ba\/(\d+)\/ads\/(\d+)\/ad$/); if (a) return renderBizAd(+a[1], +a[2]); }
+  { const a = h.match(/^\/ba\/(\d+)\/ads\/(\d+)(\/ad|\/budget|\/review)?$/);
+    if (a) return a[3] === '/ad' ? renderBizAd(+a[1], +a[2]) : a[3] === '/budget' ? renderCampBudget(+a[1], +a[2]) : a[3] === '/review' ? renderCampReview(+a[1], +a[2]) : renderCampDetail(+a[1], +a[2]); }
   { const m = h.match(/^\/ba\/(\d+)(\/ads\/new|\/ads|\/feed)?$/);
     if (m) { const id = +m[1]; return m[2] === '/ads/new' ? renderBizCampaign(id) : m[2] === '/ads' ? renderBizAds(id) : m[2] === '/feed' ? renderBizFeed(id) : renderBizDash(id); } }
   if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);

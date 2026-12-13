@@ -318,3 +318,16 @@ textarea{min-height:120px;resize:vertical}
 .tchip{border:1.5px solid #c9ced6;background:#fff;border-radius:12px;padding:10px 18px;font-size:16px;font-weight:600;cursor:pointer;color:var(--ink)}
 .tchip:hover{border-color:var(--ink)}
 .tchip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ggrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gcard{border:1px solid var(--line);border-radius:12px;background:#fff;padding:20px 12px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.gcard a{display:flex;flex-direction:column;align-items:center;gap:8px}
+.gname{font-weight:700;font-size:15px;line-height:1.3}
+.gcard a:hover .gname{text-decoration:underline}
+.gmeta{color:var(--muted);font-size:13px;margin-bottom:6px}
+.gav{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;font-size:22px;font-weight:800;flex:none}
+.gav.lg{width:76px;height:76px;font-size:34px}
+.btn.joined{background:var(--brand-soft);color:var(--brand)}
+.sec{font-size:16px;margin:18px 0 10px}
+.ghead{display:flex;gap:16px;align-items:flex-start}
+.ghead h2{margin:0;font-size:22px}
+@media (max-width:760px){.ggrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 8px}.ghead{flex-wrap:wrap}}

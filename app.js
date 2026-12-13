@@ -175,7 +175,7 @@ const NAV = [
   { label: '二手与免费', icon: 'sale', path: '/c/二手' },
   { label: '商家推荐', icon: 'store', path: '/c/商家推荐' },
   { label: '求助问答', icon: 'help', path: '/c/求助' },
-  { label: '小组', icon: 'groups', path: '/soon/小组', soon: true },
+  { label: '小组', icon: 'groups', path: '/groups' },
   { label: '活动', icon: 'events', path: '/soon/活动', soon: true },
   { sep: true },
   { label: '私信', icon: 'chat', path: '/soon/私信', soon: true },
@@ -310,12 +310,12 @@ function shortAddr(r) {
   const line = [a.house_number, road].filter(Boolean).join(' ');
   return [line || r.name, a.city || a.town || a.village || a.municipality, PROV[a.state] || a.state].filter(Boolean).join(', ');
 }
-function renderOnboard(step = 1, found = null) {
+async function renderOnboard(step = 1, found = null) {
   if (!state.session) { location.hash = '#/'; return; }
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
     <a class="brand" href="#/"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
-    <div class="ob-bar"><span style="width:${[0, 20, 40, 60, 80, 95][step]}%"></span></div>`;
+    <div class="ob-bar"><span style="width:${[0, 16, 32, 48, 64, 80, 95][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
       <h1>太好了！现在来找你的社区</h1>
@@ -440,6 +440,17 @@ function renderOnboard(step = 1, found = null) {
     $('#obBack').onclick = () => renderOnboard(3, found);
     v.querySelectorAll('.tchip').forEach((b) => b.onclick = () => { const t = b.dataset.t; sel.has(t) ? sel.delete(t) : sel.add(t); b.classList.toggle('on', sel.has(t)); });
     $('#obNext4').onclick = () => { found.topics = [...sel]; renderOnboard(5, found); };
+  } else if (step === 5) {
+    v.innerHTML = `<div class="ob">${head}<h1>为你推荐，开始吧</h1><h3 style="margin:-6px 0 16px">加入小组，认识邻居</h3><div class="ggrid" id="obG"><p class="muted">加载中…</p></div>
+      <div class="ob-actions"><button class="btn big-r" id="obNext5">继续</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(4, found);
+    $('#obNext5').onclick = () => renderOnboard(6, found);
+    const [{ data }, joined] = await Promise.all([sb.from('linli_groups').select(GROUP_FIELDS).order('id'), myGroupIds()]);
+    const t = found.topics || [];
+    const pick = (data || []).sort((x, y) => (t.includes(y.topic) - t.includes(x.topic)) || ((y.linli_group_members?.[0]?.count || 0) - (x.linli_group_members?.[0]?.count || 0))).slice(0, 9);
+    const box = $('#obG'); if (!box) return;
+    box.innerHTML = pick.map((g) => groupCard(g, joined.has(g.id))).join('');
+    bindJoin(box, joined);
   } else {
     const p = state.profile || {};
     let newAvatar = null;
@@ -450,7 +461,7 @@ function renderOnboard(step = 1, found = null) {
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
       <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">完成</button></div></div>`;
-    $('#obBack').onclick = () => renderOnboard(4, found);
+    $('#obBack').onclick = () => renderOnboard(5, found);
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
       const nickname = $('#obNick').value.trim(), neighborhood = $('#obHood').value.trim();
@@ -466,6 +477,69 @@ function renderOnboard(step = 1, found = null) {
       } catch (e) { toast(zhError(e)); btn.disabled = false; }
     };
   }
+}
+
+// ================= 小组 =================
+function groupAvatar(g, size = '') {
+  return `<span class="gav ${size}" style="background:${esc(g.color || '#c3cad6')}">${g.icon ? esc(g.icon) : esc((g.name || '组').slice(0, 1))}</span>`;
+}
+async function myGroupIds() {
+  if (!state.session) return new Set();
+  const { data } = await sb.from('linli_group_members').select('group_id').eq('user_id', meId());
+  return new Set((data || []).map((r) => r.group_id));
+}
+function groupCard(g, joined) {
+  const n = g.linli_group_members?.[0]?.count ?? 0;
+  return `<div class="gcard" data-gid="${g.id}"><a href="#/g/${g.id}">${groupAvatar(g, 'lg')}<div class="gname">${esc(g.name)}</div></a>
+    <div class="gmeta">${n ? n + ' 位成员' : '成为第一位成员'}</div>
+    <button class="btn small ${joined ? 'gray joined' : 'gray'}" data-join="${g.id}">${joined ? '已加入' : '加入'}</button></div>`;
+}
+function bindJoin(root, joinedSet) {
+  root.querySelectorAll('[data-join]').forEach((b) => b.onclick = async () => {
+    if (!state.session) { location.hash = '#/login'; return; }
+    const id = +b.dataset.join; b.disabled = true;
+    const was = joinedSet.has(id);
+    const { error } = was
+      ? await sb.from('linli_group_members').delete().eq('group_id', id).eq('user_id', meId())
+      : await sb.from('linli_group_members').insert({ group_id: id, user_id: meId() });
+    b.disabled = false;
+    if (error) return toast(zhError(error));
+    was ? joinedSet.delete(id) : joinedSet.add(id);
+    b.textContent = T(was ? '加入' : '已加入'); b.classList.toggle('joined', !was);
+    const meta = b.parentElement.querySelector('.gmeta');
+    const m = meta && meta.textContent.match(/\d+/); let n = m ? +m[0] : 0; n += was ? -1 : 1;
+    if (meta) meta.textContent = T(n > 0 ? n + ' 位成员' : '成为第一位成员');
+  });
+}
+const GROUP_FIELDS = 'id,name,topic,description,icon,color,linli_group_members(count)';
+async function renderGroups() {
+  const v = $('#view');
+  v.innerHTML = '<h2 class="page-title">小组</h2><p class="muted" style="margin-top:-8px">按兴趣加入小组，认识志同道合的邻居。</p><div id="gl"><p class="muted">加载中…</p></div>';
+  const [{ data }, joined] = await Promise.all([sb.from('linli_groups').select(GROUP_FIELDS).order('id'), myGroupIds()]);
+  const mineT = state.profile?.topics || [];
+  const list = (data || []).sort((a, b) => (joined.has(b.id) - joined.has(a.id)) || (mineT.includes(b.topic) - mineT.includes(a.topic)));
+  const mine = list.filter((g) => joined.has(g.id)), rest = list.filter((g) => !joined.has(g.id));
+  $('#gl').innerHTML = (mine.length ? `<h3 class="sec">我加入的</h3><div class="ggrid">${mine.map((g) => groupCard(g, true)).join('')}</div>` : '') +
+    `<h3 class="sec">${mine.length ? '发现更多' : '推荐小组'}</h3><div class="ggrid">${rest.map((g) => groupCard(g, false)).join('')}</div>`;
+  bindJoin($('#gl'), joined);
+}
+async function renderGroup(id) {
+  const v = $('#view');
+  v.innerHTML = '<p class="muted">加载中…</p>';
+  const { data: g } = await sb.from('linli_groups').select(GROUP_FIELDS).eq('id', id).maybeSingle();
+  if (!g) { v.innerHTML = '<div class="empty">找不到这个小组</div>'; return; }
+  const joined = await myGroupIds();
+  const n = g.linli_group_members?.[0]?.count ?? 0;
+  v.innerHTML = `<div class="card ghead">${groupAvatar(g, 'lg')}<div style="flex:1"><h2>${esc(g.name)}</h2>
+      <div class="muted small">${n} 位成员${g.topic ? ' · #' + esc(g.topic) : ''}</div><p style="margin:6px 0 0">${esc(g.description || '')}</p></div>
+      <div><button class="btn small ${joined.has(g.id) ? 'gray joined' : ''}" data-join="${g.id}">${joined.has(g.id) ? '已加入' : '加入'}</button></div></div>
+    ${state.session ? `<div class="card composer" onclick="sessionStorage.setItem('postGroup','${g.id}');location.hash='#/new'">${avatar(state.profile, meId())}<span class="fake">在小组里说点什么…</span></div>` : ''}
+    <div id="glist"><p class="muted">加载中…</p></div>`;
+  bindJoin(v, joined);
+  const { data } = await sb.from('linli_posts').select(POST_FIELDS).eq('group_id', id).order('created_at', { ascending: false }).limit(50);
+  const box = $('#glist'); if (!box) return;
+  box.innerHTML = data?.length ? data.map((p) => postCard(p, false)).join('') : '<div class="empty">小组里还没有帖子，来发第一帖吧</div>';
+  if (data) bindPosts(box, data);
 }
 
 // ================= 帖子卡片 =================
@@ -676,9 +750,11 @@ function renderNew() {
       const image_urls = [];
       for (let i = 0; i < files.length; i++) { btn.textContent = T(`上传图片 ${i + 1}/${files.length}…`); image_urls.push(await uploadImage(files[i])); }
       btn.textContent = T('发布中…');
-      const row = { category, topic: $('#ptopic').value || null, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null };
+      const gid = sessionStorage.getItem('postGroup');
+      const row = { group_id: gid ? +gid : null, category, topic: $('#ptopic').value || null, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null };
       const { data, error } = await sb.from('linli_posts').insert(row).select('id').single();
       if (error) throw error;
+      sessionStorage.removeItem('postGroup');
       toast('发布成功！'); location.hash = '#/post/' + data.id;
     } catch (e) { toast(zhError(e)); btn.disabled = false; btn.textContent = T('发布'); }
   };
@@ -785,11 +861,14 @@ function route() {
   renderChrome();
   if (landing) return renderLanding();
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
+  if (h === '/groups') return renderGroups();
+  if (h.startsWith('/g/')) return renderGroup(+h.slice(3));
   if (h.startsWith('/c/')) { sessionStorage.setItem('lastCat', h.slice(3)); return renderFeed(h.slice(3)); }
   if (h.startsWith('/s/')) return renderFeed('', h.slice(3));
   if (h.startsWith('/post/')) return renderPost(Number(h.split('/')[2]));
   if (h.startsWith('/u/')) return renderProfile(h.slice(3));
   if (h === '/new') return renderNew();
+  if (!h.startsWith('/g/')) sessionStorage.removeItem('postGroup');
   if (h === '/me') return renderEditProfile();
   if (h === '/rules') return renderRules();
   if (h === '/login') return renderLogin();

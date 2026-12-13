@@ -1858,7 +1858,7 @@ function openReport(type, targetId, targetUser, snapshot) {
   if (!state.session) { toast('登录后才能举报'); return; }
   const m = document.createElement('div');
   m.className = 'modal-bg';
-  m.innerHTML = `<div class="modal card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">举报</h3><button class="iconbtn" data-x aria-label="关闭">✕</button></div>
+  m.innerHTML = `<div class="rmodal card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">举报</h3><button class="iconbtn" data-x aria-label="关闭">✕</button></div>
     <p class="muted small" style="margin:6px 0 12px">你的举报是匿名的，对方不会知道是谁举报的。</p>
     <div class="rp-list">${REPORT_REASONS.map((r, i) => `<label class="rp"><input type="radio" name="rpR" value="${r}" ${i === 0 ? 'checked' : ''}> ${r}</label>`).join('')}</div>
     <textarea id="rpD" maxlength="1000" placeholder="补充说明（可选）" style="margin-top:10px;min-height:70px"></textarea>

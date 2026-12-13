@@ -789,3 +789,19 @@ body.wide .rightbar{display:none}
 @media (max-width:760px){.sum-row{grid-template-columns:90px 1fr auto}}
 .st{font-style:normal;font-size:13px;background:#eef0f3;border-radius:999px;padding:3px 12px;white-space:nowrap}
 .adp-img:not(:has(img)){display:none}
+/* ===== 举报、屏蔽、管理后台 ===== */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:grid;place-items:center;z-index:200;padding:16px}
+.modal{width:min(440px,100%);max-height:90vh;overflow:auto;padding:18px}
+.rp-list{display:grid;gap:2px}.rp{display:flex;gap:8px;align-items:center;padding:7px 4px;font-size:14px;cursor:pointer;border-radius:8px}.rp:hover{background:#f4f6f8}.rp input{width:auto;margin:0}
+.blk-row,.adm-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eef0f3}.blk-row:last-child,.adm-row:last-child{border:0}
+.adm-row p{margin:2px 0 0}
+.adm-tabs{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}
+.adm-tabs a{padding:7px 14px;border-radius:999px;background:#fff;border:1px solid #d8dce2;font-size:14px}
+.adm-tabs a.on{background:#111;color:#fff;border-color:#111}
+.adm-tabs i{font-style:normal;background:#d93025;color:#fff;border-radius:999px;padding:0 6px;font-size:12px;margin-left:2px}
+.adm-card{padding:14px;margin-bottom:10px}.adm-card p{margin:6px 0}.adm-card.resolved,.adm-card.dismissed{opacity:.65}
+.adm-card blockquote{margin:8px 0;padding:8px 12px;background:#f6f8fb;border-left:3px solid #d8dce2;white-space:pre-wrap;font-size:14px;border-radius:4px}
+.adm-acts{gap:6px;flex-wrap:wrap;margin-top:8px}
+.adm-ad{display:flex;gap:16px;align-items:flex-start}.adm-ad-prev{width:260px;flex:0 0 260px}.adm-sum .sum-row{grid-template-columns:100px 1fr}
+.btn.danger{background:#d93025;color:#fff;border-color:#d93025}
+@media (max-width:760px){.adm-ad{flex-direction:column}.adm-ad-prev{width:100%;flex:none}}

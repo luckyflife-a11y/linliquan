@@ -124,8 +124,9 @@ async function uploadImage(file, max) {
 
 // ================= 账号 =================
 async function loadProfile() {
-  state.profile = null;
+  state.profile = null; state.blocked = new Set(); state.isAdmin = false;
   if (!state.session) return;
+
   const u = state.session.user;
   let { data } = await sb.from('linli_profiles').select('*').eq('id', u.id).maybeSingle();
   if (!data) {
@@ -138,6 +139,7 @@ async function loadProfile() {
     data = res.data;
   }
   state.profile = data;
+  await loadSafety();
 }
 
 // ================= 图标（线条风格） =================
@@ -204,7 +206,8 @@ function renderChrome() {
       <div class="me-wrap"><button class="me-btn" id="meBtn" aria-label="我的账号">${avatar(state.profile, meId(), 'sm')}<span class="caret">${icon('down', 's')}</span></button>
         <div class="menu" id="meMenu" hidden>
           <a href="#/u/${meId()}">${icon('user', 's')}我的主页</a>
-          <a href="#/me">${icon('gear', 's')}设置</a><div id="bizAccts"></div>
+          <a href="#/me">${icon('gear', 's')}设置</a><a href="#/blocked">${icon('x', 's')}屏蔽名单</a>
+          <a href="#/admin" id="admLink" ${state.isAdmin ? '' : 'hidden'}>${icon('shield', 's')}管理后台</a><div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
     $('#logout').onclick = async () => { await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };
@@ -608,6 +611,7 @@ function reactionSummary(list) {
 }
 const likeLabel = (mine) => mine ? `<span class="em">${mine.emoji}</span>` : icon('heart');
 function postCard(p, full) {
+  if (!full && isBlocked(p.user_id)) return '';
   const prof = p.linli_profiles || {};
   const name = prof.nickname || '邻居';
   const count = p.linli_comments?.[0]?.count ?? 0;
@@ -618,7 +622,7 @@ function postCard(p, full) {
     <div class="post-head"><a href="#/u/${p.user_id}">${avatar(prof, p.user_id)}</a>
       <div class="post-meta" style="flex:1"><a href="#/u/${p.user_id}"><b>${esc(name)}</b></a><br>${esc(p.neighborhood)} · ${timeAgo(p.created_at)} · ${icon('globe', 'xs')}</div>
       <div class="more-wrap"><button class="iconbtn more" aria-label="更多">${icon('dots')}</button>
-        <div class="menu" hidden>${meId() === p.user_id ? '<button data-act="del">删除帖子</button>' : ''}<button data-act="copy">复制链接</button>${meId() !== p.user_id ? '<button data-act="report">举报</button>' : ''}</div></div></div>
+        <div class="menu" hidden>${meId() === p.user_id ? '<button data-act="del">删除帖子</button>' : ''}<button data-act="copy">复制链接</button>${meId() !== p.user_id ? '<button data-act="report">举报</button><button data-act="block">屏蔽这个人</button>' : ''}${state.isAdmin && meId() !== p.user_id ? '<button data-act="del">删除帖子（管理员）</button>' : ''}</div></div></div>
     ${p.category !== '动态' || p.topic ? `<div class="tags"><span class="tag ${esc(p.category)}">${esc(catLabel(p.category))}</span>${p.topic ? `<span class="tag">#${esc(p.topic)}</span>` : ''}</div>` : ''}
     <a class="ptitle" href="#/post/${p.id}">${esc(p.title)}</a>
     ${p.price != null ? `<div class="price">${money(p.price)}</div>` : ''}
@@ -674,7 +678,8 @@ function bindPosts(root, posts) {
     el.querySelector('.more').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; document.addEventListener('click', () => { menu.hidden = true; }, { once: true }); };
     menu.querySelectorAll('button').forEach((b) => b.onclick = async () => {
       if (b.dataset.act === 'copy') return copy();
-      if (b.dataset.act === 'report') return toast('已收到举报，我们会尽快查看');
+      if (b.dataset.act === 'report') return openReport('post', p.id, p.user_id, `${p.title}\n${p.content || ''}`);
+      if (b.dataset.act === 'block') return blockUser(p.user_id);
       if (b.dataset.act === 'del') {
         if (!confirm(T('确定删除这个帖子吗？'))) return;
         const { error } = await sb.from('linli_posts').delete().eq('id', p.id);
@@ -763,7 +768,7 @@ async function renderPost(id) {
       ? `<div class="row" style="margin-top:8px;align-items:flex-start">${avatar(state.profile, meId(), 'sm')}<textarea id="ctext" placeholder="写下你的留言…" style="min-height:44px;flex:1"></textarea><button class="btn" id="csend">发送</button></div>`
       : '<p class="muted"><a href="#/login">登录</a> 后可以留言</p>'}
       ${p.category === '二手' ? `<div class="row mk-acts">${p.sold ? '<span class="tag sold-tag">已售出</span>' : ''}${mine ? `<button class="btn small ${p.sold ? 'gray' : ''}" id="soldBtn">${p.sold ? '重新上架' : '标记为已售出'}</button>` : state.session ? '<button class="btn small gray" id="saveBtn">收藏商品</button><button class="btn small gray" id="dmBtn">私信卖家</button>' : ''}</div>` : ''}
-      ${mine ? '<p style="text-align:right;margin:8px 0 4px"><button class="linkbtn" id="delPost">🗑 删除这个帖子</button></p>' : ''}</div></article>`);
+      ${mine || state.isAdmin ? `<p style="text-align:right;margin:8px 0 4px"><button class="linkbtn" id="delPost">🗑 删除这个帖子${mine ? '' : '（管理员）'}</button></p>` : ''}</div></article>`);
   const sBtn = $('#soldBtn'); if (sBtn) sBtn.onclick = async () => { const { error } = await sb.from('linli_posts').update({ sold: !p.sold }).eq('id', p.id); if (error) toast(zhError(error)); else { toast(p.sold ? '已重新上架' : '已标记为售出'); renderPost(p.id); } };
   const dBtn = $('#dmBtn'); if (dBtn) dBtn.onclick = () => startDM(p.user_id, { post_id: p.id });
   const svBtn = $('#saveBtn'); if (svBtn) {
@@ -773,7 +778,7 @@ async function renderPost(id) {
       if (r.error) return toast(zhError(r.error)); saved = !saved; svBtn.textContent = T(saved ? '✓ 已收藏' : '收藏商品'); toast(saved ? '已收藏，可以在"已收藏"里找到' : '已取消收藏'); };
   }
   bindPosts(v, [p]);
-  if (mine) $('#delPost').onclick = async () => {
+  if ($('#delPost')) $('#delPost').onclick = async () => {
     if (!confirm(T('确定删除这个帖子吗？'))) return;
     const { error } = await sb.from('linli_posts').delete().eq('id', p.id);
     if (error) return toast(zhError(error));
@@ -795,11 +800,14 @@ async function loadComments(postId) {
   const { data, error } = await sb.from('linli_comments').select('id,content,created_at,user_id,linli_profiles(nickname,avatar_url)')
     .eq('post_id', postId).order('created_at');
   if (error) { box.innerHTML = `<p class="muted">${esc(zhError(error))}</p>`; return; }
-  if (!data.length) { box.innerHTML = '<p class="muted small">还没有留言，来说第一句吧。</p>'; return; }
-  box.innerHTML = data.map((c) => `<div class="comment"><a href="#/u/${c.user_id}">${avatar(c.linli_profiles, c.user_id, 'sm')}</a>
+  const hiddenN = data.filter((c) => isBlocked(c.user_id)).length;
+  const shown = data.filter((c) => !isBlocked(c.user_id));
+  if (!shown.length && !hiddenN) { box.innerHTML = '<p class="muted small">还没有留言，来说第一句吧。</p>'; return; }
+  box.innerHTML = (hiddenN ? `<p class="muted small">已隐藏 ${hiddenN} 条来自被屏蔽邻居的留言</p>` : '') + shown.map((c) => `<div class="comment"><a href="#/u/${c.user_id}">${avatar(c.linli_profiles, c.user_id, 'sm')}</a>
     <div class="c-body"><span class="post-meta"><a href="#/u/${c.user_id}"><b>${esc(c.linli_profiles?.nickname || '邻居')}</b></a> · ${timeAgo(c.created_at)}
-    ${meId() === c.user_id ? ` · <button class="linkbtn" data-del="${c.id}">删除</button>` : ''}</span>
+    ${meId() === c.user_id || state.isAdmin ? ` · <button class="linkbtn" data-del="${c.id}">删除</button>` : ''}${state.session && meId() !== c.user_id ? ` · <button class="linkbtn" data-rep="${c.id}">举报</button>` : ''}</span>
     <p>${esc(c.content)}</p></div></div>`).join('');
+  box.querySelectorAll('[data-rep]').forEach((b) => b.onclick = () => { const c = data.find((x) => x.id === +b.dataset.rep); openReport('comment', c.id, c.user_id, c.content); });
   box.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
     const { error } = await sb.from('linli_comments').delete().eq('id', b.dataset.del);
     if (error) return toast(zhError(error));
@@ -877,11 +885,18 @@ async function renderProfile(uid) {
   v.innerHTML = `<div class="card"><div class="profile-cover"></div>
     <div class="profile-top">${avatar(prof, uid, 'lg')}<div style="flex:1"><h2>${esc(prof.nickname)}</h2>
       <div class="muted">📍 ${esc(prof.neighborhood)} · ${new Date(prof.created_at).toLocaleDateString('zh-CN')} 加入</div></div>
-      ${mine ? '<a class="btn small ghost" href="#/me">编辑资料</a>' : state.session ? '<button class="btn small" id="profDM">发私信</button>' : ''}</div>
+      ${mine ? '<a class="btn small ghost" href="#/me">编辑资料</a>' : state.session ? `<div class="row" style="gap:6px">${isBlocked(uid) ? '' : '<button class="btn small" id="profDM">发私信</button>'}<div class="more-wrap"><button class="iconbtn more" id="profMore" aria-label="更多">${icon('dots')}</button>
+        <div class="menu" id="profMenu" hidden><button id="profRep">举报这个人</button><button id="profBlk">${isBlocked(uid) ? '取消屏蔽' : '屏蔽这个人'}</button></div></div></div>` : ''}</div>
     <p style="margin:12px 0 0;white-space:pre-wrap">${prof.bio ? esc(prof.bio) : `<span class="muted">${mine ? '还没有写简介，点“编辑资料”介绍一下自己吧' : '这位邻居还没有写简介'}</span>`}</p>
     <div class="stats"><span><b>${posts?.length || 0}</b> 帖子</span><span><b>${likes}</b> 获得回应</span></div></div>
     <h3 style="margin:18px 0 10px">${mine ? '我的帖子' : 'TA 的帖子'}</h3><div id="ulist"></div>`;
   const pd = $('#profDM'); if (pd) pd.onclick = () => startDM(uid);
+  if ($('#profMore')) {
+    $('#profMore').onclick = (e) => { e.stopPropagation(); $('#profMenu').hidden = !$('#profMenu').hidden; document.addEventListener('click', () => { const m = $('#profMenu'); if (m) m.hidden = true; }, { once: true }); };
+    $('#profRep').onclick = () => openReport('user', uid, uid, `${prof.nickname}\n${prof.bio || ''}`);
+    $('#profBlk').onclick = async () => { if (isBlocked(uid)) { await unblockUser(uid); renderProfile(uid); } else blockUser(uid); };
+  }
+  if (!mine && isBlocked(uid)) { $('#ulist').innerHTML = '<div class="empty">你已屏蔽这位邻居，看不到 TA 的帖子。</div>'; return; }
   const ul = $('#ulist');
   if (!posts?.length) { ul.innerHTML = '<div class="empty">还没有发过帖子</div>'; return; }
   ul.innerHTML = posts.map((p) => postCard(p, false)).join('');
@@ -1150,7 +1165,8 @@ async function renderBiz(id) {
         <button class="${faved ? 'on' : ''}" id="bpFave">${faved ? '已收藏' : '收藏'} ${icon('heart', 's')} <em>${faves}</em></button>
         <button id="bpMsg">私信 ${icon('chat', 's')}</button>
         ${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">电话 ${icon('phone', 's')}</a>` : ''}
-        <button id="bpShare">分享 ${icon('share', 's')}</button></div>
+        <button id="bpShare">分享 ${icon('share', 's')}</button>${state.session && !mine ? `<button id="bpRep">举报 ${icon('warn', 's')}</button>` : ''}</div>
+        ${state.isAdmin && !mine ? '<div class="bp-info"><button class="btn small danger" id="bpDel">删除这个商家页面（管理员）</button></div>' : ''}
       <div class="bp-info">
         ${b.description ? `<p class="bp-desc">${esc(b.description)}</p>` : ''}
         ${b.address && (b.show_address !== false || mine) ? `<div>${icon('pin', 's')} ${esc(b.address)}${b.show_address === false ? ' <span class="muted small">（只有你能看到）</span>' : ''}</div>` : ''}
@@ -1164,6 +1180,7 @@ async function renderBiz(id) {
   if (recs?.length) bindPosts($('#list'), recs);
   const rec = $('#bpRec'); if (rec) rec.onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name })); };
   $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
+  if ($('#bpRep')) $('#bpRep').onclick = () => openReport('business', b.id, b.owner_id, `${b.name}\n${b.description || ''}`);
   $('#bpShare').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('链接已复制'); } catch { prompt(T('复制这个链接：'), location.href); } };
   $('#bpFave').onclick = async () => {
     if (!state.session) { toast('登录后才能收藏'); return; }
@@ -1824,6 +1841,147 @@ async function injectFeedAd(list) {
   };
 }
 
+// ================= 举报、屏蔽、管理后台 =================
+const REPORT_REASONS = ['垃圾广告或刷屏', '骚扰、辱骂或欺凌', '虚假或误导信息', '诈骗或可疑交易', '色情或暴力内容', '歧视或仇恨言论', '泄露他人隐私', '其他'];
+async function loadSafety() {
+  state.blocked = new Set(); state.isAdmin = false;
+  if (!state.session) return;
+  const [{ data: bl }, { data: adm }] = await Promise.all([
+    sb.from('linli_blocks').select('blocked_id').eq('blocker_id', meId()),
+    sb.rpc('linli_is_admin'),
+  ]);
+  state.blocked = new Set((bl || []).map((x) => x.blocked_id));
+  state.isAdmin = adm === true;
+}
+const isBlocked = (uid) => !!state.blocked?.has(uid);
+function openReport(type, targetId, targetUser, snapshot) {
+  if (!state.session) { toast('登录后才能举报'); return; }
+  const m = document.createElement('div');
+  m.className = 'modal-bg';
+  m.innerHTML = `<div class="modal card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">举报</h3><button class="iconbtn" data-x aria-label="关闭">✕</button></div>
+    <p class="muted small" style="margin:6px 0 12px">你的举报是匿名的，对方不会知道是谁举报的。</p>
+    <div class="rp-list">${REPORT_REASONS.map((r, i) => `<label class="rp"><input type="radio" name="rpR" value="${r}" ${i === 0 ? 'checked' : ''}> ${r}</label>`).join('')}</div>
+    <textarea id="rpD" maxlength="1000" placeholder="补充说明（可选）" style="margin-top:10px;min-height:70px"></textarea>
+    ${targetUser && targetUser !== meId() ? `<label class="rp" style="margin-top:6px"><input type="checkbox" id="rpBlock"> 同时屏蔽这个人</label>` : ''}
+    <div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn gray" data-x>取消</button><button class="btn" id="rpGo">提交举报</button></div></div>`;
+  document.body.append(m);
+  const close = () => m.remove();
+  m.querySelectorAll('[data-x]').forEach((b) => b.onclick = close);
+  m.onclick = (e) => { if (e.target === m) close(); };
+  m.querySelector('#rpGo').onclick = async () => {
+    const btn = m.querySelector('#rpGo'); btn.disabled = true;
+    const { error } = await sb.from('linli_reports').insert({ target_type: type, target_id: String(targetId), target_user: targetUser || null,
+      reason: m.querySelector('[name=rpR]:checked').value, details: m.querySelector('#rpD').value.trim() || null, snapshot: (snapshot || '').slice(0, 2000) || null });
+    if (error) { btn.disabled = false; return toast(zhError(error)); }
+    const blk = m.querySelector('#rpBlock');
+    close();
+    if (blk?.checked) await blockUser(targetUser, true); else toast('已收到举报，我们会尽快处理');
+  };
+}
+async function blockUser(uid, quiet) {
+  if (!state.session || !uid || uid === meId()) return;
+  if (!quiet && !confirm(T('屏蔽后，你将看不到 TA 的帖子和留言，TA 也不能再给你发私信。确定屏蔽吗？'))) return;
+  const { error } = await sb.from('linli_blocks').upsert({ blocker_id: meId(), blocked_id: uid });
+  if (error) return toast(zhError(error));
+  state.blocked.add(uid);
+  toast(quiet ? '已举报并屏蔽' : '已屏蔽，可以在"设置 → 屏蔽名单"里取消');
+  route();
+}
+async function unblockUser(uid) {
+  const { error } = await sb.from('linli_blocks').delete().eq('blocker_id', meId()).eq('blocked_id', uid);
+  if (error) return toast(zhError(error));
+  state.blocked.delete(uid); toast('已取消屏蔽');
+}
+async function renderBlocked() {
+  if (!state.session) { location.hash = '#/login'; return; }
+  const ids = [...state.blocked];
+  const { data } = ids.length ? await sb.from('linli_profiles').select('id,nickname,avatar_url,neighborhood').in('id', ids) : { data: [] };
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">屏蔽名单</h2>
+    <p class="muted small">你看不到这些人的帖子和留言，他们也不能给你发私信。</p>
+    <div id="blkList">${data?.length ? data.map((p) => `<div class="blk-row">${avatar(p, p.id, 'sm')}<div style="flex:1"><b>${esc(p.nickname)}</b><br><span class="muted small">${esc(p.neighborhood || '')}</span></div><button class="btn small gray" data-u="${p.id}">取消屏蔽</button></div>`).join('')
+      : '<div class="empty">你还没有屏蔽任何人。</div>'}</div></div>`;
+  document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
+}
+// ---------- 管理后台 ----------
+const ADMIN_TABS = [['reports', '举报处理'], ['ads', '广告审核'], ['posts', '最新帖子'], ['users', '邻居']];
+const TARGET_NAME = { post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
+function targetLink(r) {
+  return { post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
+}
+async function adminDelete(type, id) {
+  const t = { post: 'linli_posts', comment: 'linli_comments', business: 'linli_businesses', event: 'linli_events' }[type];
+  if (!t) return { error: { message: '这种内容不能直接删除' } };
+  return sb.from(t).delete().eq('id', +id);
+}
+async function renderAdmin(tab = 'reports') {
+  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.isAdmin) { $('#view').innerHTML = '<div class="card empty">只有管理员才能进入管理后台</div>'; return; }
+  const [{ count: openN }, { count: adN }] = await Promise.all([
+    sb.from('linli_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+    sb.from('linli_campaigns').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+  ]);
+  const badge = { reports: openN, ads: adN };
+  $('#view').innerHTML = `<h2 class="page-title">管理后台</h2>
+    <div class="adm-tabs">${ADMIN_TABS.map(([k, l]) => `<a class="${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}${badge[k] ? ` <i>${badge[k]}</i>` : ''}</a>`).join('')}</div>
+    <div id="admBody"><p class="muted">加载中…</p></div>`;
+  const body = $('#admBody');
+  if (tab === 'reports') {
+    const { data } = await sb.from('linli_reports').select('*, reporter:linli_profiles!linli_reports_reporter_id_fkey(nickname), target:linli_profiles!linli_reports_target_user_fkey(id,nickname)').order('status').order('created_at', { ascending: false }).limit(100);
+    const st = { open: '待处理', resolved: '已处理', dismissed: '已忽略' };
+    body.innerHTML = data?.length ? data.map((r) => `<div class="card adm-card ${r.status}" data-id="${r.id}">
+      <div class="row" style="justify-content:space-between"><b>${TARGET_NAME[r.target_type]} · ${esc(r.reason)}</b><em class="st ${r.status === 'open' ? 'pending' : ''}">${st[r.status]}</em></div>
+      <p class="muted small">举报人：${esc(r.reporter?.nickname || '邻居')} · ${timeAgo(r.created_at)}${r.target ? ` · 被举报：<a href="#/u/${r.target.id}">${esc(r.target.nickname)}</a>` : ''}</p>
+      ${r.snapshot ? `<blockquote>${esc(r.snapshot)}</blockquote>` : ''}${r.details ? `<p>补充：${esc(r.details)}</p>` : ''}
+      <div class="row adm-acts">${targetLink(r) ? `<a class="btn small gray" href="${targetLink(r)}">查看</a>` : ''}
+        ${r.status === 'open' ? `${['post', 'comment', 'business', 'event'].includes(r.target_type) ? '<button class="btn small danger" data-a="del">删除内容</button>' : ''}
+        <button class="btn small" data-a="ok">标记已处理</button><button class="btn small gray" data-a="ign">忽略</button>` : ''}</div></div>`).join('')
+      : '<div class="card empty">还没有举报。</div>';
+    body.querySelectorAll('.adm-card').forEach((el) => {
+      const r = data.find((x) => x.id === +el.dataset.id);
+      const done = async (status) => { const { error } = await sb.from('linli_reports').update({ status, handled_at: new Date().toISOString() }).eq('id', r.id); if (error) return toast(zhError(error)); renderAdmin('reports'); };
+      el.querySelectorAll('[data-a]').forEach((b) => b.onclick = async () => {
+        if (b.dataset.a === 'ign') return done('dismissed');
+        if (b.dataset.a === 'ok') return done('resolved');
+        if (!confirm(T('确定删除被举报的内容吗？删除后不能恢复。'))) return;
+        const { error } = await adminDelete(r.target_type, r.target_id);
+        if (error) return toast(zhError(error));
+        toast('已删除'); done('resolved');
+      });
+    });
+  }
+  if (tab === 'ads') {
+    const { data } = await sb.from('linli_campaigns').select('*, linli_businesses(id,name,cover_url,neighborhood)').in('status', ['pending', 'active', 'paused', 'rejected']).order('submitted_at', { ascending: false, nullsFirst: false }).limit(60);
+    const list = (data || []).sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+    body.innerHTML = list.length ? list.map((c) => `<div class="card adm-card adm-ad" data-id="${c.id}"><div class="adm-ad-prev">${adPreview(c.linli_businesses || {}, c)}</div>
+      <div style="flex:1"><div class="row" style="justify-content:space-between"><a href="#/b/${c.business_id}"><b>${esc(c.linli_businesses?.name || '')}</b></a><em class="st ${c.status}">${CAMP_ST[c.status]}</em></div>
+        <div class="adm-sum">${campSummary(c.business_id, c, false)}</div>
+        ${c.special_category ? '<p class="small" style="color:#b42318">⚠ 商家勾选了“受监管类别”（房屋、招聘、贷款等），请仔细核对。</p>' : ''}
+        <div class="row adm-acts">${c.status === 'pending' || c.status === 'rejected' ? '<button class="btn small" data-a="ok">通过</button>' : ''}${c.status !== 'rejected' ? '<button class="btn small gray" data-a="no">不通过</button>' : ''}</div></div></div>`).join('')
+      : '<div class="card empty">没有需要审核的广告。</div>';
+    body.querySelectorAll('.adm-ad').forEach((el) => el.querySelectorAll('[data-a]').forEach((b) => b.onclick = async () => {
+      const ok = b.dataset.a === 'ok';
+      const { error } = await sb.from('linli_campaigns').update(ok ? { status: 'active', approved_at: new Date().toISOString() } : { status: 'rejected', approved_at: null }).eq('id', +el.dataset.id);
+      if (error) return toast(zhError(error));
+      toast(ok ? '已通过，广告开始投放' : '已拒绝'); renderAdmin('ads');
+    }));
+  }
+  if (tab === 'posts') {
+    const { data } = await sb.from('linli_posts').select('id,title,content,created_at,user_id,category,linli_profiles!linli_posts_user_id_fkey(nickname)').order('created_at', { ascending: false }).limit(60);
+    body.innerHTML = `<div class="card">${(data || []).map((p) => `<div class="adm-row" data-id="${p.id}"><div style="flex:1;min-width:0"><a href="#/post/${p.id}"><b>${esc(p.title)}</b></a>
+      <p class="muted small">${esc(p.linli_profiles?.nickname || '邻居')} · ${esc(catLabel(p.category))} · ${timeAgo(p.created_at)}</p></div><button class="btn small danger" data-a="del">删除</button></div>`).join('') || '<div class="empty">还没有帖子</div>'}</div>`;
+    body.querySelectorAll('.adm-row').forEach((el) => el.querySelector('[data-a]').onclick = async () => {
+      if (!confirm(T('确定删除这个帖子吗？'))) return;
+      const { error } = await adminDelete('post', el.dataset.id); if (error) return toast(zhError(error)); toast('已删除'); el.remove();
+    });
+  }
+  if (tab === 'users') {
+    const { data } = await sb.from('linli_profiles').select('id,nickname,neighborhood,created_at,avatar_url').order('created_at', { ascending: false }).limit(100);
+    const { data: reps } = await sb.from('linli_reports').select('target_user').not('target_user', 'is', null);
+    const rc = {}; (reps || []).forEach((r) => { rc[r.target_user] = (rc[r.target_user] || 0) + 1; });
+    body.innerHTML = `<div class="card">${(data || []).map((p) => `<a class="adm-row" href="#/u/${p.id}">${avatar(p, p.id, 'sm')}<div style="flex:1"><b>${esc(p.nickname)}</b><p class="muted small">${esc(p.neighborhood || '')} · ${timeAgo(p.created_at)}加入</p></div>${rc[p.id] ? `<em class="st rejected">被举报 ${rc[p.id]} 次</em>` : ''}</a>`).join('')}</div>`;
+  }
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1842,6 +2000,8 @@ function route() {
   renderChrome();
   if (landing) return renderLanding();
   if (h === '/notifications') return renderNotifications();
+  if (h === '/blocked') return renderBlocked();
+  if (h === '/admin' || h.startsWith('/admin/')) return renderAdmin(h.slice(7) || 'reports');
   if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
   if (h === '/groups') return renderGroups();

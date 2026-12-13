@@ -255,7 +255,7 @@ async function renderLanding() {
   v.innerHTML = `<section class="lhero" style="background-image:url('${HERO_PHOTO}')">
     <header class="lbar"><div class="lbar-in">
       <a href="#/" class="brand light"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a>
-      <nav class="lnav"><a href="#feat">邻居</a><a href="#feat">公共服务</a><a href="#feat">商家</a></nav>
+      <nav class="lnav"><a href="#feat">邻居</a><a href="#feat">公共服务</a><a href="#/business">商家</a></nav>
       <button class="langlink" id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button>
       <a class="lbtn" href="#/login">登录</a></div></header>
     <div class="lcenter">
@@ -267,7 +267,7 @@ async function renderLanding() {
           <p class="terms">继续注册即表示你同意邻里圈的<a href="#/rules">社区守则</a>和<a href="#/rules">隐私说明</a>。我们不会公开你的邮箱。</p>
           <button class="btn big" id="jgo">继续</button>
         </form>
-        <p class="biz-line">有商家？<a href="#/c/商家推荐">立即开始</a></p>
+        <p class="biz-line">有商家？<a href="#/business">立即开始</a></p>
       </div>
       <button class="lcard invite" id="inviteBtn">有邀请码？</button>
     </div>
@@ -278,7 +278,7 @@ async function renderLanding() {
       .map(([i, t, d]) => `<div class="feat">${icon(i)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
   <footer class="lfoot">邻里圈 · 让邻居之间多一点温度</footer>`;
   $('#langBtn2').onclick = toggleLang;
-  v.querySelectorAll('.lnav a').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#feat').scrollIntoView({ behavior: 'smooth' }); });
+  v.querySelectorAll('.lnav a[href="#feat"]').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#feat').scrollIntoView({ behavior: 'smooth' }); });
   $('#pwEye').onclick = () => { const p = $('#jpass'); p.type = p.type === 'password' ? 'text' : 'password'; };
   $('#inviteBtn').onclick = () => toast('邀请码功能即将推出，现在直接用邮箱注册就可以');
   $('#joinForm').onsubmit = async (e) => {
@@ -1527,6 +1527,41 @@ async function renderEvent(id) {
   };
 }
 
+// ================= 商家中心（商家注册介绍页） =================
+function renderBizLanding() {
+  const goClaim = state.session ? '#/biz/claim' : '#/';
+  const v = $('#view');
+  v.innerHTML = `<div class="bl">
+    <header class="bl-bar"><a class="bl-brand" href="#/business"><span class="brand-mark">邻</span><b>邻里圈</b><span>商家</span></a>
+      <nav><a href="#bl-start">入门指南</a><a href="#bl-ads">广告</a><a href="#bl-res">资源</a></nav>
+      <div class="bl-acts">${state.session ? '<a href="#/">回到邻里圈</a>' : '<a href="#/login">登录</a>'}<a class="btn" href="${goClaim}" data-claim>创建商家页面</a><a class="btn gray" href="${goClaim}" data-claim>立即投放广告</a></div></header>
+    <section class="bl-hero"><div class="bl-copy"><h1>欢迎来到<br><b>邻里圈商家中心</b></h1>
+        <p>在这里免费创建商家页面，让附近的华人邻居认识你、收藏你、推荐你。</p>
+        <p>用<b>邻里圈广告</b>，把你的生意展示给真正住在你附近的人。</p>
+        <a class="btn big-r" href="${goClaim}" data-claim>马上开始</a></div>
+      <div class="bl-pic"><img src="${BIZ_DEMO_PHOTO}" alt="一位店主在自己的店里用平板电脑">
+        <div class="bl-stats"><div><b>真实邻居</b><span>每位用户都按自己的社区加入</span></div>
+          <div><b>真实需求</b><span>邻居们在这里找装修、餐馆、补习班</span></div>
+          <div><b>就在附近</b><span>按社区和距离把你推荐给附近的人</span></div></div></div></section>
+    <section class="bl-why" id="bl-start"><h2>为什么选择邻里圈？<br>真实的邻居，真实的口碑。</h2>
+      <div class="bl-3"><div>${icon('heart')}<b>邻居信得过</b><p>邻居推荐比广告更有说服力。被收藏和推荐得越多，你的商家越容易被看到。</p></div>
+        <div>${icon('store')}<b>免费商家页面</b><p>电话、地址、营业介绍、照片、服务范围，一页说清楚，几分钟就能建好。</p></div>
+        <div>${icon('chart')}<b>看得见的效果</b><p>后台随时看收藏、提及和浏览数字，知道有多少邻居关注你。</p></div></div></section>
+    <section class="bl-ads" id="bl-ads"><div class="bl-copy"><h2>和邻居在一起的广告</h2>
+        <p>不管是街角小店还是连锁品牌，邻里圈都能帮你在邻居做决定的时候出现在他们面前。</p>
+        <ul><li>${icon('check', 's')} 按社区和距离投放，只给附近的人看</li><li>${icon('check', 's')} 按兴趣话题投放，比如装修、留学、美食</li><li>${icon('check', 's')} 三种目标：推广商家、增加网站访问、获取客户线索</li></ul>
+        <a class="btn dark" href="${goClaim}" data-claim>创建广告</a></div>
+      <div class="bl-mock">${adPreview({ name: '小林服装店', cover_url: '' }, { headline: '冬季新款到店，邻居九折', body: '我们在社区里开了 8 年，欢迎邻居来逛逛。到店说"邻里圈"打九折。', image_url: BIZ_DEMO_PHOTO, cta: 'message' })}</div></section>
+    <section class="bl-res" id="bl-res"><h2>小商家资源</h2>
+      <div class="bl-3"><a href="${goClaim}" data-claim>${icon('store')}<b>创建商家页面</b><p>认领你的商家页面，填写电话、地址和类别。</p></a>
+        <a href="#/c/商家推荐">${icon('news')}<b>发布商家动态</b><p>在商家后台点"发布"，把新品和优惠告诉邻居。</p></a>
+        <a href="#/c/商家推荐">${icon('like')}<b>收藏与推荐</b><p>看看邻居们最爱的本地好店是怎么做的。</p></a></div></section>
+    <section class="bl-cta"><h2>加入你的社区，找到新顾客，让生意越做越好</h2><a class="btn big-r" href="${goClaim}" data-claim>免费创建商家页面</a></section>
+    <footer class="bl-foot">邻里圈 · <a href="#/rules">社区守则</a> · <a href="#/rules">商家使用条款</a> · <a href="#/">回到首页</a></footer></div>`;
+  if (!state.session) v.querySelectorAll('[data-claim]').forEach((a) => a.onclick = () => { sessionStorage.setItem('afterLogin', '/biz/claim'); toast('先免费注册一个邻里圈账号，再创建商家页面'); });
+  v.querySelectorAll('.bl-bar nav a, .bl-acts a[href^="#bl"]').forEach((a) => a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); });
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1538,7 +1573,10 @@ function route() {
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
   document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h));
+  document.body.classList.toggle('is-bizland', h === '/business');
   if (onboard) return renderOnboard(1);
+  if (state.session && sessionStorage.getItem('afterLogin')) { const t = sessionStorage.getItem('afterLogin'); sessionStorage.removeItem('afterLogin'); location.hash = '#' + t; return; }
+  if (h === '/business') return renderBizLanding();
   renderChrome();
   if (landing) return renderLanding();
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));

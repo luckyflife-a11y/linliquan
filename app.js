@@ -1032,6 +1032,34 @@ async function bizStrip() {
   return `<div class="card bstrip"><div class="bs-head"><b>本地商家</b><a class="btn small ghost" href="#/biz/claim">${icon('plus', 's')}创建商家页面</a></div>
     ${list.length ? `<div class="bs-row">${list.map(bizMini).join('')}</div>` : '<p class="muted small" style="margin:4px 0 0">还没有商家页面，有生意的邻居快来创建第一个吧！</p>'}</div>`;
 }
+async function renderBizEdit(id) {
+  const v = $('#view');
+  const { data: b } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
+  if (!b || b.owner_id !== meId()) { v.innerHTML = '<div class="card empty">只有店主才能编辑这个商家页面</div>'; return; }
+  let file = null;
+  v.innerHTML = `<div class="card panel"><h2 class="page-title">编辑商家资料</h2>
+    <div class="field"><label>商家名称</label><input id="eName" maxlength="60" value="${esc(b.name)}"></div>
+    <div class="field"><label>分类</label><select id="eCat">${BIZ_CATS.map((c) => `<option ${c === b.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>电话</label><input id="ePhone" maxlength="40" value="${esc(b.phone || '')}"></div>
+    <div class="field"><label>地址</label><input id="eAddr" maxlength="200" value="${esc(b.address || '')}"></div>
+    <div class="field"><label>所在社区</label><input id="eHood" maxlength="40" value="${esc(b.neighborhood || '')}"></div>
+    <div class="field"><label>网站或微信号</label><input id="eWeb" maxlength="200" value="${esc(b.website || '')}"></div>
+    <div class="field"><label>简介</label><textarea id="eDesc" maxlength="2000">${esc(b.description || '')}</textarea></div>
+    <div class="field"><label>封面照片</label><label class="bz-photo" id="ePhotoBox">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : `${icon('photo')}<span>上传封面照片</span>`}<input type="file" id="ePhoto" accept="image/*" hidden></label></div>
+    <div class="row"><button class="btn" id="eSave">保存</button><a class="btn ghost" href="#/b/${b.id}">取消</a></div></div>`;
+  $('#ePhoto').onchange = (e) => { file = e.target.files[0] || null; if (file) { $('#ePhotoBox').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; } };
+  $('#eSave').onclick = async () => {
+    const name = $('#eName').value.trim(); if (!name) return toast('请填写商家名称');
+    const btn = $('#eSave'); btn.disabled = true;
+    try {
+      const row = { name, category: $('#eCat').value, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: $('#eHood').value.trim() || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
+      if (file) row.cover_url = await uploadImage(file, 1600);
+      const { error } = await sb.from('linli_businesses').update(row).eq('id', id);
+      if (error) throw error;
+      toast('已保存'); location.hash = `#/b/${id}`;
+    } catch (e) { toast(zhError(e)); btn.disabled = false; }
+  };
+}
 async function renderBiz(id) {
   const v = $('#view');
   v.innerHTML = '<p class="muted">加载中…</p>';
@@ -1061,7 +1089,7 @@ async function renderBiz(id) {
         ${b.address ? `<div>${icon('pin', 's')} ${esc(b.address)}</div>` : ''}
         ${b.phone ? `<div>${icon('phone', 's')} ${esc(b.phone)}</div>` : ''}
         ${web ? `<div>${icon('globe', 's')} ${web}</div>` : ''}
-        ${mine ? `<button class="btn small gray" id="bpDel" style="margin-top:10px">删除这个商家页面</button>` : ''}</div></div>
+        ${mine ? `<div class="row" style="margin-top:10px"><a class="btn small" href="#/b/${b.id}/edit">编辑商家资料</a><button class="btn small gray" id="bpDel">删除这个商家页面</button></div>` : ''}</div></div>
     <div class="bp-recs-head"><h2 class="page-title" style="margin:0">邻居的推荐 <span class="muted">${mentions || 0}</span></h2>
       ${state.session && !mine ? `<a class="btn small" href="#/new" id="bpRec">推荐这家店</a>` : ''}</div>
     <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有邻居推荐，去过的话来写第一条吧！</div>'}</div>`;
@@ -1099,6 +1127,7 @@ function route() {
   if (h === '/groups') return renderGroups();
   if (h === '/biz/claim') return renderBizClaim();
   if (h.startsWith('/biz/new/')) return renderBizNew(+h.slice(9) || 1);
+  if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);
   if (h.startsWith('/b/')) return renderBiz(+h.slice(3));
   if (h.startsWith('/g/')) return renderGroup(+h.slice(3));
   if (h.startsWith('/c/')) { sessionStorage.setItem('lastCat', h.slice(3)); return renderFeed(h.slice(3)); }

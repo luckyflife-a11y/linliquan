@@ -13,7 +13,7 @@ const CATS = [
 ];
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
 const COLORS = ['#c8553d', '#4f7c5a', '#3f78a8', '#d9952a', '#8a5a9e', '#2f8f8a'];
-const POST_FIELDS = 'id,category,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
+const POST_FIELDS = 'id,category,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };
 

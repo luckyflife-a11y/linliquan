@@ -1160,7 +1160,7 @@ async function renderBiz(id) {
   const del = $('#bpDel'); if (del) del.onclick = async () => {
     if (!confirm(T('确定要删除这个商家页面吗？删除后不能恢复。'))) return;
     const { error: e2 } = await sb.from('linli_businesses').delete().eq('id', id);
-    if (e2) toast(zhError(e2)); else { toast('已删除'); location.hash = '#/c/商家推荐'; }
+    if (e2) toast(zhError(e2)); else { state.myBiz = null; toast('已删除'); location.hash = '#/c/商家推荐'; }
   };
 }
 

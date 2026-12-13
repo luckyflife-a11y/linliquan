@@ -805,3 +805,5 @@ body.wide .rightbar{display:none}
 .adm-ad{display:flex;gap:16px;align-items:flex-start}.adm-ad-prev{width:260px;flex:0 0 260px}.adm-sum .sum-row{grid-template-columns:100px 1fr}
 .btn.danger{background:#d93025;color:#fff;border-color:#d93025}
 @media (max-width:760px){.adm-ad{flex-direction:column}.adm-ad-prev{width:100%;flex:none}}
+.forgot-line{text-align:center;margin:10px 0 0;font-size:14px}.forgot-line a,.forgot-a{color:#2f6fde}
+.okbox{margin-top:14px;padding:12px 14px;background:#eef6ee;border:1px solid #cfe6cf;border-radius:10px;font-size:14px;line-height:1.6}

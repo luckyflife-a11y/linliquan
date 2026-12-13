@@ -2,6 +2,10 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+// 重置密码邮件里的链接回来时，地址里带 type=recovery；出错时带 error_code
+const AUTH_URL = location.hash + location.search;
+const RECOVERY = /type=recovery/.test(AUTH_URL);
+const AUTH_ERR = (AUTH_URL.match(/error_code=([^&]+)/) || [])[1] || '';
 const BUCKET = 'linli-images';
 
 const CATS = [
@@ -271,6 +275,7 @@ async function renderLanding() {
           <p class="terms">继续注册即表示你同意邻里圈的<a href="#/rules">社区守则</a>和<a href="#/rules">隐私说明</a>。我们不会公开你的邮箱。</p>
           <button class="btn big" id="jgo">继续</button>
         </form>
+        <p class="forgot-line"><a href="#/forgot">忘记密码？</a></p>
         <p class="biz-line">有商家？<a href="#/business">立即开始</a></p>
       </div>
       <button class="lcard invite" id="inviteBtn">有邀请码？</button>
@@ -295,7 +300,7 @@ async function renderLanding() {
       sessionStorage.setItem('newUser', '1');
       const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
       if (r.error || !r.data.session) sessionStorage.removeItem('newUser');
-      if (r.error && /already registered/i.test(r.error.message)) error = { message: '这个邮箱已注册，但密码不对' };
+      if (r.error && /already registered/i.test(r.error.message)) error = { message: '这个邮箱已注册，但密码不对。可以点下面的"忘记密码"重新设置' };
       else if (r.error) error = r.error;
       else if (!r.data.session) { btn.disabled = false; v.querySelector('.lcard').innerHTML = `<h1>📧 请查收邮件</h1><p>点击邮件里的确认链接就能完成注册。</p>`; return; }
       else { error = null; if (currentPath() === '/' && sessionStorage.getItem('newUser')) route(); }
@@ -937,13 +942,52 @@ function renderLogin() {
   $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">登录</h2>
     <div class="field"><label>邮箱</label><input type="email" id="lemail" autocomplete="email"></div>
     <div class="field"><label>密码</label><input type="password" id="lpass" autocomplete="current-password"></div>
-    <div class="row"><button class="btn" id="lgo">登录</button><span class="muted">还没有账号？<a href="#/signup">注册</a></span></div></div>`;
+    <div class="row"><button class="btn" id="lgo">登录</button><span class="muted">还没有账号？<a href="#/signup">注册</a></span></div>
+    <p style="margin:12px 0 0"><a href="#/forgot" class="forgot-a">忘记密码？</a></p></div>`;
   $('#lgo').onclick = async () => {
     $('#lgo').disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $('#lemail').value.trim(), password: $('#lpass').value });
     $('#lgo').disabled = false;
     if (error) return toast(zhError(error));
     toast('欢迎回来！'); location.hash = '#/';
+  };
+}
+function renderForgot() {
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">忘记密码</h2>
+    <p class="muted">输入你注册用的邮箱，我们会给你发一封邮件。点邮件里的链接，就可以设置新密码。</p>
+    <div class="field"><label>邮箱</label><input type="email" id="femail" autocomplete="email"></div>
+    <div class="row"><button class="btn" id="fgo">发送重置邮件</button><a class="muted" href="#/">返回</a></div><div id="fdone"></div></div>`;
+  $('#fgo').onclick = async () => {
+    const email = $('#femail').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast('请填写正确的邮箱');
+    $('#fgo').disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    $('#fgo').disabled = false;
+    if (error) return toast(/rate limit|security purposes/i.test(error.message) ? '发送太频繁了，请过一会儿再试' : zhError(error));
+    $('#fdone').innerHTML = `<div class="okbox">📧 邮件已发出，请打开 <b>${esc(email)}</b> 的邮箱查收（几分钟内到达，也看看垃圾邮件）。点邮件里的链接，就会回到这里设置新密码。</div>`;
+  };
+}
+function renderReset() {
+  if (!state.session) {
+    $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">设置新密码</h2>
+      <p class="muted">${AUTH_ERR ? '这个重置链接已经过期或用过了。' : '请先点重置邮件里的链接。'}请重新发送一封重置邮件。</p><a class="btn" href="#/forgot">重新发送</a></div>`;
+    return;
+  }
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">设置新密码</h2>
+    <p class="muted">账号：${esc(state.session.user.email)}</p>
+    <div class="field"><label>新密码（至少 6 位）</label><input type="password" id="np1" autocomplete="new-password"></div>
+    <div class="field"><label>再输入一次</label><input type="password" id="np2" autocomplete="new-password"></div>
+    <button class="btn" id="npGo">保存新密码</button></div>`;
+  $('#npGo').onclick = async () => {
+    const a = $('#np1').value, b = $('#np2').value;
+    if (a.length < 6) return toast('密码至少需要 6 位');
+    if (a !== b) return toast('两次输入的密码不一样');
+    $('#npGo').disabled = true;
+    const { error } = await sb.auth.updateUser({ password: a });
+    $('#npGo').disabled = false;
+    if (error) return toast(/different from the old/i.test(error.message) ? '新密码不能和旧密码一样' : zhError(error));
+    sessionStorage.removeItem('pwReset');
+    toast('新密码已保存，以后用新密码登录'); location.hash = '#/';
   };
 }
 function renderSignup() {
@@ -1989,7 +2033,7 @@ function route() {
   if (h !== '/new') sessionStorage.removeItem('recBiz');
   const landing = !state.session && h === '/';
   const needHood = state.session && state.profile && state.profile.neighborhood === '未填写';
-  const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules'].includes(h)));
+  const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules', '/reset'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
   document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h) || h.startsWith('/messages'));
@@ -2001,6 +2045,8 @@ function route() {
   if (landing) return renderLanding();
   if (h === '/notifications') return renderNotifications();
   if (h === '/blocked') return renderBlocked();
+  if (h === '/forgot') return renderForgot();
+  if (h === '/reset') return renderReset();
   if (h === '/admin' || h.startsWith('/admin/')) return renderAdmin(h.slice(7) || 'reports');
   if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
@@ -2048,9 +2094,11 @@ convertTree(document.body); document.title = T(document.title);
 const { data: { session } } = await sb.auth.getSession();
 state.session = session;
 await loadProfile();
+if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
 route();
 
 sb.auth.onAuthStateChange(async (_evt, s) => {
+  if (_evt === 'PASSWORD_RECOVERY' && currentPath() !== '/reset') { state.session = s; location.hash = '#/reset'; return; }
   state.myBiz = null;
   const changed = (s?.user?.id || null) !== (state.session?.user?.id || null);
   state.session = s;

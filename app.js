@@ -945,7 +945,7 @@ function bizShell(inner, opts = {}) {
   const n = opts.steps || 0, cur = opts.step || 0;
   $('#view').innerHTML = `<div class="bz">
     <div class="bz-head">${opts.back ? `<button class="rbtn" id="bzBack" aria-label="返回">${icon('left')}</button>` : '<span class="rbtn-ph"></span>'}
-      <div class="bz-bars">${n ? Array.from({ length: n }, (_, i) => `<span class="${i < cur ? 'on' : ''}"></span>`).join('') : ''}</div>
+      <div class="bz-bars">${n ? Array.from({ length: n }, (_, i) => `<span class="${i < cur - 1 ? 'on' : ''}"></span>`).join('') : ''}</div>
       <button class="rbtn" id="bzClose" aria-label="关闭">${icon('x')}</button></div>
     <div class="bz-body">${inner}</div></div>`;
   $('#bzClose').onclick = () => { sessionStorage.removeItem('bizDraft'); location.hash = '#/c/商家推荐'; };
@@ -1004,7 +1004,7 @@ function renderBizNew(step) {
   const upd = () => { btn.disabled = !s.ok(d); };
   $('#view').querySelectorAll('input,textarea').forEach((i) => i.addEventListener('input', upd));
   s.bind && s.bind(d, upd); upd();
-  $('#view').querySelector('input:not([type=file])')?.focus();
+  $('#view').querySelector('.bz-body input:not([type=file]),.bz-body textarea')?.focus();
   btn.onclick = async () => {
     s.save(d); sessionStorage.setItem('bizDraft', JSON.stringify(d));
     if (!s.last) { location.hash = `#/biz/new/${step + 1}`; return; }

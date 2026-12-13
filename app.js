@@ -159,6 +159,9 @@ const ICONS = {
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  locate: '<path d="M21 3L3 10.5l8 2.5 2.5 8z"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -281,6 +284,125 @@ async function renderLanding() {
     btn.disabled = false;
     if (error) return toast(error.message.startsWith('这个') ? error.message : zhError(error));
   };
+}
+
+// ================= 新用户引导：找社区 → 填昵称 =================
+const NOMI = 'https://nominatim.openstreetmap.org';
+function hoodFrom(addr = {}) {
+  const local = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || addr.village || addr.town;
+  const city = addr.city || addr.town || addr.municipality || addr.county || '';
+  return (local && local !== city ? local : city || local || '').slice(0, 40);
+}
+function shortAddr(r) {
+  const a = r.address || {};
+  const line = [a.house_number, a.road].filter(Boolean).join(' ');
+  return [line || r.name, a.city || a.town || a.village, a.state].filter(Boolean).join(', ');
+}
+function renderOnboard(step = 1, found = null) {
+  if (!state.session) { location.hash = '#/'; return; }
+  const v = $('#view');
+  const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
+    <a class="brand" href="#/"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
+    <div class="ob-bar"><span style="width:${step === 1 ? 45 : 90}%"></span></div>`;
+  if (step === 1) {
+    v.innerHTML = `<div class="ob">${head}
+      <h1>太好了！现在来找你的社区</h1>
+      <div class="ob-field"><input type="text" id="obAddr" placeholder="门牌号和街道名" autocomplete="street-address">
+        <button class="ob-loc" id="obLoc" title="使用当前位置" aria-label="使用当前位置">${icon('locate')}</button>
+        <div class="ob-sug" id="obSug" hidden></div></div>
+      <p class="ob-note">${icon('shield', 's')}<span>你的地址只用来找到你所在的社区，不会显示给其他邻居。我们只保存社区名称。</span></p>
+      <div id="obFound"></div>
+      <div class="ob-actions"><button class="btn big-r" id="obNext">继续</button></div>
+      <div class="modal" id="locModal"><div class="modal-box">
+        <h2>使用当前位置作为你的地址？</h2>
+        <p>邻里圈会用你的位置帮你找到所在的社区。浏览器会询问你是否允许使用位置。</p>
+        <button class="btn dark wide" id="useLoc">使用当前位置 ${icon('locate', 's')}</button>
+        <button class="plain wide" id="typeAddr">手动输入地址</button></div></div></div>`;
+    let chosen = found;
+    const showFound = () => {
+      $('#obFound').innerHTML = chosen ? `<div class="ob-found">${icon('pin', 's')}<div>找到你的社区：<b>${esc(chosen.hood)}</b><div class="small muted">${esc(chosen.label)}</div></div></div>` : '';
+    };
+    showFound();
+    $('#obBack').onclick = () => { location.hash = '#/'; };
+    const modal = $('#locModal');
+    if (!found) modal.classList.add('show');
+    $('#typeAddr').onclick = () => { modal.classList.remove('show'); $('#obAddr').focus(); };
+    $('#obLoc').onclick = () => modal.classList.add('show');
+    $('#useLoc').onclick = () => {
+      if (!navigator.geolocation) { modal.classList.remove('show'); return toast('你的浏览器不支持定位，请手动输入地址'); }
+      $('#useLoc').disabled = true;
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        try {
+          const r = await fetch(`${NOMI}/reverse?format=jsonv2&addressdetails=1&accept-language=en&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`).then((x) => x.json());
+          chosen = { hood: hoodFrom(r.address), label: shortAddr(r) };
+          $('#obAddr').value = shortAddr(r);
+          showFound();
+        } catch { toast('定位查询失败，请手动输入地址'); }
+        modal.classList.remove('show'); $('#useLoc').disabled = false;
+      }, () => { modal.classList.remove('show'); $('#useLoc').disabled = false; toast('没有拿到位置，请手动输入地址'); }, { timeout: 12000 });
+    };
+    let t, results = [];
+    const search = async (q) => {
+      const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ca,us&accept-language=en&q=${encodeURIComponent(q)}`).then((x) => x.json()).catch(() => []);
+      return r || [];
+    };
+    $('#obAddr').oninput = (e) => {
+      chosen = null; showFound();
+      clearTimeout(t);
+      const q = e.target.value.trim();
+      if (q.length < 4) { $('#obSug').hidden = true; return; }
+      t = setTimeout(async () => {
+        results = await search(q);
+        const box = $('#obSug'); if (!box) return;
+        box.innerHTML = results.map((r, i) => `<button data-i="${i}">${icon('pin', 's')}<span>${esc(shortAddr(r))}</span></button>`).join('');
+        box.hidden = !results.length;
+        box.querySelectorAll('button').forEach((b) => b.onclick = () => {
+          const r = results[+b.dataset.i];
+          chosen = { hood: hoodFrom(r.address), label: shortAddr(r) };
+          $('#obAddr').value = shortAddr(r); box.hidden = true; showFound();
+        });
+      }, 700);
+    };
+    $('#obNext').onclick = async () => {
+      const q = $('#obAddr').value.trim();
+      if (!chosen) {
+        if (q.length < 3) return toast('请输入你的地址，或使用当前位置');
+        $('#obNext').disabled = true;
+        const r = (await search(q))[0];
+        $('#obNext').disabled = false;
+        if (!r) return toast('没找到这个地址，请检查一下或换个写法');
+        chosen = { hood: hoodFrom(r.address), label: shortAddr(r) }; showFound();
+        if (!chosen.hood) return toast('没找到这个地址所在的社区');
+        return toast('请确认社区后再点继续');
+      }
+      renderOnboard(2, chosen);
+    };
+  } else {
+    const p = state.profile || {};
+    let newAvatar = null;
+    v.innerHTML = `<div class="ob">${head}
+      <h1>欢迎来到 ${esc(found.hood)}！</h1>
+      <p class="muted" style="margin-top:-8px">最后一步：告诉邻居们怎么称呼你。</p>
+      <div class="row" style="margin:18px 0"><span id="avPrev">${avatar(p, meId(), 'lg')}</span><label class="upload-btn">${icon('photo', 's')}上传头像（可选）<input type="file" id="obAv" accept="image/*"></label></div>
+      <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
+      <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
+      <div class="ob-actions"><button class="btn big-r" id="obDone">完成</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(1, found);
+    $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
+    $('#obDone').onclick = async () => {
+      const nickname = $('#obNick').value.trim(), neighborhood = $('#obHood').value.trim();
+      if (!nickname) return toast('请填写昵称');
+      if (!neighborhood) return toast('请填写社区');
+      const btn = $('#obDone'); btn.disabled = true;
+      try {
+        const upd = { nickname, neighborhood };
+        if (newAvatar) upd.avatar_url = await uploadImage(newAvatar, 400);
+        const { error } = await sb.from('linli_profiles').update(upd).eq('id', meId());
+        if (error) throw error;
+        await loadProfile(); toast('欢迎加入邻里圈！'); location.hash = '#/';
+      } catch (e) { toast(zhError(e)); btn.disabled = false; }
+    };
+  }
 }
 
 // ================= 帖子卡片 =================
@@ -585,7 +707,11 @@ function route() {
   const h = currentPath();
   window.scrollTo(0, 0);
   const landing = !state.session && h === '/';
+  const needHood = state.session && state.profile && state.profile.neighborhood === '未填写';
+  const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
+  document.body.classList.toggle('is-onboard', !!onboard);
+  if (onboard) return renderOnboard(1);
   renderChrome();
   if (landing) return renderLanding();
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
@@ -599,7 +725,7 @@ function route() {
   if (h === '/login') return renderLogin();
   if (h === '/signup') return renderSignup();
   sessionStorage.setItem('lastCat', '动态');
-  if (state.session && sessionStorage.getItem('newUser')) { sessionStorage.removeItem('newUser'); toast('欢迎！先填一下昵称和你的社区'); location.hash = '#/me'; return; }
+  if (state.session && sessionStorage.getItem('newUser')) { sessionStorage.removeItem('newUser'); location.hash = '#/welcome'; return; }
   return renderFeed('');
 }
 

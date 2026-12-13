@@ -175,6 +175,9 @@ const ICONS = {
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   phone: '<path d="M5 4h3.5l1.5 4.5-2.2 1.4a11 11 0 0 0 5.3 5.3l1.4-2.2L19 14.5V18a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  chart: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16l3-4 3 2 4-6"/>',
+  mega: '<path d="M3 10v4h3l6 4V6L6 10z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3h-3v-1H6v1H3z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -201,10 +204,11 @@ function renderChrome() {
       <div class="me-wrap"><button class="me-btn" id="meBtn" aria-label="我的账号">${avatar(state.profile, meId(), 'sm')}<span class="caret">${icon('down', 's')}</span></button>
         <div class="menu" id="meMenu" hidden>
           <a href="#/u/${meId()}">${icon('user', 's')}我的主页</a>
-          <a href="#/me">${icon('gear', 's')}设置</a>
+          <a href="#/me">${icon('gear', 's')}设置</a><div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
     $('#logout').onclick = async () => { await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };
+    myBusinesses().then((l) => { const el = $('#bizAccts'); if (el) el.innerHTML = (l.length ? '<div class="menu-sep">切换到商家账号</div>' + l.map((x) => `<a href="#/ba/${x.id}">${icon('store', 's')}${esc(x.name)}</a>`).join('') : '') + `<a href="#/biz/claim">${icon('plus', 's')}创建商家页面</a>`; });
     $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').hidden = !$('#meMenu').hidden; };
     document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.hidden = true; }, { once: true });
   } else {
@@ -799,7 +803,7 @@ function renderNew() {
   const fromCat = (sessionStorage.getItem('lastCat') || '动态');
   const files = [];
   const recBiz = JSON.parse(sessionStorage.getItem('recBiz') || 'null');
-  v.innerHTML = `<div class="card panel"><h2 class="page-title">发布新帖</h2>${recBiz ? `<p class="rec-note">${icon('store', 's')} 推荐商家：<b>${esc(recBiz.name)}</b></p>` : ''}
+  v.innerHTML = `<div class="card panel"><h2 class="page-title">发布新帖</h2>${recBiz ? `<p class="rec-note">${icon('store', 's')} ${recBiz?.own ? '以商家身份发布' : '推荐商家'}：<b>${esc(recBiz.name)}</b></p>` : ''}
     <div class="field"><label>分类</label><div class="chips" id="pcats">
       ${CATS.slice(1).map((c) => `<button type="button" class="chip ${c.key === fromCat ? 'on' : ''}" data-k="${c.key}">${c.icon} ${c.label}</button>`).join('')}
     </div></div>
@@ -1006,13 +1010,34 @@ const BIZ_STEPS = [
       drawSel();
     },
     ok: (d) => (d.categories || []).length > 0, save: (d) => { d.category = (d.categories || [])[0] || null; } },
-  { key: 'about', h: '介绍一下你的商家', sub: '告诉邻居你在哪里，再加一张照片和几句话。', html: (d) => `<label class="bz-photo" id="bzPhotoBox">${d.cover ? `<img src="${esc(d.cover)}" alt="">` : `${icon('photo')}<span>上传封面照片（可选）</span>`}<input type="file" id="bzPhoto" accept="image/*" hidden></label>
-      <div class="ob-field bz-in"><input id="bzAddr" maxlength="200" placeholder=" " value="${esc(d.address || '')}"><label for="bzAddr">地址（可选，上门服务可以不填）</label></div>
-      <div class="ob-field bz-in"><input id="bzHood" maxlength="40" placeholder=" " value="${esc(d.neighborhood || state.profile?.neighborhood || '')}"><label for="bzHood">所在社区</label></div>
-      <textarea id="bzDesc" class="bz-ta" maxlength="2000" placeholder="比如：我们是开了 10 年的家庭小店，主营……欢迎邻居来坐坐！">${esc(d.description || '')}</textarea>
-      <div class="ob-field bz-in"><input id="bzWeb" maxlength="200" placeholder=" " value="${esc(d.website || '')}"><label for="bzWeb">网站或微信号（可选）</label></div>`,
-    bind: (d) => { $('#bzPhoto').onchange = (e) => { const f = e.target.files[0]; if (!f) return; renderBizNew._file = f; $('#bzPhotoBox').querySelector('img')?.remove(); $('#bzPhotoBox').insertAdjacentHTML('afterbegin', `<img src="${URL.createObjectURL(f)}" alt="">`); $('#bzPhotoBox').classList.add('has'); }; },
-    ok: () => !!$('#bzHood').value.trim(), save: (d) => { d.description = $('#bzDesc').value.trim(); d.website = $('#bzWeb').value.trim(); d.address = $('#bzAddr').value.trim(); d.neighborhood = $('#bzHood').value.trim(); }, last: true },
+  { key: 'where', h: '你的商家在哪里？', sub: '添加地址，方便附近的邻居找到你。', html: (d) => `
+      <div class="ob-field bz-in bz-search"><input id="bzAddr" maxlength="200" placeholder=" " autocomplete="off" value="${esc(d.address || '')}"><label for="bzAddr">商家地址</label>
+        <div class="bz-dd" id="bzAddrDD" hidden></div></div>
+      <label class="bz-check"><span>在页面上显示地址</span><input type="checkbox" id="bzShow" ${d.show_address === false ? '' : 'checked'}></label>
+      <label class="bz-travel">${icon('car')}<span>我上门服务</span><input type="checkbox" id="bzTravel" ${d.travels ? 'checked' : ''}><i class="sw"></i></label>
+      <label class="bz-area ${d.travels ? '' : 'off'}" id="bzAreaBox"><select id="bzArea" ${d.travels ? '' : 'disabled'}>
+        <option value="">服务范围</option>${[5, 10, 25, 50, 100].map((k) => `<option value="${k}" ${+d.service_km === k ? 'selected' : ''}>${k} 公里以内</option>`).join('')}</select>${icon('right', 's')}</label>
+      <p class="bz-hint">设置你愿意为一单生意跑多远</p>
+      <p class="bz-terms">继续即表示你确认自己是这家商家的店主或已获授权管理此页面，并同意邻里圈的<a href="#/rules" target="_blank">社区守则</a>和<a href="#/rules" target="_blank">商家使用条款</a>。</p>`,
+    bind: (d, upd) => {
+      const a = $('#bzAddr'), dd = $('#bzAddrDD'); let t = 0, seq = 0;
+      a.oninput = () => { d.picked = null; clearTimeout(t); const q = a.value.trim(); if (q.length < 4) { dd.hidden = true; return; }
+        t = setTimeout(async () => { const my = ++seq;
+          try { const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&countrycodes=ca,us&limit=5&q=${encodeURIComponent(q)}`).then((x) => x.json());
+            if (my !== seq) return;
+            dd.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${icon('pin', 's')} ${esc(shortAddr(x))}</button>`).join('');
+            dd.hidden = !r.length;
+            dd.querySelectorAll('button').forEach((b) => b.onmousedown = (e) => { e.preventDefault(); const x = r[+b.dataset.i];
+              a.value = shortAddr(x); d.picked = { hood: hoodFrom(x.address), lat: x.lat, lon: x.lon }; dd.hidden = true; upd(); });
+          } catch { /* 地址搜索失败时允许手动填写 */ } }, 350); };
+      a.onblur = () => setTimeout(() => { dd.hidden = true; }, 150);
+      $('#bzTravel').onchange = (e) => { const on = e.target.checked; $('#bzAreaBox').classList.toggle('off', !on); $('#bzArea').disabled = !on; upd(); };
+      $('#bzArea').onchange = upd;
+    },
+    ok: () => !!$('#bzAddr').value.trim() && (!$('#bzTravel').checked || !!$('#bzArea').value),
+    save: (d) => { d.address = $('#bzAddr').value.trim(); d.show_address = $('#bzShow').checked; d.travels = $('#bzTravel').checked; d.service_km = d.travels ? +$('#bzArea').value || null : null;
+      d.neighborhood = d.picked?.hood || d.neighborhood || state.profile?.neighborhood || null; },
+    last: true, cta: '创建页面' },
 ];
 function renderBizNew(step) {
   if (!state.session) { location.hash = '#/'; return; }
@@ -1020,7 +1045,7 @@ function renderBizNew(step) {
   if (!d.name) { location.hash = '#/biz/claim'; return; }
   const s = BIZ_STEPS[step - 1]; if (!s) { location.hash = '#/biz/claim'; return; }
   bizShell(`<h1>${s.h}</h1><p class="bz-sub">${s.sub}</p>${s.html(d)}
-    <button class="btn bz-go small-go" id="bzNext" disabled>${s.last ? '创建商家页面' : '继续'}</button>`,
+    <button class="btn bz-go small-go" id="bzNext" disabled>${s.cta || '继续'}</button>`,
     { steps: BIZ_STEPS.length, step, back: () => { s.save(d); sessionStorage.setItem('bizDraft', JSON.stringify(d)); location.hash = step > 1 ? `#/biz/new/${step - 1}` : '#/biz/claim'; } });
   const btn = $('#bzNext');
   const upd = () => { btn.disabled = !s.ok(d); };
@@ -1033,12 +1058,12 @@ function renderBizNew(step) {
     btn.disabled = true; btn.textContent = T('正在创建…');
     try {
       const cover_url = renderBizNew._file ? await uploadImage(renderBizNew._file, 1600) : null;
-      const row = { name: d.name, phone: d.phone || null, category: d.category, categories: d.categories || [], address: d.address || null, neighborhood: d.neighborhood, description: d.description || null, website: d.website || null, cover_url };
+      const row = { name: d.name, phone: d.phone || null, category: d.category, categories: d.categories || [], show_address: d.show_address !== false, travels: !!d.travels, service_km: d.service_km || null, address: d.address || null, neighborhood: d.neighborhood, description: d.description || null, website: d.website || null, cover_url };
       const { data, error } = await sb.from('linli_businesses').insert(row).select('id').single();
       if (error) throw error;
       renderBizNew._file = null; sessionStorage.removeItem('bizDraft');
-      toast('商家页面创建好了！'); location.hash = `#/b/${data.id}`;
-    } catch (e) { toast(zhError(e)); btn.disabled = false; btn.textContent = T('创建商家页面'); }
+      state.myBiz = null; toast('商家页面创建好了！'); location.hash = `#/ba/${data.id}`;
+    } catch (e) { toast(zhError(e)); btn.disabled = false; btn.textContent = T(s.cta || '继续'); }
   };
 }
 function bizThumb(b) {
@@ -1114,10 +1139,11 @@ async function renderBiz(id) {
         <button id="bpShare">分享 ${icon('share', 's')}</button></div>
       <div class="bp-info">
         ${b.description ? `<p class="bp-desc">${esc(b.description)}</p>` : ''}
-        ${b.address ? `<div>${icon('pin', 's')} ${esc(b.address)}</div>` : ''}
+        ${b.address && (b.show_address !== false || mine) ? `<div>${icon('pin', 's')} ${esc(b.address)}${b.show_address === false ? ' <span class="muted small">（只有你能看到）</span>' : ''}</div>` : ''}
+        ${b.travels ? `<div>${icon('car', 's')} 上门服务${b.service_km ? `，${b.service_km} 公里以内` : ''}</div>` : ''}
         ${b.phone ? `<div>${icon('phone', 's')} ${esc(b.phone)}</div>` : ''}
         ${web ? `<div>${icon('globe', 's')} ${web}</div>` : ''}
-        ${mine ? `<div class="row" style="margin-top:10px"><a class="btn small" href="#/b/${b.id}/edit">编辑商家资料</a><button class="btn small gray" id="bpDel">删除这个商家页面</button></div>` : ''}</div></div>
+        ${mine ? `<div class="row" style="margin-top:10px"><a class="btn small" href="#/ba/${b.id}">进入商家后台</a><a class="btn small gray" href="#/b/${b.id}/edit">编辑商家资料</a><button class="btn small gray" id="bpDel">删除这个商家页面</button></div>` : ''}</div></div>
     <div class="bp-recs-head"><h2 class="page-title" style="margin:0">邻居的推荐 <span class="muted">${mentions || 0}</span></h2>
       ${state.session && !mine ? `<a class="btn small" href="#/new" id="bpRec">推荐这家店</a>` : ''}</div>
     <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有邻居推荐，去过的话来写第一条吧！</div>'}</div>`;
@@ -1138,6 +1164,82 @@ async function renderBiz(id) {
   };
 }
 
+// ================= 商家后台 =================
+async function myBusinesses() {
+  if (!state.session) return [];
+  if (state.myBiz) return state.myBiz;
+  const { data } = await sb.from('linli_businesses').select('id,name,cover_url').eq('owner_id', meId()).order('created_at');
+  state.myBiz = data || [];
+  return state.myBiz;
+}
+async function bizAdminChrome(id, active) {
+  const { data: b } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
+  if (!b || b.owner_id !== meId()) { $('#view').innerHTML = '<div class="card empty">只有店主才能进入商家后台</div>'; return null; }
+  const items = [['dash', '数据概览', 'chart', `/ba/${id}`], ['ads', '广告', 'mega', `/ba/${id}/ads`], ['feed', '动态', 'news', `/ba/${id}/feed`], ['page', '商家页面', 'store', `/b/${id}`]];
+  $('#leftnav').innerHTML = `<div class="nav-main"><div class="ba-who">${icon('store', 's')}<b>${esc(b.name)}</b></div>
+    ${items.map(([k, l, ic, p]) => `<a class="nav-item ${k === active ? 'on' : ''}" href="#${p}">${icon(ic)}<span>${l}</span></a>`).join('')}
+    <a class="btn nav-post" href="#/new" id="baPost">发布</a></div>
+    <div class="nav-foot"><a href="#/b/${id}/edit">设置</a><a href="#/rules">帮助中心</a><a href="#/">回到个人账号</a></div>`;
+  $('#baPost').onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name, own: true })); };
+  const mb = $('#meBtn'); if (mb) mb.innerHTML = `<span class="avatar sm biz-av">${icon('store', 's')}</span><span class="caret">${icon('down', 's')}</span>`;
+  $('#rightbar').innerHTML = `<div class="card side-card res-card"><b class="res-h">资源</b>
+    <a href="#/rules">广告帮助中心 ${icon('right', 's')}</a><a href="#/rules">商家使用条款 ${icon('right', 's')}</a></div>`;
+  return b;
+}
+async function renderBizDash(id) {
+  const b = await bizAdminChrome(id, 'dash'); if (!b) return;
+  const { count: mentions } = await sb.from('linli_posts').select('id', { count: 'exact', head: true }).eq('business_id', id);
+  const { data: favs } = await sb.from('linli_business_faves').select('created_at,linli_profiles(nickname,avatar_url)').eq('business_id', id).order('created_at', { ascending: false }).limit(5);
+  const todo = [!b.cover_url && ['photo', '上传封面照片', '有照片的商家更容易被邻居记住'], !b.description && ['news', '写一段商家简介', '告诉邻居你的特色和服务'], !b.website && ['globe', '添加网站或微信号', '方便邻居进一步了解你']].filter(Boolean);
+  $('#view').innerHTML = `<h2 class="page-title">你好，${esc(b.name)}</h2>
+    <div class="card bdash"><b>你的口碑</b>
+      <div class="ba-stats"><div><b>${b.linli_business_faves?.length || 0}</b><span>收藏</span></div><div><b>${mentions || 0}</b><span>提及</span></div><div><b>${b.views}</b><span>浏览</span></div></div></div>
+    ${todo.length ? `<div class="card bdash"><b>完善你的商家页面</b>${todo.map(([ic, t, s]) => `<a class="todo" href="#/b/${id}/edit">${icon(ic)}<div><b>${t}</b><span>${s}</span></div>${icon('right', 's')}</a>`).join('')}</div>` : ''}
+    <div class="card bdash"><div class="row" style="justify-content:space-between;align-items:center"><div><b>让更多邻居看到你</b><p class="muted small" style="margin:2px 0 0">创建推广活动，把你的商家展示给附近的邻居。</p></div>
+      <a class="btn" href="#/ba/${id}/ads/new">创建推广活动</a></div></div>
+    <div class="card bdash"><b>保持互动</b>
+      ${favs?.length ? favs.map((f) => `<div class="ba-note big">${avatar(f.linli_profiles, f.linli_profiles?.nickname, 'sm')}<div><b>${esc(f.linli_profiles?.nickname || '邻居')}</b> 收藏了你的商家<br><span>${timeAgo(f.created_at)}</span></div></div>`).join('') : '<p class="muted small" style="margin:6px 0 0">还没有邻居收藏。把商家页面分享给老顾客吧！</p>'}</div>`;
+}
+const OBJECTIVES = [['promote', '推广你的商家', '让更多附近的邻居看到你的广告', 'mega', '热门'], ['website', '增加网站访问', '把更多邻居带到你的网站', 'groups', ''], ['leads', '获取更多客户线索', '用新的按钮收到顾客的私信和来电', 'user', '新']];
+async function renderBizAds(id) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  const { data } = await sb.from('linli_campaigns').select('*').eq('business_id', id).order('created_at', { ascending: false });
+  const st = { draft: '草稿', active: '投放中', paused: '已暂停', ended: '已结束' };
+  $('#view').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 class="page-title" style="margin:0">广告</h2><a class="btn" href="#/ba/${id}/ads/new">${icon('plus', 's')} 创建推广活动</a></div>
+    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<div class="camp-row"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></div>`).join('')
+      : '<div class="empty">还没有推广活动。创建一个，让附近的邻居认识你。</div>'}</div>`;
+}
+async function renderBizCampaign(id) {
+  const b = await bizAdminChrome(id, 'ads'); if (!b) return;
+  let obj = 'promote';
+  $('#view').innerHTML = `<a class="crumb" href="#/ba/${id}/ads">推广活动</a><h2 class="page-title big">创建推广活动</h2>
+    <div class="card camp-card"><button class="camp-toggle" id="cnT" type="button"><b>活动名称</b>${icon('down', 's')}</button>
+      <div id="cnBody"><input id="cName" maxlength="80" placeholder="活动名称（可选）">
+      <div class="camp-sp"><b>特殊广告类别</b> <span class="info" title="房屋出租买卖、招聘、贷款信用卡等广告受法规限制，投放范围会更严格。">i</span>
+        <label><input type="checkbox" id="cSpecial"> 这个广告是否属于房屋租售、招聘或贷款信用等受监管的类别？</label>
+        <p>大多数提供上门清洁、园艺等服务的本地商家不用勾选。</p></div></div></div>
+    <div class="card camp-card"><b class="camp-h">目标</b><p class="muted" style="margin:2px 0 12px">选择你的推广目标：</p>
+      <div id="objs">${OBJECTIVES.map(([k, t, s, ic, tag]) => `<button type="button" class="obj ${k === obj ? 'on' : ''}" data-k="${k}">${icon(ic)}<div><b>${t}${tag ? ` <em>${tag}</em>` : ''}</b><span>${s}</span></div>${icon('check', 'ck')}</button>`).join('')}</div></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn dark big-r" id="cNext">下一步</button></div>`;
+  $('#cnT').onclick = () => { $('#cnBody').hidden = !$('#cnBody').hidden; $('#cnT').classList.toggle('closed', $('#cnBody').hidden); };
+  document.querySelectorAll('.obj').forEach((x) => x.onclick = () => { obj = x.dataset.k; document.querySelectorAll('.obj').forEach((y) => y.classList.toggle('on', y === x)); });
+  $('#cNext').onclick = async () => {
+    const btn = $('#cNext'); btn.disabled = true;
+    const { error } = await sb.from('linli_campaigns').insert({ business_id: id, name: $('#cName').value.trim() || null, special_category: $('#cSpecial').checked, objective: obj });
+    if (error) { toast(zhError(error)); btn.disabled = false; return; }
+    $('#view').innerHTML = `<div class="card soon-box">${icon('mega')}<h2>推广活动已保存为草稿</h2>
+      <p class="muted">下一步是设置预算和付款，这部分还在准备中，开通后就能正式投放。</p>
+      <a class="btn" href="#/ba/${id}/ads">查看我的推广活动</a></div>`;
+  };
+}
+async function renderBizFeed(id) {
+  const b = await bizAdminChrome(id, 'feed'); if (!b) return;
+  const { data } = await sb.from('linli_posts').select(POST_FIELDS).eq('business_id', id).order('created_at', { ascending: false }).limit(40);
+  $('#view').innerHTML = `<h2 class="page-title">动态</h2><p class="muted" style="margin:-6px 0 12px">你发布的商家动态和邻居对你的推荐都在这里。</p>
+    <div id="list">${data?.length ? data.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有动态。点左边"发布"，发第一条商家动态吧！</div>'}</div>`;
+  if (data?.length) bindPosts($('#list'), data);
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1155,6 +1257,8 @@ function route() {
   if (h === '/groups') return renderGroups();
   if (h === '/biz/claim') return renderBizClaim();
   if (h.startsWith('/biz/new/')) return renderBizNew(+h.slice(9) || 1);
+  { const m = h.match(/^\/ba\/(\d+)(\/ads\/new|\/ads|\/feed)?$/);
+    if (m) { const id = +m[1]; return m[2] === '/ads/new' ? renderBizCampaign(id) : m[2] === '/ads' ? renderBizAds(id) : m[2] === '/feed' ? renderBizFeed(id) : renderBizDash(id); } }
   if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);
   if (h.startsWith('/b/')) return renderBiz(+h.slice(3));
   if (h.startsWith('/g/')) return renderGroup(+h.slice(3));
@@ -1190,6 +1294,7 @@ await loadProfile();
 route();
 
 sb.auth.onAuthStateChange(async (_evt, s) => {
+  state.myBiz = null;
   const changed = (s?.user?.id || null) !== (state.session?.user?.id || null);
   state.session = s;
   if (changed) { await loadProfile(); route(); }

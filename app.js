@@ -1687,10 +1687,10 @@ function route() {
   if (onboard) return renderOnboard(1);
   if (state.session && sessionStorage.getItem('afterLogin')) { const t = sessionStorage.getItem('afterLogin'); sessionStorage.removeItem('afterLogin'); location.hash = '#' + t; return; }
   if (h === '/business') return renderBizLanding();
-  if (h === '/notifications') return renderNotifications();
-  if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   renderChrome();
   if (landing) return renderLanding();
+  if (h === '/notifications') return renderNotifications();
+  if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
   if (h === '/groups') return renderGroups();
   if (h === '/biz/claim') return renderBizClaim();

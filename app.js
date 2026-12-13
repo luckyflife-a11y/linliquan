@@ -199,8 +199,8 @@ function renderChrome() {
   const path = currentPath();
   if (state.session) {
     $('#usernav').innerHTML = `
-      <a class="iconbtn round" href="#/soon/通知" title="通知">${icon('bell')}</a>
-      <a class="iconbtn round" href="#/soon/私信" title="私信">${icon('chat')}</a>
+      <a class="iconbtn round badged" href="#/notifications" title="通知">${icon('bell')}<b class="badge" id="nBadge" hidden></b></a>
+      <a class="iconbtn round badged" href="#/messages" title="私信">${icon('chat')}<b class="badge" id="mBadge" hidden></b></a>
       <div class="me-wrap"><button class="me-btn" id="meBtn" aria-label="我的账号">${avatar(state.profile, meId(), 'sm')}<span class="caret">${icon('down', 's')}</span></button>
         <div class="menu" id="meMenu" hidden>
           <a href="#/u/${meId()}">${icon('user', 's')}我的主页</a>
@@ -209,6 +209,7 @@ function renderChrome() {
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
     $('#logout').onclick = async () => { await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };
     myBusinesses().then((l) => { const el = $('#bizAccts'); if (el) el.innerHTML = (l.length ? '<div class="menu-sep">切换到商家账号</div>' + l.map((x) => `<a href="#/ba/${x.id}">${icon('store', 's')}${esc(x.name)}</a>`).join('') : '') + `<a href="#/biz/claim">${icon('plus', 's')}创建商家页面</a>`; });
+    refreshBadges();
     $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').hidden = !$('#meMenu').hidden; };
     document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.hidden = true; }, { once: true });
   } else {
@@ -763,7 +764,7 @@ async function renderPost(id) {
       ${p.category === '二手' ? `<div class="row mk-acts">${p.sold ? '<span class="tag sold-tag">已售出</span>' : ''}${mine ? `<button class="btn small ${p.sold ? 'gray' : ''}" id="soldBtn">${p.sold ? '重新上架' : '标记为已售出'}</button>` : state.session ? '<button class="btn small gray" id="saveBtn">收藏商品</button><button class="btn small gray" id="dmBtn">私信卖家</button>' : ''}</div>` : ''}
       ${mine ? '<p style="text-align:right;margin:8px 0 4px"><button class="linkbtn" id="delPost">🗑 删除这个帖子</button></p>' : ''}</div></article>`);
   const sBtn = $('#soldBtn'); if (sBtn) sBtn.onclick = async () => { const { error } = await sb.from('linli_posts').update({ sold: !p.sold }).eq('id', p.id); if (error) toast(zhError(error)); else { toast(p.sold ? '已重新上架' : '已标记为售出'); renderPost(p.id); } };
-  const dBtn = $('#dmBtn'); if (dBtn) dBtn.onclick = () => toast('私信功能即将推出，先在下面留言联系卖家吧');
+  const dBtn = $('#dmBtn'); if (dBtn) dBtn.onclick = () => startDM(p.user_id, { post_id: p.id });
   const svBtn = $('#saveBtn'); if (svBtn) {
     const { data: sv } = await sb.from('linli_saved_posts').select('post_id').eq('post_id', p.id).eq('user_id', meId()).maybeSingle();
     let saved = !!sv; svBtn.textContent = T(saved ? '✓ 已收藏' : '收藏商品');
@@ -875,10 +876,11 @@ async function renderProfile(uid) {
   v.innerHTML = `<div class="card"><div class="profile-cover"></div>
     <div class="profile-top">${avatar(prof, uid, 'lg')}<div style="flex:1"><h2>${esc(prof.nickname)}</h2>
       <div class="muted">📍 ${esc(prof.neighborhood)} · ${new Date(prof.created_at).toLocaleDateString('zh-CN')} 加入</div></div>
-      ${mine ? '<a class="btn small ghost" href="#/me">编辑资料</a>' : ''}</div>
+      ${mine ? '<a class="btn small ghost" href="#/me">编辑资料</a>' : state.session ? '<button class="btn small" id="profDM">发私信</button>' : ''}</div>
     <p style="margin:12px 0 0;white-space:pre-wrap">${prof.bio ? esc(prof.bio) : `<span class="muted">${mine ? '还没有写简介，点“编辑资料”介绍一下自己吧' : '这位邻居还没有写简介'}</span>`}</p>
     <div class="stats"><span><b>${posts?.length || 0}</b> 帖子</span><span><b>${likes}</b> 获得回应</span></div></div>
     <h3 style="margin:18px 0 10px">${mine ? '我的帖子' : 'TA 的帖子'}</h3><div id="ulist"></div>`;
+  const pd = $('#profDM'); if (pd) pd.onclick = () => startDM(uid);
   const ul = $('#ulist');
   if (!posts?.length) { ul.innerHTML = '<div class="empty">还没有发过帖子</div>'; return; }
   ul.innerHTML = posts.map((p) => postCard(p, false)).join('');
@@ -1160,7 +1162,7 @@ async function renderBiz(id) {
     <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有邻居推荐，去过的话来写第一条吧！</div>'}</div>`;
   if (recs?.length) bindPosts($('#list'), recs);
   const rec = $('#bpRec'); if (rec) rec.onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name })); };
-  $('#bpMsg').onclick = () => toast('私信功能即将推出，现在可以先打电话联系');
+  $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
   $('#bpShare').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('链接已复制'); } catch { prompt(T('复制这个链接：'), location.href); } };
   $('#bpFave').onclick = async () => {
     if (!state.session) { toast('登录后才能收藏'); return; }
@@ -1562,6 +1564,114 @@ function renderBizLanding() {
   v.querySelectorAll('.bl-bar nav a, .bl-acts a[href^="#bl"]').forEach((a) => a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); });
 }
 
+// ================= 私信 =================
+const MSG_FIELDS = 'id,sender_id,recipient_id,body,post_id,business_id,read_at,created_at';
+async function refreshBadges() {
+  if (!state.session) return;
+  const [m, n] = await Promise.all([
+    sb.from('linli_messages').select('id', { count: 'exact', head: true }).eq('recipient_id', meId()).is('read_at', null),
+    sb.from('linli_notifications').select('id', { count: 'exact', head: true }).eq('user_id', meId()).is('read_at', null),
+  ]);
+  const put = (id, c) => { const el = $(id); if (el) { el.textContent = c > 99 ? '99+' : c || ''; el.hidden = !c; } };
+  put('#mBadge', m.count || 0); put('#nBadge', n.count || 0);
+}
+setInterval(() => { if (document.visibilityState === 'visible') refreshBadges(); }, 30000);
+function startDM(uid, ctx) {
+  if (!state.session) { toast('登录后才能发私信'); return; }
+  if (uid === meId()) { toast('不能给自己发私信'); return; }
+  if (ctx) sessionStorage.setItem('dmCtx', JSON.stringify(ctx)); else sessionStorage.removeItem('dmCtx');
+  location.hash = '#/messages/' + uid;
+}
+async function renderMessages(otherId) {
+  if (!state.session) { location.hash = '#/login'; return; }
+  const v = $('#view');
+  const { data: msgs } = await sb.from('linli_messages').select(MSG_FIELDS).or(`sender_id.eq.${meId()},recipient_id.eq.${meId()}`).order('created_at', { ascending: false }).limit(500);
+  const convs = new Map();
+  for (const m of msgs || []) {
+    const o = m.sender_id === meId() ? m.recipient_id : m.sender_id;
+    if (!convs.has(o)) convs.set(o, { last: m, unread: 0 });
+    if (m.recipient_id === meId() && !m.read_at) convs.get(o).unread++;
+  }
+  if (otherId && !convs.has(otherId)) convs.set(otherId, { last: null, unread: 0 });
+  const ids = [...convs.keys()];
+  const { data: profs } = ids.length ? await sb.from('linli_profiles').select('id,nickname,avatar_url,neighborhood').in('id', ids) : { data: [] };
+  const P = Object.fromEntries((profs || []).map((p) => [p.id, p]));
+  v.innerHTML = `<div class="card chat ${otherId ? 'open' : ''}"><aside class="chat-list"><h2>私信</h2>
+      ${ids.length ? ids.map((id) => { const c = convs.get(id), p = P[id] || {};
+        return `<a class="conv ${id === otherId ? 'on' : ''}" href="#/messages/${id}">${avatar(p, id)}<div><b>${esc(p.nickname || '邻居')}</b>
+          <span>${c.last ? (c.last.sender_id === meId() ? '我：' : '') + esc(c.last.body.slice(0, 30)) : '新对话'}</span></div>
+          <em>${c.last ? timeAgo(c.last.created_at) : ''}${c.unread ? `<i>${c.unread}</i>` : ''}</em></a>`; }).join('')
+        : '<p class="muted" style="padding:0 16px">还没有私信。在二手商品、商家页面或邻居的主页上点"发私信"就能开始聊天。</p>'}</aside>
+    <section class="chat-main" id="chatMain">${otherId ? '' : `<div class="chat-empty">${icon('chat')}<p>选一个对话开始聊天</p></div>`}</section></div>`;
+  if (!otherId) return;
+  const other = P[otherId] || {};
+  const ctx = JSON.parse(sessionStorage.getItem('dmCtx') || 'null');
+  let ctxHtml = '';
+  if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(p.image_urls[0])}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${Number(p.price) === 0 ? '免费' : money(p.price)}</span>` : ''}</div></a>`; }
+  if (ctx?.business_id) { const { data: b } = await sb.from('linli_businesses').select('id,name').eq('id', ctx.business_id).maybeSingle(); if (b) ctxHtml = `<a class="chat-ctx" href="#/b/${b.id}">${icon('store')}<div><span class="muted small">联系商家</span><b>${esc(b.name)}</b></div></a>`; }
+  $('#chatMain').innerHTML = `<header class="chat-head"><a class="iconbtn back-btn" href="#/messages">${icon('left')}</a><a href="#/u/${otherId}">${avatar(other, otherId, 'sm')}</a>
+      <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(other.neighborhood || '')}</span></div></header>
+    ${ctxHtml}<div class="chat-thread" id="thread"></div>
+    <form class="chat-send" id="chatForm"><textarea id="chatText" rows="1" maxlength="2000" placeholder="写私信…"></textarea><button class="btn" id="chatBtn">发送</button></form>`;
+  const drawThread = async () => {
+    if (currentPath() !== '/messages/' + otherId) return false;
+    const { data } = await sb.from('linli_messages').select(MSG_FIELDS).or(`and(sender_id.eq.${meId()},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${meId()})`).order('created_at').limit(300);
+    const t = $('#thread'); if (!t) return false;
+    const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 60;
+    t.innerHTML = (data || []).length ? data.map((m) => `<div class="msg ${m.sender_id === meId() ? 'me' : ''}"><div class="bub">${esc(m.body)}</div><span>${timeAgo(m.created_at)}${m.sender_id === meId() && m.read_at ? ' · 已读' : ''}</span></div>`).join('')
+      : `<p class="muted" style="text-align:center">给 ${esc(other.nickname || '邻居')} 打个招呼吧 👋</p>`;
+    if (atBottom || !drawThread.done) t.scrollTop = t.scrollHeight;
+    drawThread.done = true;
+    const unread = (data || []).filter((m) => m.recipient_id === meId() && !m.read_at).map((m) => m.id);
+    if (unread.length) { await sb.from('linli_messages').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
+    return true;
+  };
+  await drawThread();
+  const tick = async () => { if (await drawThread()) setTimeout(tick, 8000); };
+  setTimeout(tick, 8000);
+  const ta = $('#chatText'); ta.focus();
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
+  $('#chatForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = ta.value.trim(); if (!body) return;
+    const btn = $('#chatBtn'); btn.disabled = true;
+    const row = { recipient_id: otherId, body };
+    if (ctx && !sessionStorage.getItem('dmCtxSent')) { row.post_id = ctx.post_id || null; row.business_id = ctx.business_id || null; }
+    const { error } = await sb.from('linli_messages').insert(row);
+    btn.disabled = false;
+    if (error) return toast(zhError(error));
+    sessionStorage.removeItem('dmCtx');
+    ta.value = ''; drawThread.done = false; await drawThread();
+  };
+}
+
+// ================= 通知 =================
+async function renderNotifications() {
+  if (!state.session) { location.hash = '#/login'; return; }
+  const v = $('#view');
+  v.innerHTML = '<p class="muted">加载中…</p>';
+  const { data, error } = await sb.from('linli_notifications').select('id,type,read_at,created_at,post_id,business_id,event_id,actor:linli_profiles!linli_notifications_actor_id_fkey(id,nickname,avatar_url),linli_posts(title),linli_businesses(name),linli_events(title)')
+    .eq('user_id', meId()).order('created_at', { ascending: false }).limit(100);
+  if (error) { v.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+  const text = (n) => {
+    const t = (s) => `「${esc((s || '').slice(0, 24))}」`;
+    if (n.type === 'comment') return [`评论了你的帖子${t(n.linli_posts?.title)}`, `#/post/${n.post_id}`, 'comment'];
+    if (n.type === 'reaction') return [`回应了你的帖子${t(n.linli_posts?.title)}`, `#/post/${n.post_id}`, 'heart'];
+    if (n.type === 'fave') return [`收藏了你的商家${t(n.linli_businesses?.name)}`, `#/b/${n.business_id}`, 'store'];
+    if (n.type === 'rsvp') return [`对你的活动${t(n.linli_events?.title)}感兴趣`, `#/e/${n.event_id}`, 'events'];
+    return ['给你发了私信', `#/messages/${n.actor?.id}`, 'chat'];
+  };
+  v.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 class="page-title" style="margin:0">通知</h2>
+      ${data.length ? '<button class="btn small gray" id="nClear">全部清除</button>' : ''}</div>
+    <div class="card" style="margin-top:12px;padding:4px 0">${data.length ? data.map((n) => { const [s, href, ic] = text(n);
+      return `<a class="notif ${n.read_at ? '' : 'new'}" href="${href}"><span class="nav-av">${avatar(n.actor, n.actor?.id, 'sm')}<i>${icon(ic, 's')}</i></span>
+        <div><b>${esc(n.actor?.nickname || '邻居')}</b> ${s}<span class="muted small">${timeAgo(n.created_at)}</span></div></a>`; }).join('')
+      : `<div class="empty">${icon('bell')}<br>暂时没有新通知。有人回复、回应你的帖子，或收藏你的商家时，会在这里告诉你。</div>`}</div>`;
+  const unread = data.filter((n) => !n.read_at).map((n) => n.id);
+  if (unread.length) { await sb.from('linli_notifications').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
+  const c = $('#nClear'); if (c) c.onclick = async () => { await sb.from('linli_notifications').delete().eq('user_id', meId()); renderNotifications(); };
+}
+
 // ================= 路由 =================
 function route() {
   const h = currentPath();
@@ -1572,11 +1682,13 @@ function route() {
   const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
-  document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h));
+  document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h) || h.startsWith('/messages'));
   document.body.classList.toggle('is-bizland', h === '/business');
   if (onboard) return renderOnboard(1);
   if (state.session && sessionStorage.getItem('afterLogin')) { const t = sessionStorage.getItem('afterLogin'); sessionStorage.removeItem('afterLogin'); location.hash = '#' + t; return; }
   if (h === '/business') return renderBizLanding();
+  if (h === '/notifications') return renderNotifications();
+  if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   renderChrome();
   if (landing) return renderLanding();
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));

@@ -787,3 +787,4 @@ body.wide .rightbar{display:none}
 .st.pending{background:#fff4d6;color:#8a5a00}.st.active{background:#e3f4e8;color:#1e7a3a}.st.rejected{background:#fde8e8;color:#b42318}
 .feed-ad{padding:14px}.feed-ad .adp{border:0;padding:0;box-shadow:none}.feed-ad .adp-cta{cursor:pointer}
 @media (max-width:760px){.sum-row{grid-template-columns:90px 1fr auto}}
+.st{font-style:normal;font-size:13px;background:#eef0f3;border-radius:999px;padding:3px 12px;white-space:nowrap}

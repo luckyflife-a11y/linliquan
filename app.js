@@ -158,6 +158,7 @@ const ICONS = {
   photo: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16.5l-5-5L6 20"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -230,41 +231,56 @@ async function renderRightbar() {
 }
 
 // ================= 未登录首页 =================
-const HERO_ART = `<svg viewBox="0 0 520 380" class="hero-art" role="img" aria-label="一条有房子和树的街道">
-  <rect width="520" height="380" rx="20" fill="#eaf1fd"/>
-  <circle cx="420" cy="80" r="34" fill="#ffd36b"/>
-  <path d="M0 300 Q130 270 260 292 T520 284 V380 H0z" fill="#cfe3c6"/>
-  <rect x="0" y="318" width="520" height="30" fill="#c9ced6"/><path d="M20 333h40M100 333h40M180 333h40M260 333h40M340 333h40M420 333h40" stroke="#fff" stroke-width="4"/>
-  <g><rect x="40" y="190" width="120" height="110" fill="#fff" stroke="#1f2328" stroke-width="3"/><path d="M30 196 L100 140 L170 196" fill="#d6453d" stroke="#1f2328" stroke-width="3"/>
-    <rect x="88" y="240" width="26" height="60" fill="#2f6fde" stroke="#1f2328" stroke-width="3"/><rect x="56" y="214" width="22" height="22" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/><rect x="124" y="214" width="22" height="22" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/></g>
-  <g><rect x="200" y="160" width="130" height="140" fill="#fff" stroke="#1f2328" stroke-width="3"/><path d="M188 166 L265 104 L342 166" fill="#2f6fde" stroke="#1f2328" stroke-width="3"/>
-    <rect x="250" y="246" width="30" height="54" fill="#c98a12" stroke="#1f2328" stroke-width="3"/><rect x="216" y="186" width="26" height="26" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/><rect x="288" y="186" width="26" height="26" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/><rect x="216" y="226" width="26" height="22" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/></g>
-  <g><rect x="370" y="200" width="110" height="100" fill="#fff" stroke="#1f2328" stroke-width="3"/><path d="M360 206 L425 156 L490 206" fill="#2e8b57" stroke="#1f2328" stroke-width="3"/>
-    <rect x="412" y="246" width="26" height="54" fill="#d6453d" stroke="#1f2328" stroke-width="3"/><rect x="384" y="222" width="20" height="20" fill="#ffe9a8" stroke="#1f2328" stroke-width="3"/></g>
-  <g fill="#2e8b57" stroke="#1f2328" stroke-width="3"><circle cx="180" cy="250" r="22"/><circle cx="350" cy="252" r="20"/></g>
-  <path d="M180 272v28M350 272v28" stroke="#1f2328" stroke-width="3"/>
-  <g transform="translate(110 92)"><rect width="120" height="44" rx="22" fill="#fff" stroke="#1f2328" stroke-width="3"/><text x="60" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">周末一起遛狗？</text></g>
-  <g transform="translate(300 40)"><rect width="104" height="44" rx="22" fill="#fff" stroke="#1f2328" stroke-width="3"/><text x="52" y="28" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2328">免费送沙发</text></g>
-</svg>`;
+const HERO_PHOTO = 'https://images.unsplash.com/photo-1777612856318-2956d1df9cdd?auto=format&fit=crop&w=2000&q=70';
 async function renderLanding() {
   const v = $('#view');
-  v.innerHTML = `<section class="hero"><div class="hero-in">
-      <div class="hero-text"><h1>认识你的邻居<br>让生活更方便</h1>
-        <p>邻里圈是附近华人邻居的社区。交流本地新鲜事、买卖二手、找靠谱商家、互相帮个忙。</p>
-        <form id="heroForm" class="hero-form">${icon('pin')}<input type="text" id="heroHood" maxlength="40" placeholder="你住在哪个社区？例如：North York" aria-label="你的社区"><button class="btn">加入邻里圈</button></form>
-        <p class="small muted">免费注册 · 已有账号？<a href="#/login" style="color:var(--brand);font-weight:600">登录</a></p></div>
-      <div class="hero-pic">${HERO_ART}</div></div></section>
-    <section class="features"><div class="feat-in">
-      ${[['news', '邻里动态', '附近发生了什么，第一时间知道'], ['sale', '二手与免费', '闲置物品转给邻居，当面交易更放心'], ['store', '商家推荐', '邻居真实推荐的餐馆、师傅、店铺'], ['help', '求助问答', '找人帮忙、问路、问经验']]
-        .map(([i, t, d]) => `<div class="feat">${icon(i)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
-    <section class="happening"><div class="hap-in"><h2>附近正在发生</h2><div id="lp"></div>
-      <p style="text-align:center"><a class="btn" href="#/signup">加入后查看更多</a></p></div></section>
-    <footer class="lfoot">邻里圈 · 让邻居之间多一点温度</footer>`;
-  $('#heroForm').onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem('hood', $('#heroHood').value.trim()); location.hash = '#/signup'; };
-  const { data } = await sb.from('linli_posts').select(POST_FIELDS).order('created_at', { ascending: false }).limit(3);
-  const lp = $('#lp'); if (!lp) return;
-  lp.innerHTML = data?.length ? data.map((p) => postCard(p, false)).join('') : '<div class="empty">成为你社区的第一位邻居吧！</div>';
-  if (data) bindPosts(lp, data);
+  v.innerHTML = `<section class="lhero" style="background-image:url('${HERO_PHOTO}')">
+    <header class="lbar"><div class="lbar-in">
+      <a href="#/" class="brand light"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a>
+      <nav class="lnav"><a href="#feat">邻居</a><a href="#feat">公共服务</a><a href="#feat">商家</a></nav>
+      <button class="langlink" id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button>
+      <a class="lbtn" href="#/login">登录</a></div></header>
+    <div class="lcenter">
+      <div class="lcard">
+        <h1>发现你的社区</h1>
+        <form id="joinForm">
+          <input type="email" id="jemail" placeholder="邮箱地址" autocomplete="email" required>
+          <div class="pw"><input type="password" id="jpass" placeholder="设置密码（至少 6 位）" autocomplete="new-password" minlength="6" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
+          <p class="terms">继续注册即表示你同意邻里圈的<a href="#/rules">社区守则</a>和<a href="#/rules">隐私说明</a>。我们不会公开你的邮箱。</p>
+          <button class="btn big" id="jgo">继续</button>
+        </form>
+        <p class="biz-line">有商家？<a href="#/c/商家推荐">立即开始</a></p>
+      </div>
+      <button class="lcard invite" id="inviteBtn">有邀请码？</button>
+    </div>
+    <a class="photo-credit" href="https://unsplash.com/photos/people-gathered-outdoors-on-a-sunny-day" target="_blank" rel="noopener">照片来自 Unsplash</a>
+  </section>
+  <section class="features" id="feat"><div class="feat-in">
+    ${[['news', '邻居', '附近发生了什么，第一时间知道；有事问邻居，总有人帮忙。'], ['sale', '二手与免费', '闲置物品转给邻居，当面交易更放心。'], ['store', '商家', '邻居真实推荐的餐馆、师傅、店铺。'], ['bell', '公共服务', '停水停电、道路施工、安全提醒，及时知道。']]
+      .map(([i, t, d]) => `<div class="feat">${icon(i)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
+  <footer class="lfoot">邻里圈 · 让邻居之间多一点温度</footer>`;
+  $('#langBtn2').onclick = toggleLang;
+  v.querySelectorAll('.lnav a').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#feat').scrollIntoView({ behavior: 'smooth' }); });
+  $('#pwEye').onclick = () => { const p = $('#jpass'); p.type = p.type === 'password' ? 'text' : 'password'; };
+  $('#inviteBtn').onclick = () => toast('邀请码功能即将推出，现在直接用邮箱注册就可以');
+  $('#joinForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('#jemail').value.trim(), password = $('#jpass').value;
+    if (password.length < 6) return toast('密码至少需要 6 位');
+    const btn = $('#jgo'); btn.disabled = true;
+    let { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error && /Invalid login credentials/i.test(error.message)) {
+      sessionStorage.setItem('newUser', '1');
+      const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+      if (r.error || !r.data.session) sessionStorage.removeItem('newUser');
+      if (r.error && /already registered/i.test(r.error.message)) error = { message: '这个邮箱已注册，但密码不对' };
+      else if (r.error) error = r.error;
+      else if (!r.data.session) { btn.disabled = false; v.querySelector('.lcard').innerHTML = `<h1>📧 请查收邮件</h1><p>点击邮件里的确认链接就能完成注册。</p>`; return; }
+      else { error = null; if (currentPath() === '/' && sessionStorage.getItem('newUser')) route(); }
+    }
+    btn.disabled = false;
+    if (error) return toast(error.message.startsWith('这个') ? error.message : zhError(error));
+  };
 }
 
 // ================= 帖子卡片 =================
@@ -365,6 +381,11 @@ async function renderFeed(cat, search) {
   if (!data.length) { list.innerHTML = `<div class="empty">${search ? '没有找到相关内容' : '这里还没有内容。'}${state.session && !search ? ' <a href="#/new" style="color:var(--brand);font-weight:600">来发第一帖吧！</a>' : ''}</div>`; return; }
   list.innerHTML = data.map((p) => postCard(p, false)).join('');
   bindPosts(list, data);
+}
+function renderRules() {
+  $('#view').innerHTML = `<div class="card"><h2 class="page-title">社区守则与隐私说明</h2>
+    <ol><li>友善待人，尊重不同意见，不人身攻击。</li><li>不发广告刷屏、虚假信息或违法内容。</li><li>保护隐私：不公开他人住址、电话等个人信息。</li><li>二手交易请当面验货，注意安全。</li></ol>
+    <p class="muted">隐私：你的邮箱只用于登录，不会公开。你发的帖子、昵称和所在社区其他邻居可以看到。</p><a class="btn ghost" href="javascript:history.back()">返回</a></div>`;
 }
 function renderSoon(name) {
   const ic = { 小组: 'groups', 活动: 'events', 私信: 'chat', 通知: 'bell' }[name] || 'bell';
@@ -574,9 +595,11 @@ function route() {
   if (h.startsWith('/u/')) return renderProfile(h.slice(3));
   if (h === '/new') return renderNew();
   if (h === '/me') return renderEditProfile();
+  if (h === '/rules') return renderRules();
   if (h === '/login') return renderLogin();
   if (h === '/signup') return renderSignup();
   sessionStorage.setItem('lastCat', '动态');
+  if (state.session && sessionStorage.getItem('newUser')) { sessionStorage.removeItem('newUser'); toast('欢迎！先填一下昵称和你的社区'); location.hash = '#/me'; return; }
   return renderFeed('');
 }
 

@@ -217,3 +217,35 @@ textarea{min-height:120px;resize:vertical}
   .hap-in .card{border-radius:var(--radius);border:1px solid var(--line)}
 }
 @media (max-width:480px){.hero-form .btn{padding:10px 14px;font-size:15px}}
+
+/* 照片首页 */
+.is-landing .topbar{display:none}
+.lhero{position:relative;min-height:100vh;background-size:cover;background-position:center;display:flex;flex-direction:column}
+.lhero::before{content:"";position:absolute;inset:0;background:rgba(10,14,20,.38)}
+.lbar{position:relative;background:rgba(10,14,20,.45);backdrop-filter:blur(2px)}
+.lbar-in{max-width:1180px;margin:0 auto;padding:0 24px;height:68px;display:flex;align-items:center;gap:32px}
+.brand.light{color:#fff;width:auto}
+.lnav{display:flex;gap:28px}
+.lnav a{color:#fff;font-weight:600;font-size:16px}
+.lnav a:hover{text-decoration:underline}
+.langlink{margin-left:auto;background:none;border:none;color:#fff;font-size:14px;cursor:pointer;opacity:.9}
+.lbtn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;padding:8px 20px;border-radius:999px;font-weight:700}
+.lbtn:hover{background:rgba(255,255,255,.25)}
+.lcenter{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;padding:48px 16px 60px}
+.lcard{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:30px 26px 22px;box-shadow:0 10px 40px rgba(0,0,0,.25);border:none}
+.lcard h1{text-align:center;font-size:23px;margin:0 0 22px;font-weight:800}
+.lcard input{display:block;width:100%;height:54px;padding:0 14px;border:1px solid #c9ccd1;border-radius:10px;font-size:16px;margin-bottom:10px}
+.lcard .pw{position:relative}
+.lcard .pw button{position:absolute;right:10px;top:15px;background:none;border:none;color:var(--muted);cursor:pointer}
+.terms{font-size:13px;color:var(--ink2);margin:8px 0 18px;line-height:1.5}
+.terms a,.biz-line a{text-decoration:underline}
+.btn.big{width:100%;justify-content:center;padding:14px;font-size:17px}
+.biz-line{text-align:center;margin:18px 0 0;font-size:15px}
+.lcard.invite{margin-top:14px;padding:16px;text-align:center;font-size:15px;text-decoration:underline;cursor:pointer;color:var(--ink);font-family:inherit}
+.photo-credit{position:absolute;right:14px;bottom:10px;color:rgba(255,255,255,.75);font-size:11px}
+@media (max-width:760px){
+  .lnav{display:none}
+  .lbar-in{padding:0 14px;gap:12px}
+  .lcenter{padding:28px 12px 50px}
+  .lcard{padding:24px 18px 18px}
+}

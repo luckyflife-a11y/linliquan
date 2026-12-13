@@ -718,3 +718,4 @@ body.wide .rightbar{display:none}
 .bl-cta h2{color:#fff}
 .bl-foot{text-align:center;padding:24px;color:var(--muted);font-size:14px}
 @media (max-width:900px){.bl-hero,.bl-ads{grid-template-columns:1fr}.bl-3{grid-template-columns:1fr}.bl-bar nav{display:none}.bl-copy h1{font-size:36px}.bl-bar{padding:12px 16px;gap:10px}.bl-acts .btn.gray{display:none}}
+.adp-img{overflow:hidden}.adp-img img{display:block;height:100%!important}

@@ -1220,7 +1220,7 @@ async function renderBizAds(id) {
   const { data } = await sb.from('linli_campaigns').select('*').eq('business_id', id).order('created_at', { ascending: false });
   const st = CAMP_ST;
   $('#view').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 class="page-title" style="margin:0">广告</h2><a class="btn" href="#/ba/${id}/ads/new">${icon('plus', 's')} 创建推广活动</a></div>
-    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<a class="camp-row" href="#/ba/${id}/ads/${c.id}"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''}${c.daily_budget ? ` · ${money(c.daily_budget)}/天` : ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></a>`).join('')
+    <div class="card" style="margin-top:12px">${data?.length ? data.map((c) => `<a class="camp-row" href="#/ba/${id}/ads/${c.id}"><div><b>${esc(c.name || '未命名推广活动')}</b><span class="muted small">${OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || ''}${c.daily_budget ? ` · ${campMoney(c.daily_budget)}/天` : ''} · ${timeAgo(c.created_at)}</span></div><em class="st ${c.status}">${st[c.status]}</em></a>`).join('')
       : '<div class="empty">还没有推广活动。创建一个，让附近的邻居认识你。</div>'}</div>`;
 }
 async function renderBizCampaign(id) {
@@ -1673,7 +1673,7 @@ async function renderNotifications() {
 
 // ================= 广告：预算、确认、详情、首页展示 =================
 const CAMP_ST = { draft: '草稿', pending: '审核中', active: '投放中', paused: '已暂停', ended: '已结束', rejected: '未通过' };
-const money = (n) => '$' + (+n).toFixed(+n % 1 ? 2 : 0);
+const campMoney = (n) => '$' + (+n).toFixed(+n % 1 ? 2 : 0);
 const todayStr = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 function campSteps(cur) {
   const s = ['目标', '广告', '预算和范围', '确认'];
@@ -1703,7 +1703,7 @@ async function renderCampBudget(id, cid) {
       <div class="pills" id="cArea">${areas.map((k) => `<button type="button" data-v="${k}" class="${k === cur.area_km ? 'on' : ''}">${k} 公里</button>`).join('')}</div>
       ${b.neighborhood ? `<p class="small muted" style="margin:10px 0 0">${icon('pin', 's')} 你的商家在 <b>${esc(b.neighborhood)}</b>，这个社区目前有 <b>${hoodN}</b> 位邻居在邻里圈。</p>` : ''}</div>
     <div class="card camp-card"><b class="camp-h">每日预算</b><p class="muted small" style="margin:2px 0 10px">每天最多花这么多钱，随时可以修改或暂停（加元）。</p>
-      <div class="pills" id="cBud">${budgets.map((k) => `<button type="button" data-v="${k}" class="${k === +cur.daily_budget ? 'on' : ''}">${money(k)} / 天</button>`).join('')}
+      <div class="pills" id="cBud">${budgets.map((k) => `<button type="button" data-v="${k}" class="${k === +cur.daily_budget ? 'on' : ''}">${campMoney(k)} / 天</button>`).join('')}
         <label class="pill-in">自定义 $<input id="cBudIn" type="number" min="1" max="10000" step="1" value="${budgets.includes(+cur.daily_budget) ? '' : cur.daily_budget}" placeholder="金额"></label></div></div>
     <div class="card camp-card"><b class="camp-h">投放时间</b>
       <div class="when"><label>开始日期<input type="date" id="cStart" min="${todayStr()}" value="${cur.start_date}"></label></div>
@@ -1714,9 +1714,9 @@ async function renderCampBudget(id, cid) {
   const side = () => {
     const days = campDays(cur);
     $('#rightbar').innerHTML = `<div class="card side-card"><b class="res-h">花费估算</b>
-      <div class="cost"><span>每日预算</span><b>${money(cur.daily_budget)}</b></div>
+      <div class="cost"><span>每日预算</span><b>${campMoney(cur.daily_budget)}</b></div>
       <div class="cost"><span>投放天数</span><b>${days ? days + ' 天' : '不限'}</b></div>
-      <div class="cost total"><span>${days ? '最多总花费' : '每 30 天最多'}</span><b>${money(cur.daily_budget * (days || 30))}</b></div>
+      <div class="cost total"><span>${days ? '最多总花费' : '每 30 天最多'}</span><b>${campMoney(cur.daily_budget * (days || 30))}</b></div>
       <p class="muted small">提交后会先审核。在线付款开通前，不会收取任何费用。</p></div>
       <div class="card side-card adp-card"><b class="res-h">广告预览</b>${adPreview(b, c)}</div>`;
   };
@@ -1742,9 +1742,9 @@ function campSummary(id, c, edit = true) {
   return row('目标', OBJECTIVES.find((o) => o[0] === c.objective)?.[1] || '—', '')
     + row('广告标题', esc(c.headline || '—'), 'ad')
     + row('投放范围', `商家周边 ${c.area_km} 公里`, 'budget')
-    + row('每日预算', c.daily_budget ? money(c.daily_budget) : '—', 'budget')
+    + row('每日预算', c.daily_budget ? campMoney(c.daily_budget) : '—', 'budget')
     + row('投放时间', `${c.start_date || '—'} 起，${c.end_date ? `到 ${c.end_date}（${days} 天）` : '一直投放'}`, 'budget')
-    + (c.daily_budget ? row(days ? '最多总花费' : '每 30 天最多', money(c.daily_budget * (days || 30)), '') : '');
+    + (c.daily_budget ? row(days ? '最多总花费' : '每 30 天最多', campMoney(c.daily_budget * (days || 30)), '') : '');
 }
 async function renderCampReview(id, cid) {
   const b = await bizAdminChrome(id, 'ads'); if (!b) return;

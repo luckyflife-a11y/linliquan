@@ -1537,6 +1537,7 @@ function route() {
   const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
+  document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐', '/events'].includes(h));
   if (onboard) return renderOnboard(1);
   renderChrome();
   if (landing) return renderLanding();

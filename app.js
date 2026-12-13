@@ -938,8 +938,9 @@ function renderSignup() {
 
 // ================= 商家页面 =================
 const BIZ_CATS = ['餐饮美食', '超市杂货', '奶茶甜品', '装修维修', '搬家运输', '清洁家政', '汽车服务', '美容美发', '健康医疗', '教育培训', '房产地产', '法律会计', '保险理财', '宠物服务', '摄影婚庆', '电脑手机', '其他'];
+const BIZ_ALL_CATS = ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩", "中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行", "装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控", "汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾", "美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆", "家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理", "补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训", "地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修", "旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN-u-co-pinyin'));
 const BIZ_DEMO_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=720&q=70';
-const BIZ_FIELDS = 'id,owner_id,name,category,description,address,neighborhood,phone,website,cover_url,views,created_at,linli_business_faves(user_id)';
+const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,address,neighborhood,phone,website,cover_url,views,created_at,linli_business_faves(user_id)';
 function bizShell(inner, opts = {}) {
   document.body.classList.add('is-onboard');
   const n = opts.steps || 0, cur = opts.step || 0;
@@ -981,16 +982,37 @@ function renderBizClaim() {
 const BIZ_STEPS = [
   { key: 'phone', h: '添加电话号码', sub: '方便邻居直接打电话给你的商家。', html: (d) => `<div class="ob-field bz-in"><input id="bzPhone" type="tel" maxlength="40" placeholder=" " value="${esc(d.phone || '')}"><label for="bzPhone">商家电话</label></div>`,
     ok: () => $('#bzPhone').value.replace(/\D/g, '').length >= 7, save: (d) => { d.phone = $('#bzPhone').value.trim(); } },
-  { key: 'where', h: '你的商家是做什么的？', sub: '选一个分类，再告诉邻居你在哪里。', html: (d) => `<div class="tchips bz-cats">${BIZ_CATS.map((c) => `<button type="button" class="tchip ${d.category === c ? 'on' : ''}" data-c="${c}">${c}</button>`).join('')}</div>
+  { key: 'cats', h: '选择最能描述你商家的类别', sub: '帮助附近的邻居找到合适的商家。', html: (d) => `<p class="bz-sub2" style="margin-top:-4px">最多选择 10 个类别</p>
+      <div class="bz-sel" id="bzSel"></div>
+      <div class="ob-field bz-in bz-search"><input id="bzQ" placeholder=" " autocomplete="off"><label for="bzQ">搜索类别</label><button type="button" class="bz-clear" id="bzClr" aria-label="清空">${icon('x', 's')}</button>
+        <div class="bz-dd" id="bzDD" hidden></div></div>`,
+    bind: (d, upd) => {
+      d.categories = d.categories || [];
+      const q = $('#bzQ'), dd = $('#bzDD');
+      const drawSel = () => { $('#bzSel').innerHTML = d.categories.map((c, i) => `<span class="bz-chip">${esc(c)}<button type="button" data-i="${i}" aria-label="移除">${icon('x', 's')}</button></span>`).join('');
+        $('#bzSel').querySelectorAll('button').forEach((b) => b.onclick = () => { d.categories.splice(+b.dataset.i, 1); drawSel(); drawDD(); upd(); }); };
+      const drawDD = () => {
+        const t = q.value.trim().toLowerCase();
+        const list = BIZ_ALL_CATS.filter((c) => !d.categories.includes(c) && (!t || c.toLowerCase().includes(t) || T(c).includes(q.value.trim())));
+        dd.innerHTML = list.length ? list.map((c) => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('') : `<p class="muted" style="padding:10px 16px;margin:0">没有找到，可以选"其他服务"</p>`;
+        dd.querySelectorAll('button').forEach((b) => b.onmousedown = (e) => { e.preventDefault();
+          if (d.categories.length >= 10) { toast('最多选择 10 个类别'); return; }
+          d.categories.push(b.dataset.c); q.value = ''; drawSel(); drawDD(); upd(); });
+      };
+      q.onfocus = () => { dd.hidden = false; drawDD(); };
+      q.onblur = () => setTimeout(() => { dd.hidden = true; }, 150);
+      q.oninput = drawDD;
+      $('#bzClr').onclick = () => { q.value = ''; q.focus(); drawDD(); };
+      drawSel();
+    },
+    ok: (d) => (d.categories || []).length > 0, save: (d) => { d.category = (d.categories || [])[0] || null; } },
+  { key: 'about', h: '介绍一下你的商家', sub: '告诉邻居你在哪里，再加一张照片和几句话。', html: (d) => `<label class="bz-photo" id="bzPhotoBox">${d.cover ? `<img src="${esc(d.cover)}" alt="">` : `${icon('photo')}<span>上传封面照片（可选）</span>`}<input type="file" id="bzPhoto" accept="image/*" hidden></label>
       <div class="ob-field bz-in"><input id="bzAddr" maxlength="200" placeholder=" " value="${esc(d.address || '')}"><label for="bzAddr">地址（可选，上门服务可以不填）</label></div>
-      <div class="ob-field bz-in"><input id="bzHood" maxlength="40" placeholder=" " value="${esc(d.neighborhood || state.profile?.neighborhood || '')}"><label for="bzHood">所在社区</label></div>`,
-    bind: (d, upd) => document.querySelectorAll('.bz-cats .tchip').forEach((b) => b.onclick = () => { document.querySelectorAll('.bz-cats .tchip').forEach((x) => x.classList.remove('on')); b.classList.add('on'); d.category = b.dataset.c; upd(); }),
-    ok: (d) => !!d.category && !!$('#bzHood').value.trim(), save: (d) => { d.address = $('#bzAddr').value.trim(); d.neighborhood = $('#bzHood').value.trim(); } },
-  { key: 'about', h: '介绍一下你的商家', sub: '加一张照片和几句话，邻居更容易记住你。', html: (d) => `<label class="bz-photo" id="bzPhotoBox">${d.cover ? `<img src="${esc(d.cover)}" alt="">` : `${icon('photo')}<span>上传封面照片（可选）</span>`}<input type="file" id="bzPhoto" accept="image/*" hidden></label>
+      <div class="ob-field bz-in"><input id="bzHood" maxlength="40" placeholder=" " value="${esc(d.neighborhood || state.profile?.neighborhood || '')}"><label for="bzHood">所在社区</label></div>
       <textarea id="bzDesc" class="bz-ta" maxlength="2000" placeholder="比如：我们是开了 10 年的家庭小店，主营……欢迎邻居来坐坐！">${esc(d.description || '')}</textarea>
       <div class="ob-field bz-in"><input id="bzWeb" maxlength="200" placeholder=" " value="${esc(d.website || '')}"><label for="bzWeb">网站或微信号（可选）</label></div>`,
     bind: (d) => { $('#bzPhoto').onchange = (e) => { const f = e.target.files[0]; if (!f) return; renderBizNew._file = f; $('#bzPhotoBox').querySelector('img')?.remove(); $('#bzPhotoBox').insertAdjacentHTML('afterbegin', `<img src="${URL.createObjectURL(f)}" alt="">`); $('#bzPhotoBox').classList.add('has'); }; },
-    ok: () => true, save: (d) => { d.description = $('#bzDesc').value.trim(); d.website = $('#bzWeb').value.trim(); }, last: true },
+    ok: () => !!$('#bzHood').value.trim(), save: (d) => { d.description = $('#bzDesc').value.trim(); d.website = $('#bzWeb').value.trim(); d.address = $('#bzAddr').value.trim(); d.neighborhood = $('#bzHood').value.trim(); }, last: true },
 ];
 function renderBizNew(step) {
   if (!state.session) { location.hash = '#/'; return; }
@@ -1011,7 +1033,7 @@ function renderBizNew(step) {
     btn.disabled = true; btn.textContent = T('正在创建…');
     try {
       const cover_url = renderBizNew._file ? await uploadImage(renderBizNew._file, 1600) : null;
-      const row = { name: d.name, phone: d.phone || null, category: d.category, address: d.address || null, neighborhood: d.neighborhood, description: d.description || null, website: d.website || null, cover_url };
+      const row = { name: d.name, phone: d.phone || null, category: d.category, categories: d.categories || [], address: d.address || null, neighborhood: d.neighborhood, description: d.description || null, website: d.website || null, cover_url };
       const { data, error } = await sb.from('linli_businesses').insert(row).select('id').single();
       if (error) throw error;
       renderBizNew._file = null; sessionStorage.removeItem('bizDraft');
@@ -1039,7 +1061,8 @@ async function renderBizEdit(id) {
   let file = null;
   v.innerHTML = `<div class="card panel"><h2 class="page-title">编辑商家资料</h2>
     <div class="field"><label>商家名称</label><input id="eName" maxlength="60" value="${esc(b.name)}"></div>
-    <div class="field"><label>分类</label><select id="eCat">${BIZ_CATS.map((c) => `<option ${c === b.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>类别（最多 10 个）</label><div class="tchips" id="eCats">${(b.categories || []).map((c) => `<button type="button" class="tchip on" data-c="${esc(c)}">${esc(c)} ✕</button>`).join('')}</div>
+      <select id="eAdd" style="margin-top:8px"><option value="">+ 添加类别</option>${BIZ_ALL_CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
     <div class="field"><label>电话</label><input id="ePhone" maxlength="40" value="${esc(b.phone || '')}"></div>
     <div class="field"><label>地址</label><input id="eAddr" maxlength="200" value="${esc(b.address || '')}"></div>
     <div class="field"><label>所在社区</label><input id="eHood" maxlength="40" value="${esc(b.neighborhood || '')}"></div>
@@ -1047,12 +1070,17 @@ async function renderBizEdit(id) {
     <div class="field"><label>简介</label><textarea id="eDesc" maxlength="2000">${esc(b.description || '')}</textarea></div>
     <div class="field"><label>封面照片</label><label class="bz-photo" id="ePhotoBox">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : `${icon('photo')}<span>上传封面照片</span>`}<input type="file" id="ePhoto" accept="image/*" hidden></label></div>
     <div class="row"><button class="btn" id="eSave">保存</button><a class="btn ghost" href="#/b/${b.id}">取消</a></div></div>`;
+  let cats = [...(b.categories || [])];
+  const drawCats = () => { $('#eCats').innerHTML = cats.map((c, i) => `<button type="button" class="tchip on" data-i="${i}">${esc(c)} ✕</button>`).join(''); $('#eCats').querySelectorAll('button').forEach((x) => x.onclick = () => { cats.splice(+x.dataset.i, 1); drawCats(); }); };
+  drawCats();
+  $('#eAdd').onchange = (e) => { const c = e.target.value; e.target.value = ''; if (!c || cats.includes(c)) return; if (cats.length >= 10) return toast('最多选择 10 个类别'); cats.push(c); drawCats(); };
   $('#ePhoto').onchange = (e) => { file = e.target.files[0] || null; if (file) { $('#ePhotoBox').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; } };
   $('#eSave').onclick = async () => {
     const name = $('#eName').value.trim(); if (!name) return toast('请填写商家名称');
     const btn = $('#eSave'); btn.disabled = true;
     try {
-      const row = { name, category: $('#eCat').value, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: $('#eHood').value.trim() || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
+      if (!cats.length) { btn.disabled = false; return toast('至少选择 1 个类别'); }
+      const row = { name, category: cats[0], categories: cats, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: $('#eHood').value.trim() || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
       if (file) row.cover_url = await uploadImage(file, 1600);
       const { error } = await sb.from('linli_businesses').update(row).eq('id', id);
       if (error) throw error;
@@ -1078,7 +1106,7 @@ async function renderBiz(id) {
       <div class="bp-cover" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>
         <button class="rbtn sm" onclick="history.back()" aria-label="返回">${icon('left')}</button>
         <div class="bp-name"><span class="ba-logo">${icon('store', 's')}</span><h1>${esc(b.name)}</h1>
-          <div>${esc(b.category || '')}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</div></div></div>
+          <div>${esc((b.categories?.length ? b.categories.slice(0, 3) : [b.category || '']).join(' · '))}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</div></div></div>
       <div class="ba-btns bp-btns">
         <button class="${faved ? 'on' : ''}" id="bpFave">${faved ? '已收藏' : '收藏'} ${icon('heart', 's')} <em>${faves}</em></button>
         <button id="bpMsg">私信 ${icon('chat', 's')}</button>

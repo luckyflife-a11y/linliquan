@@ -1023,7 +1023,7 @@ const BIZ_STEPS = [
       const a = $('#bzAddr'), dd = $('#bzAddrDD'); let t = 0, seq = 0;
       a.oninput = () => { d.picked = null; clearTimeout(t); const q = a.value.trim(); if (q.length < 4) { dd.hidden = true; return; }
         t = setTimeout(async () => { const my = ++seq;
-          try { const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&countrycodes=ca,us&limit=5&q=${encodeURIComponent(q)}`).then((x) => x.json());
+          try { const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&countrycodes=ca,us&limit=6&accept-language=en&q=${encodeURIComponent(q)}`).then((x) => x.json()).then((l) => l.filter((x, i) => l.findIndex((y) => shortAddr(y) === shortAddr(x)) === i).slice(0, 5));
             if (my !== seq) return;
             dd.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${icon('pin', 's')} ${esc(shortAddr(x))}</button>`).join('');
             dd.hidden = !r.length;

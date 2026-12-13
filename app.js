@@ -11,9 +11,11 @@ const CATS = [
   { key: '商家推荐', label: '商家推荐', icon: '⭐', path: '/c/商家推荐' },
   { key: '求助', label: '求助问答', icon: '🙋', path: '/c/求助' },
 ];
+const TOPICS = ['二手买卖', '本地商家', '工作招聘', '本地活动', '本地新闻', '聚会交友', '租房', '买房卖房', '家居园艺', '装修维修', '健康养生', '户外运动', '美食餐厅', '兴趣手工', '宠物', '义工公益', '体育健身', '教育学习', '留学', '移民', '育儿亲子', '老人生活', '安全提醒', '交通出行', '旅游', '科技数码', '音乐', '艺术', '影视', '游戏', '汽车', '读书', '理财', '宗教信仰'];
+const TOPIC_CAT = { 二手买卖: '二手', 本地商家: '商家推荐', 美食餐厅: '商家推荐', 装修维修: '商家推荐' };
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
 const COLORS = ['#c8553d', '#4f7c5a', '#3f78a8', '#d9952a', '#8a5a9e', '#2f8f8a'];
-const POST_FIELDS = 'id,category,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
+const POST_FIELDS = 'id,category,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };
 
@@ -313,7 +315,7 @@ function renderOnboard(step = 1, found = null) {
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
     <a class="brand" href="#/"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
-    <div class="ob-bar"><span style="width:${[0, 35, 65, 90][step]}%"></span></div>`;
+    <div class="ob-bar"><span style="width:${[0, 20, 40, 60, 80, 95][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
       <h1>太好了！现在来找你的社区</h1>
@@ -416,6 +418,28 @@ function renderOnboard(step = 1, found = null) {
     sb.from('linli_posts').select('id', { count: 'exact', head: true }).eq('neighborhood', found.hood).then(({ count }) => {
       $('#pkP').textContent = T(count ? `${count >= 9 ? '9+' : count} 条最新帖子` : '成为第一个发帖的邻居');
     });
+  } else if (step === 3) {
+    const url = location.origin + location.pathname;
+    v.innerHTML = `<div class="ob">${head}
+      <h1>在手机上使用邻里圈，随时收到本地消息和提醒</h1>
+      <div class="qr-card"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div id="qrBox"></div><span class="qr-logo">邻</span></div>
+      <p class="qr-cap">用手机相机扫这个二维码，就能在手机上打开邻里圈</p>
+      <div class="qr-tip">${icon('plus', 's')}<div><b>小提示：</b>在手机浏览器里打开后，点"分享"按钮选"添加到主屏幕"（iPhone），或点右上角菜单选"添加到主屏幕"（安卓），以后就能像 App 一样一点就开。</div></div>
+      <div class="ob-actions"><button class="btn big-r" id="obNext3">继续</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(2, found);
+    $('#obNext3').onclick = () => renderOnboard(4, found);
+    const draw = () => { const q = window.qrcode(0, 'H'); q.addData(url); q.make(); $('#qrBox').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); };
+    if (window.qrcode) draw(); else loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js').then(draw).catch(() => { $('#qrBox').textContent = url; });
+  } else if (step === 4) {
+    const sel = new Set(found.topics || state.profile?.topics || []);
+    v.innerHTML = `<div class="ob">${head}
+      <h1>你想在邻里圈看到哪些话题？</h1>
+      <p class="muted" style="margin-top:-10px">可以多选，我们会优先给你看这些内容。</p>
+      <div class="topic-chips">${TOPICS.map((t) => `<button type="button" class="tchip ${sel.has(t) ? 'on' : ''}" data-t="${t}">${t}</button>`).join('')}</div>
+      <div class="ob-actions"><button class="btn big-r" id="obNext4">继续</button></div></div>`;
+    $('#obBack').onclick = () => renderOnboard(3, found);
+    v.querySelectorAll('.tchip').forEach((b) => b.onclick = () => { const t = b.dataset.t; sel.has(t) ? sel.delete(t) : sel.add(t); b.classList.toggle('on', sel.has(t)); });
+    $('#obNext4').onclick = () => { found.topics = [...sel]; renderOnboard(5, found); };
   } else {
     const p = state.profile || {};
     let newAvatar = null;
@@ -426,7 +450,7 @@ function renderOnboard(step = 1, found = null) {
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
       <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">完成</button></div></div>`;
-    $('#obBack').onclick = () => renderOnboard(2, found);
+    $('#obBack').onclick = () => renderOnboard(4, found);
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
       const nickname = $('#obNick').value.trim(), neighborhood = $('#obHood').value.trim();
@@ -434,7 +458,7 @@ function renderOnboard(step = 1, found = null) {
       if (!neighborhood) return toast('请填写社区');
       const btn = $('#obDone'); btn.disabled = true;
       try {
-        const upd = { nickname, neighborhood };
+        const upd = { nickname, neighborhood, topics: found.topics || [] };
         if (newAvatar) upd.avatar_url = await uploadImage(newAvatar, 400);
         const { error } = await sb.from('linli_profiles').update(upd).eq('id', meId());
         if (error) throw error;
@@ -460,7 +484,7 @@ function postCard(p, full) {
   const imgs = p.image_urls || [];
   return `<article class="card post" data-id="${p.id}">
     <div class="post-head"><a href="#/u/${p.user_id}">${avatar(prof, p.user_id)}</a>
-      <div class="post-meta"><a href="#/u/${p.user_id}"><b>${esc(name)}</b></a><br>${esc(p.neighborhood)} · ${timeAgo(p.created_at)}<span class="tag ${esc(p.category)}">${esc(catLabel(p.category))}</span></div></div>
+      <div class="post-meta"><a href="#/u/${p.user_id}"><b>${esc(name)}</b></a><br>${esc(p.neighborhood)} · ${timeAgo(p.created_at)}<span class="tag ${esc(p.category)}">${esc(catLabel(p.category))}</span>${p.topic ? `<span class="tag">#${esc(p.topic)}</span>` : ''}</div></div>
     <h3>${full ? esc(p.title) : `<a href="#/post/${p.id}">${esc(p.title)}</a>`}</h3>
     ${p.price != null ? `<div class="price">${money(p.price)}</div>` : ''}
     <p class="body ${full ? '' : 'clip'}">${esc(p.content)}</p>
@@ -540,6 +564,12 @@ async function renderFeed(cat, search) {
   const list = $('#list'); if (!list) return;
   if (error) { list.innerHTML = `<div class="empty">${esc(zhError(error))}</div>`; return; }
   if (!data.length) { list.innerHTML = `<div class="empty">${search ? '没有找到相关内容' : '这里还没有内容。'}${state.session && !search ? ' <a href="#/new" style="color:var(--brand);font-weight:600">来发第一帖吧！</a>' : ''}</div>`; return; }
+  const mine = state.profile?.topics || [];
+  if (!cat && !search && mine.length) {
+    const week = Date.now() - 7 * 86400e3;
+    const hit = (p) => new Date(p.created_at).getTime() > week && (mine.includes(p.topic) || mine.some((t) => TOPIC_CAT[t] === p.category));
+    data.sort((x, y) => (hit(y) - hit(x)) || (new Date(y.created_at) - new Date(x.created_at)));
+  }
   list.innerHTML = data.map((p) => postCard(p, false)).join('');
   bindPosts(list, data);
 }
@@ -611,6 +641,7 @@ function renderNew() {
     <div class="field"><label>分类</label><div class="chips" id="pcats">
       ${CATS.slice(1).map((c) => `<button type="button" class="chip ${c.key === fromCat ? 'on' : ''}" data-k="${c.key}">${c.icon} ${c.label}</button>`).join('')}
     </div></div>
+    <div class="field"><label>话题（可选）</label><select id="ptopic"><option value="">不选</option>${TOPICS.map((t) => `<option>${t}</option>`).join('')}</select></div>
     <div class="field"><label>标题</label><input type="text" id="ptitle" maxlength="100" placeholder="一句话说清楚，比如：出九成新婴儿车"></div>
     <div class="field" id="priceField"><label>价格（加元，填 0 表示免费送）</label><input type="number" id="pprice" min="0" step="0.01" placeholder="例如 50"></div>
     <div class="field"><label>内容</label><textarea id="pcontent" maxlength="5000" placeholder="详细说说…"></textarea></div>
@@ -645,7 +676,7 @@ function renderNew() {
       const image_urls = [];
       for (let i = 0; i < files.length; i++) { btn.textContent = T(`上传图片 ${i + 1}/${files.length}…`); image_urls.push(await uploadImage(files[i])); }
       btn.textContent = T('发布中…');
-      const row = { category, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null };
+      const row = { category, topic: $('#ptopic').value || null, title, content, neighborhood, image_urls, price: category === '二手' && priceRaw !== '' ? Number(priceRaw) : null };
       const { data, error } = await sb.from('linli_posts').insert(row).select('id').single();
       if (error) throw error;
       toast('发布成功！'); location.hash = '#/post/' + data.id;

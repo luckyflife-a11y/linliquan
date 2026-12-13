@@ -1590,7 +1590,7 @@ async function renderMessages(otherId) {
   for (const m of msgs || []) {
     const o = m.sender_id === meId() ? m.recipient_id : m.sender_id;
     if (!convs.has(o)) convs.set(o, { last: m, unread: 0 });
-    if (m.recipient_id === meId() && !m.read_at) convs.get(o).unread++;
+    if (m.recipient_id === meId() && !m.read_at && o !== otherId) convs.get(o).unread++;
   }
   if (otherId && !convs.has(otherId)) convs.set(otherId, { last: null, unread: 0 });
   const ids = [...convs.keys()];

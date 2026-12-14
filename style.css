@@ -936,3 +936,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--brand-soft);bord
   .brand-name{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (max-width:760px){
+  .composer2 .fake{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;padding:10px 16px}
+  .fchips{padding:0 12px}
+}

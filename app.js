@@ -18,7 +18,7 @@ const CATS = [
 const TOPICS = ['二手买卖', '本地商家', '工作招聘', '本地活动', '本地新闻', '公共服务', '聚会交友', '租房', '买房卖房', '家居园艺', '装修维修', '健康养生', '户外运动', '美食餐厅', '兴趣手工', '宠物', '义工公益', '体育健身', '教育学习', '留学', '移民', '育儿亲子', '老人生活', '安全提醒', '交通出行', '旅游', '科技数码', '音乐', '艺术', '影视', '游戏', '汽车', '读书', '理财', '宗教信仰'];
 const TOPIC_CAT = { 二手买卖: '二手', 本地商家: '商家推荐', 美食餐厅: '商家推荐', 装修维修: '商家推荐' };
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
-const COLORS = ['#c8553d', '#4f7c5a', '#3f78a8', '#d9952a', '#8a5a9e', '#2f8f8a'];
+const COLORS = ['#c46a3c', '#2f6b52', '#5b7f8f', '#b8862b', '#7a5a7e', '#3d7a6a'];
 const POST_FIELDS = 'id,category,sold,orig_price,market_cat,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };

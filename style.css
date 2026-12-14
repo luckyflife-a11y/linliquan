@@ -1055,6 +1055,6 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .forgot-a,.forgot-line a,.okbox a{color:var(--brand)}
 .toast{background:#123f32}
 @media(max-width:760px){.usernav a.btn.small.ghost[href="#/login"]{display:none}}
-.fhero h1,.bl-hero h1{color:#fff}
+.fhero h1{color:#fff}
 .fimg{background-color:#dcebe1!important;color:#2f6b52}
 .fimg span{color:#2f6b52}

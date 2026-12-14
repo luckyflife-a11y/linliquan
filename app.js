@@ -257,44 +257,78 @@ async function renderRightbar() {
 }
 
 // ================= 未登录首页 =================
-const HERO_PHOTO = 'https://images.unsplash.com/photo-1777612856318-2956d1df9cdd?auto=format&fit=crop&w=2000&q=70';
 async function renderLanding() {
   const v = $('#view');
-  v.innerHTML = `<section class="lhero" style="background-image:url('${HERO_PHOTO}')">
-    <header class="lbar"><div class="lbar-in">
-      <a href="#/" class="brand light"><span class="brand-mark">邻</span><span class="brand-name">邻里圈</span></a>
-      <nav class="lnav"><a href="#feat">邻居</a><a href="#feat">公共服务</a><a href="#/business">商家</a></nav>
-      <button class="langlink" id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button>
-      <a class="lbtn" href="#/login">登录</a></div></header>
-    <div class="lcenter">
-      <div class="lcard">
-        <h1>发现你的社区</h1>
+  v.innerHTML = `<div class="hood">
+<header><div class="frame">
+<a class="word" href="#/" aria-label="邻里圈首页"><svg width="41" height="41" viewBox="0 0 44 44" fill="none"><path fill="#116149" d="M2 19Q2 16 5 14L19 3Q22 1 25 3L40 15Q42 17 42 20V34Q42 39 37 39H21L11 44V39H8Q2 39 2 33Z"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 25Q22 35 30 25"/><circle cx="35" cy="8" r="6" fill="#fa914f" stroke="#fbfaf3" stroke-width="2"/></svg>邻里圈</a>
+<nav><button data-all>社区动态</button><a href="#/events">附近活动</a><a href="#/business">商家中心</a></nav>
+<button id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><a class="login" href="#/login">登录</a>
+</div></header>
+<section class="frame mast">
+<div class="intro">
+<div class="tag"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>华人邻里的生活社区</div>
+<h1><span class="h1a">住得近，</span><br><span class="h1b">也能<span class="ul">走得近<svg viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M1 12Q76 -6 196 6Q203 9 194 10Q100 5 1 14" fill="#f59b54"/></svg></span><em>。</em></span></h1>
+<p>问问邻居哪家店好吃，给闲置找个新家，<br>或是约上附近的朋友，周末一起走走。</p>
+<div class="actions"><button class="join">加入邻里圈 <b>→</b></button><button data-all>先逛逛 <b>↓</b></button></div>
+</div>
+<img src="street.webp" width="1536" height="1024" alt="街角，两位邻居牵着狗、推着自行车打招呼">
+</section>
+<section class="frame" id="topics" aria-label="社区分类">
+<button data-kind="0"><i><svg viewBox="0 0 24 24"><path d="M14 16H8l-5 4 1-6a8 8 0 1 1 14-6M14 10h4a5 5 0 0 1 3 9l1 3-5-2h-3a5 5 0 1 1 0-10Z"/></svg></i><span>邻里互助<small>有事问问邻居</small></span></button>
+<button data-kind="1"><i><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3L4 8ZM8 10V6a4 4 0 0 1 8 0v4"/></svg></i><span>二手与免费<small>闲置物品再流转</small></span></button>
+<button data-kind="2"><i><svg viewBox="0 0 24 24"><path d="M4 13v8h16v-8M2 9l3-6h14l3 6a3.33 3.33 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.33 3.33 0 0 1 2 9ZM10 21v-6h4v6"/></svg></i><span>本地好店<small>看看街坊推荐</small></span></button>
+<button data-kind="3"><i><svg viewBox="0 0 24 24"><path d="M12 2v2M5 11a7 7 0 0 1 14 0v3l2 4H3l2-4ZM10 21q2 2 4 0"/></svg></i><span>公共服务<small>留意社区通知</small></span></button>
+</section>
+<section class="frame stream" tabindex="-1"><div><h2>邻居们在聊什么</h2><small>示例动态</small><button data-all>查看全部</button></div>
+<details><summary>邻里互助　｜　周末有人一起去河边骑车吗？</summary>打算从社区图书馆出发，沿着河边慢慢骑一小时。带孩子也欢迎，大家一起商量时间。</details>
+<details><summary>二手与免费　｜　送一盏可调光的书桌灯</summary>搬家整理出来的白色台灯，用了一年，亮度可以调节。附近的邻居可以约个时间来取。</details>
+<details><summary>本地好店　｜　街角面包店的红豆包值得一试</summary>今天早上赶上刚出炉的一批，外皮软，豆馅也不太甜。大家还喜欢他家的哪一款？</details>
+<details><summary>公共服务　｜　社区中心的开放时间去哪儿查？</summary>节假日的安排可能有变化，出门前记得在市政府网站查看场馆的最新公告。</details>
+</section>
+<footer class="frame"><a href="#/events">附近活动</a><a href="#/business">商家中心</a><a href="#/rules">社区守则与隐私</a></footer>
+</div>
+<dialog id="joinModal" aria-label="加入邻里圈"><button class="closeJoin" aria-label="关闭">×</button><div class="lcard">
+        <h1>加入邻里圈</h1>
         <form id="joinForm">
-          <input type="email" id="jemail" placeholder="邮箱地址" autocomplete="email" required>
-          <div class="pw"><input type="password" id="jpass" placeholder="设置密码（至少 6 位）" autocomplete="new-password" minlength="6" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
+          <p class="jm-sub">用邮箱注册或登录。已经有账号的邻居，输入原来的邮箱和密码就能直接登录。</p>
+          <label class="jm-l" for="jemail">邮箱</label>
+          <input type="email" id="jemail" placeholder="name@example.com" autocomplete="email" inputmode="email" required>
+          <label class="jm-l" for="jpass">密码</label>
+          <div class="pw"><input type="password" id="jpass" placeholder="至少 6 位" autocomplete="new-password" minlength="6" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
+          <p class="jm-err" role="alert" id="jerr" hidden></p>
           <p class="terms">继续注册即表示你同意邻里圈的<a href="#/rules">社区守则</a>和<a href="#/rules">隐私说明</a>。我们不会公开你的邮箱。</p>
           <button class="btn big" id="jgo">继续</button>
         </form>
         <p class="forgot-line"><a href="#/forgot">忘记密码？</a></p>
         <p class="biz-line">有商家？<a href="#/business">立即开始</a></p>
       </div>
-      <button class="lcard invite" id="inviteBtn">有邀请码？</button>
-    </div>
-    <a class="photo-credit" href="https://unsplash.com/photos/people-gathered-outdoors-on-a-sunny-day" target="_blank" rel="noopener">照片来自 Unsplash</a>
-  </section>
-  <section class="features" id="feat"><div class="feat-in">
-    ${[['news', '邻居', '附近发生了什么，第一时间知道；有事问邻居，总有人帮忙。'], ['sale', '二手与免费', '闲置物品转给邻居，当面交易更放心。'], ['store', '商家', '邻居真实推荐的餐馆、师傅、店铺。'], ['bell', '公共服务', '停水停电、道路施工、安全提醒，及时知道。']]
-      .map(([i, t, d]) => `<div class="feat">${icon(i)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>
-  <footer class="lfoot">邻里圈 · 让邻居之间多一点温度</footer>`;
+      </dialog>`;
   $('#langBtn2').onclick = toggleLang;
-  v.querySelectorAll('.lnav a[href="#feat"]').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#feat').scrollIntoView({ behavior: 'smooth' }); });
-  $('#pwEye').onclick = () => { const p = $('#jpass'); p.type = p.type === 'password' ? 'text' : 'password'; };
-  $('#inviteBtn').onclick = () => toast('邀请码功能即将推出，现在直接用邮箱注册就可以');
+  const dlg = $('#joinModal'); let opener = null;
+  const showErr = (m) => { const e = $('#jerr'); if (!e) return; e.textContent = T(m); e.hidden = !m; };
+  v.querySelector('.join').onclick = (e) => { opener = e.currentTarget; showErr(''); dlg.showModal(); setTimeout(() => $('#jemail')?.focus(), 30); };
+  v.querySelector('.closeJoin').onclick = () => dlg.close();
+  dlg.addEventListener('close', () => { if (opener && document.contains(opener)) opener.focus(); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  $('#jpass').addEventListener('focus', () => setTimeout(() => $('#jgo')?.scrollIntoView({ block: 'nearest' }), 300));
+  $('#pwEye').onclick=()=>{const p=$('#jpass');p.type=p.type==='password'?'text':'password';$('#pwEye').setAttribute('aria-label',p.type==='password'?'显示密码':'隐藏密码')};
+const feed=v.querySelector('.stream'), topics=[...v.querySelectorAll('[data-kind]')];
+function showPosts(n){
+ topics.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===n)));
+ feed.querySelectorAll('details').forEach((el,i)=>{el.hidden=n>=0&&i!==n;el.open=i===n});
+ feed.focus({preventScroll:true});
+ v.querySelector('#topics').scrollIntoView({block:'start'});
+}
+topics.forEach((el,i)=>el.onclick=()=>showPosts(el.getAttribute('aria-pressed')==='true'?-1:i));
+v.querySelectorAll('[data-all]').forEach(el=>el.onclick=()=>showPosts(-1));
   $('#joinForm').onsubmit = async (e) => {
     e.preventDefault();
     const email = $('#jemail').value.trim(), password = $('#jpass').value;
-    if (password.length < 6) return toast('密码至少需要 6 位');
-    const btn = $('#jgo'); btn.disabled = true;
+    if (!/^\S+@\S+\.\S+$/.test(email)) return showErr('请填写正确的邮箱地址');
+    if (password.length < 6) return showErr('密码至少需要 6 位');
+    const btn = $('#jgo'); if (btn.disabled) return; btn.disabled = true; showErr(''); const card = btn.closest('.lcard');
+    const oldText = btn.textContent; btn.textContent = T('请稍候…');
     let { error } = await sb.auth.signInWithPassword({ email, password });
     if (error && /Invalid login credentials/i.test(error.message)) {
       sessionStorage.setItem('newUser', '1');
@@ -302,11 +336,12 @@ async function renderLanding() {
       if (r.error || !r.data.session) sessionStorage.removeItem('newUser');
       if (r.error && /already registered/i.test(r.error.message)) error = { message: '这个邮箱已注册，但密码不对。可以点下面的"忘记密码"重新设置' };
       else if (r.error) error = r.error;
-      else if (!r.data.session) { btn.disabled = false; v.querySelector('.lcard').innerHTML = `<h1>📧 请查收邮件</h1><p>点击邮件里的确认链接就能完成注册。</p>`; return; }
+      else if (!r.data.session) { btn.disabled = false; btn.textContent = oldText; card.innerHTML = `<h1>📧 请查收邮件</h1><p>点击邮件里的确认链接就能完成注册。</p>`; return; }
       else { error = null; if (currentPath() === '/' && sessionStorage.getItem('newUser')) route(); }
     }
-    btn.disabled = false;
-    if (error) return toast(error.message.startsWith('这个') ? error.message : zhError(error));
+    btn.disabled = false; btn.textContent = oldText;
+    if (error) showErr(error.message.startsWith('这个') ? error.message : zhError(error));
+    else if (dlg.open) dlg.close();
   };
 }
 

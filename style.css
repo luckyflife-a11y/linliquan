@@ -940,3 +940,84 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--brand-soft);bord
   .composer2 .fake{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;padding:10px 16px}
   .fchips{padding:0 12px}
 }
+
+.is-landing{background:#fbfaf3}
+.hood{background:#fbfaf3;color:#163f34;min-height:100vh;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.hood .frame{width:89%;max-width:1190px;margin:auto}
+.hood button,.hood a{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+.hood header{border-bottom:1px solid #173f341b}
+.hood header .frame,.hood nav,.hood .actions,.hood footer,.hood .stream>div{display:flex;align-items:center;gap:32px}
+.hood header .frame{height:83px;font-weight:550}
+.hood .word{gap:10px;font-weight:900;font-size:26px;letter-spacing:1px}
+.hood nav{margin-left:4vw}
+.hood #langBtn2{margin-left:auto;font-size:15px}
+.hood .login{border:1.4px solid #215746;border-radius:40px;padding:0 25px}
+.hood .mast{display:grid;grid-template-columns:41% 59%;align-items:center;padding:clamp(42px,4.4vw,70px) 0}
+.hood .mast img{width:100%;height:auto;mix-blend-mode:multiply;border-radius:32px}
+.hood .tag{color:#26654f;font-size:15px;letter-spacing:1.6px;display:flex;align-items:center;gap:7px;font-weight:600}
+.hood h1{font:900 clamp(50px,5.25vw,74px)/1.22 "Songti SC","Noto Serif CJK SC","Noto Serif SC",serif;letter-spacing:.02em;margin:20px 0 25px;color:#123f32}
+.hood h1 span{position:relative;color:#147456}
+.hood h1 svg{width:100%;position:absolute;left:0;bottom:-4px;height:14px}
+.hood p{font-size:clamp(16px,1.33vw,19px);line-height:1.9;color:#53665c;margin:0 0 32px}
+.hood .actions{font-weight:650;gap:28px}
+.hood b{font:22px Arial;margin-left:10px}
+.hood .join{background:#106348;color:white;border-radius:40px;padding:0 29px;height:56px;font-size:18px}
+.hood .join:hover{background:#084331}
+.hood nav :hover,.hood a:hover,.hood button[data-all]:hover{color:#ae4b20}
+.hood #topics{display:grid;grid-template-columns:repeat(4,1fr);padding:28px 0;border-block:1px solid #d9ded3;scroll-margin-top:22px}
+.hood #topics button{gap:16px;text-align:left;font-size:19px;font-weight:700;position:relative}
+.hood #topics button+button{border-left:1px solid #d9ded3}
+.hood i{display:grid;place-items:center;width:58px;height:58px;background:#dcecdf;color:#136848;border-radius:50%;transition:transform .2s}
+.hood button:nth-child(2) i{background:#fbe5d5;color:#b04c20}
+.hood button:nth-child(3) i{background:#f8ebbd;color:#866212}
+.hood button:nth-child(4) i{background:#dfeaf5;color:#33639c}
+.hood i svg{width:29px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+.hood button:is(:hover,[aria-pressed=true]) i{transform:translateY(-4px)}
+.hood [aria-pressed=true] span{color:#08714c;text-decoration:underline;text-underline-offset:4px}
+.hood small{display:block;color:#596b62;font-size:14px;margin-top:3px;font-weight:400}
+.hood .stream{padding:54px 0;outline:none}
+.hood .stream>div{gap:16px;margin-bottom:20px}
+.hood h2{margin:0;font:bold 29px/1.4 "Songti SC","Noto Serif CJK SC",serif}
+.hood .stream button{margin-left:auto;color:#116149}
+.hood details{padding:18px 6px;border-bottom:1px solid #dae0d8;color:#506059}
+.hood summary{cursor:pointer;font-weight:600;color:#183c31;list-style:none}
+.hood summary:after{content:'＋';float:right}
+.hood details[open] summary{margin-bottom:16px}
+.hood details[open] summary:after{content:'−'}
+.hood footer{font-size:14px;padding-bottom:40px;justify-content:center}
+#joinModal{padding:0;border:0;border-radius:22px;color:#173e32;width:min(420px,92vw)}
+#joinModal::backdrop{background:#102f2699}
+#joinModal .lcard{box-shadow:none;padding-top:44px}
+#joinModal .btn{background:#106348}
+#joinModal .closeJoin{position:absolute;right:6px;top:4px;background:none;border:0;width:44px;height:44px;font-size:26px;cursor:pointer}
+@media(max-width:1000px){
+.hood .frame{width:92%}.hood .mast{grid-template-columns:46% 54%}.hood .mast img{height:100%;object-fit:cover;object-position:45% center}
+.hood #topics button{gap:9px;font-size:17px}.hood i{width:44px;height:44px}.hood nav{margin:0;gap:20px}
+}
+@media(max-width:760px){
+.hood .frame{width:89%}.hood header .frame{height:66px;gap:18px}.hood .word{font-size:21px;gap:7px}.hood .word svg{width:33px}.hood .login{padding:0 17px;min-height:38px}.hood nav{display:none}
+.hood .mast{display:flex;flex-direction:column;padding:30px 0 24px;text-align:center;gap:24px}
+.hood .tag,.hood .actions{justify-content:center}.hood .tag{font-size:13px}.hood h1{font-size:clamp(26px,8.4vw,53px);margin:12px 0 16px}.hood h1 br{display:none}.hood h1 svg{height:9px}
+.hood p{font-size:clamp(13px,3.8vw,17px);margin-bottom:20px}.hood .join{height:49px;font-size:16px;padding:0 22px}
+.hood .mast img{height:auto;max-width:500px;border-radius:20px}.hood #topics{grid-template-columns:1fr 1fr;gap:20px 0;padding:22px 0}
+.hood #topics button{border:0!important;justify-content:flex-start;font-size:clamp(14px,4vw,17px)}.hood small{font-size:12px}.hood i svg{width:24px}.hood i{width:40px;height:40px}
+.hood .stream{padding:28px 0;font-size:14px}.hood .stream>div{gap:8px}.hood h2{font-size:20px}.hood footer{gap:16px;font-size:13px}
+}
+.hood h1 em{font-style:normal}@media(max-width:760px){.hood h1 em{display:none}.hood h1{white-space:nowrap;font-size:clamp(23px,8.35vw,50px)}}
+/* 首页改版：审校补充 */
+.hood h1 span{position:static;color:inherit}
+.hood h1 .h1a,.hood h1 .h1b{display:inline-block}
+.hood h1 .ul{position:relative;color:#147456}
+.hood .mast img{background:#eef0e6}
+#joinModal .jm-sub{font-size:14px;color:#53665c;margin:-4px 0 14px;line-height:1.6}
+#joinModal .jm-l{display:block;font-size:14px;font-weight:600;color:#173e32;margin:10px 0 6px;text-align:left}
+#joinModal input{font-size:16px!important;min-height:48px}
+#joinModal .jm-err{color:#a32e20;background:#fdf1ef;border-radius:10px;padding:8px 12px;font-size:14px;margin:10px 0 0}
+#joinModal .btn{min-height:49px;width:100%;justify-content:center}
+#joinModal .btn:hover{background:#084331}
+#joinModal{max-height:92vh;overflow:auto}
+@media(max-width:760px){
+  .hood h1{white-space:normal!important}
+  .hood p{font-size:clamp(15px,4vw,17px)}
+  .hood p br{display:none}
+}

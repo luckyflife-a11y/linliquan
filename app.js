@@ -309,7 +309,7 @@ async function renderLanding() {
   const showErr = (m) => { const e = $('#jerr'); if (!e) return; e.textContent = T(m); e.hidden = !m; };
   v.querySelector('.join').onclick = (e) => { opener = e.currentTarget; showErr(''); dlg.showModal(); setTimeout(() => $('#jemail')?.focus(), 30); };
   v.querySelector('.closeJoin').onclick = () => dlg.close();
-  dlg.addEventListener('close', () => { if (opener && document.contains(opener)) opener.focus(); });
+  dlg.addEventListener('close', () => setTimeout(() => { if (opener && document.contains(opener)) opener.focus(); }, 0));
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   $('#jpass').addEventListener('focus', () => setTimeout(() => $('#jgo')?.scrollIntoView({ block: 'nearest' }), 300));
   $('#pwEye').onclick=()=>{const p=$('#jpass');p.type=p.type==='password'?'text':'password';$('#pwEye').setAttribute('aria-label',p.type==='password'?'显示密码':'隐藏密码')};

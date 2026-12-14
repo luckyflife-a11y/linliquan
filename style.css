@@ -1054,3 +1054,4 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .badge{background:#d9622b}
 .forgot-a,.forgot-line a,.okbox a{color:var(--brand)}
 .toast{background:#123f32}
+@media(max-width:760px){.usernav a.btn.small.ghost[href="#/login"]{display:none}}

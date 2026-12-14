@@ -821,3 +821,118 @@ a.ov-stat[href]:hover{border-color:#2f6fde}
 .adm-table td{padding:8px 10px;border-bottom:1px solid #f0f1f3;vertical-align:middle;white-space:nowrap}
 .adm-table tr.banned td{background:#fff6f6}
 .au-name{display:flex;align-items:center;gap:8px}
+
+/* ================================================================
+   设计统一 v2：更安静、更清楚、更像一份社区报纸
+   - 正文用系统中文字体，保证老人也看得清
+   - 标题、品牌名用 Noto Serif SC 粗体，这是全站唯一的“个性”
+   - 卡片只用细边框，不用阴影；蓝色只给“能点的东西”
+   ================================================================ */
+:root{
+  --bg:#f3f5f8; --card:#fff; --ink:#18212d; --ink2:#3a4553; --muted:#667385; --line:#e3e7ed; --line2:#d3d9e1; --hover:#f1f4f8;
+  --brand:#2f6fde; --brand-dark:#1f53b8; --brand-soft:#ebf2fe;
+  --radius:12px; --serif:"Noto Serif SC","Songti SC","STSong",serif;
+}
+body{font-size:15.5px;line-height:1.62;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:#cfe0fd}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+
+/* 品牌 */
+.brand-name{font-family:var(--serif);font-weight:900;letter-spacing:.08em;font-size:21px}
+.brand-mark{font-family:var(--serif);font-weight:900;border-radius:9px;width:32px;height:32px;font-size:17px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+
+/* 顶栏 */
+.topbar{border-bottom-color:var(--line);backdrop-filter:saturate(1.4) blur(8px);background:rgba(255,255,255,.92)}
+.topbar-inner{height:62px}
+.search input{background:#f0f3f7;border:1px solid #e6eaf0;padding:10px 16px 10px 40px}
+.search input::placeholder{color:#8a95a5}
+.iconbtn.round{background:#f0f3f7}
+.iconbtn.round:hover{background:#e5eaf1}
+.badge{box-shadow:0 0 0 2px #fff}
+
+/* 左侧导航 */
+.nav-item{padding:10px 14px;border-radius:10px;color:var(--ink2);font-weight:500;gap:14px}
+.nav-item:hover{background:#e9edf3}
+.nav-item.on{background:var(--brand-soft);color:var(--brand-dark);font-weight:700}
+.nav-item.on svg{color:var(--brand)}
+.nav-post{height:44px;font-size:16px;letter-spacing:.1em}
+.nav-foot{font-size:13.5px;color:var(--muted)}
+
+/* 标题：全站唯一的衬线 */
+.page-title,.page-title.big,.ob h1,.biz-h1,.fhero h1,.mk-head h1,.bl-hero h1,.lcard h1,.soon-box h2{font-family:var(--serif);font-weight:900;letter-spacing:.02em;color:var(--ink)}
+.page-title{font-size:24px;margin:2px 0 16px}
+.page-title.big{font-size:28px}
+
+/* 卡片 */
+.card{border:1px solid var(--line);border-radius:var(--radius);box-shadow:none}
+.side-card{border-radius:var(--radius)}
+.empty{border-radius:var(--radius);border-style:dashed;border-color:var(--line2);background:#fafbfd;color:var(--muted)}
+
+/* 按钮：统一高度与层级 */
+.btn{min-height:38px;padding:8px 20px;font-weight:600;letter-spacing:.02em;transition:background .15s,border-color .15s;box-shadow:none}
+.btn.small{min-height:32px;padding:5px 14px;font-size:14px}
+.btn.big,.btn.big-r{min-height:46px;font-size:16px}
+.btn.gray{background:#fff;color:var(--ink);border:1px solid var(--line2)}
+.btn.gray:hover{background:var(--hover);border-color:#c3cad4}
+.btn.ghost{border-color:var(--line2)}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.dark:hover{background:#2b3645}
+.btn.danger{background:#fff;color:#c4321f;border:1px solid #f0c9c2}
+.btn.danger:hover{background:#fdf1ef}
+
+/* 表单 */
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],input[type=date],textarea,select{border-color:var(--line2);border-radius:10px}
+input:focus,textarea:focus,select:focus{outline:3px solid var(--brand-soft);border-color:var(--brand)}
+.field label{font-size:14px;color:var(--ink2)}
+
+/* 发帖框与筛选 */
+.composer2{padding:14px 16px}
+.composer2 .fake{background:#f0f3f7;border:1px solid #e6eaf0;font-size:15.5px}
+.fchips{gap:6px;margin:14px 0 12px}
+.fchip{border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-weight:600;color:var(--ink2);background:#fff}
+.fchip:hover{border-color:#b9c2ce}
+.fchip.on{border:1px solid var(--ink);background:var(--ink);color:#fff;padding:6px 14px}
+
+/* 帖子 */
+.post{padding:18px 0 4px}
+.post>*:not(.carousel){margin-left:18px;margin-right:18px}
+.post-head{margin-bottom:12px}
+.post-meta{font-size:13px;color:var(--muted)}
+.post-meta b{font-size:15px;font-weight:700}
+.tags{margin:0 0 6px}
+.tag{border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.ptitle{font-size:17px;font-weight:700;line-height:1.45;margin:2px 0 4px;color:var(--ink)}
+.post .body{color:var(--ink2);line-height:1.7}
+.price{font-size:20px;letter-spacing:.01em}
+.actions{border-top:1px solid #eef1f5;margin-top:12px;padding:6px 0}
+.act{color:#5d6878;font-weight:600}
+.act:hover{background:#f2f5f9}
+.carousel{margin-top:12px}
+
+/* 评论 */
+.comment .c-body{background:#f4f6f9;border-radius:14px}
+
+/* 菜单与提示 */
+.menu{border-color:var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(24,33,45,.12)}
+.toast{border-radius:999px;padding:10px 20px;background:#18212d}
+
+/* 右侧栏 */
+.rightbar .side-card{background:#fff}
+.res-h{font-family:var(--serif);font-weight:900;font-size:17px}
+
+/* 状态标签 */
+.st{font-weight:600;letter-spacing:.02em}
+
+/* 管理后台表格 */
+.adm-table th{font-weight:600;color:#5d6878;background:#f7f9fb}
+.adm-tabs a{border-color:var(--line2);font-weight:600;color:var(--ink2)}
+.adm-tabs a.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* 手机 */
+@media (max-width:760px){
+  body{font-size:16px}
+  .post>*:not(.carousel){margin-left:14px;margin-right:14px}
+  .page-title{font-size:22px}
+  .brand-name{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

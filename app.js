@@ -1032,7 +1032,7 @@ function renderSignup() {
 const BIZ_CATS = ['餐饮美食', '超市杂货', '奶茶甜品', '装修维修', '搬家运输', '清洁家政', '汽车服务', '美容美发', '健康医疗', '教育培训', '房产地产', '法律会计', '保险理财', '宠物服务', '摄影婚庆', '电脑手机', '其他'];
 const BIZ_ALL_CATS = ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩", "中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行", "装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控", "汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾", "美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆", "家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理", "补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训", "地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修", "旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN-u-co-pinyin'));
 const BIZ_DEMO_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=720&q=70';
-const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,address,neighborhood,phone,website,cover_url,views,created_at,linli_business_faves(user_id)';
+const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,linli_business_faves(user_id)';
 function bizShell(inner, opts = {}) {
   document.body.classList.add('is-onboard');
   const n = opts.steps || 0, cur = opts.step || 0;
@@ -1171,6 +1171,7 @@ async function renderBizEdit(id) {
   const v = $('#view');
   const { data: b } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
   if (!b || b.owner_id !== meId()) { v.innerHTML = '<div class="card empty">只有店主才能编辑这个商家页面</div>'; return; }
+  b.address = (await sb.rpc('linli_biz_address', { bid: b.id })).data || '';
   let file = null;
   v.innerHTML = `<div class="card panel"><h2 class="page-title">编辑商家资料</h2>
     <div class="field"><label>商家名称</label><input id="eName" maxlength="60" value="${esc(b.name)}"></div>
@@ -1207,6 +1208,7 @@ async function renderBiz(id) {
   const { data: b, error } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
   if (error || !b) { v.innerHTML = '<div class="card empty">找不到这个商家</div>'; return; }
   sb.rpc('linli_biz_view', { bid: id });
+  b.address = (await sb.rpc('linli_biz_address', { bid: b.id })).data || '';
   const mine = b.owner_id === meId();
   const faved = !!b.linli_business_faves?.some((f) => f.user_id === meId());
   const faves = b.linli_business_faves?.length || 0;

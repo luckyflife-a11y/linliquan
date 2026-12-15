@@ -5,6 +5,7 @@
 .sos-link{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid #8a1c1c;color:#8a1c1c;font-weight:700;font-size:15px;background:#fff;white-space:nowrap}
 .sos-link:hover,.sos-link:focus-visible{background:#8a1c1c;color:#fff}
 .sos-link::before{content:"";width:8px;height:8px;border-radius:50%;background:#c22;margin-right:8px}
+.sos-link[hidden]{display:none!important}
 .noscript-help{padding:16px;font-size:16px}
 .nav-item.nav-watch{font-weight:700}
 .nav-item.nav-watch .i{color:#8a1c1c}

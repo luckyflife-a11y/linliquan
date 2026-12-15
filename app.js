@@ -11,6 +11,41 @@ const AUTH_URL = location.hash + location.search;
 const RECOVERY = /type=recovery/.test(AUTH_URL);
 const AUTH_ERR = (AUTH_URL.match(/error_code=([^&]+)/) || [])[1] || '';
 const BUCKET = 'linli-images';
+// 第三方快速登录回来时，地址里带 access_token（或 code）；处理完要把地址清干净
+const OAUTH_BACK = /access_token=|[?&]code=/.test(AUTH_URL) && !RECOVERY;
+
+// ================= 快速登录（谷歌 / 苹果） =================
+// 只显示 Supabase 后台已经开通的方式；正式网站上没开通的按钮不出现，预览网址上全部显示方便看样子
+const IS_PROD = location.hostname.endsWith('github.io');
+const SOCIAL = [
+  { id: 'google', label: '用谷歌账号继续', svg: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>' },
+  { id: 'apple', label: '用苹果账号继续', svg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>' },
+];
+let socialOn = null; // { google: true, apple: false }
+async function loadSocial() {
+  if (socialOn) return socialOn;
+  try {
+    const r = await Promise.race([fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_KEY } }).then((x) => x.json()), sleep(4000).then(() => ({}))]);
+    socialOn = r.external || {};
+  } catch { socialOn = {}; }
+  return socialOn;
+}
+function socialBlock() { return '<div class="social-box" hidden></div>'; }
+async function fillSocial(root) {
+  const box = root && root.querySelector('.social-box'); if (!box) return;
+  const on = await loadSocial();
+  const list = SOCIAL.filter((x) => on[x.id] || !IS_PROD);
+  if (!list.length) return;
+  box.innerHTML = list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('') + `<div class="social-or"><span>${T('或者用邮箱')}</span></div>`;
+  box.hidden = false;
+  box.querySelectorAll('[data-sso]').forEach((b) => b.onclick = async () => {
+    const id = b.dataset.sso;
+    if (!on[id]) return toast(id === 'google' ? '谷歌登录还在开通中，请先用邮箱注册' : '苹果登录还在开通中，请先用邮箱注册');
+    b.disabled = true;
+    const { error } = await sb.auth.signInWithOAuth({ provider: id, options: { redirectTo: location.origin + location.pathname } });
+    if (error) { b.disabled = false; toast(zhError(error)); }
+  });
+}
 
 const CATS = [
   { key: '', label: '首页动态', icon: '🏠', path: '/' },
@@ -129,7 +164,7 @@ async function loadProfile() {
     const meta = u.user_metadata || {};
     const res = await sb.from('linli_profiles').insert({
       id: u.id,
-      nickname: (meta.nickname || (u.email || '').split('@')[0] || '新邻居').slice(0, 20),
+      nickname: (meta.nickname || meta.full_name || meta.name || (u.email || '').split('@')[0] || '新邻居').slice(0, 20),
       neighborhood: (meta.neighborhood || '未填写').slice(0, 40),
     }).select('*').single();
     data = res.data;
@@ -288,6 +323,7 @@ ${state.watchOn ? `<section class="frame hood-watch" aria-labelledby="hwT"><div>
 </div>
 <dialog id="joinModal" aria-label="加入邻里圈"><button class="closeJoin" aria-label="关闭">×</button><div class="lcard">
         <h1>加入邻里圈</h1>
+        ${socialBlock()}
         <form id="joinForm">
           <p class="jm-sub">用邮箱注册或登录。已经有账号的邻居，输入原来的邮箱和密码就能直接登录。</p>
           <label class="jm-l" for="jemail">邮箱</label>
@@ -303,7 +339,7 @@ ${state.watchOn ? `<section class="frame hood-watch" aria-labelledby="hwT"><div>
       </div>
       </dialog>`;
   $('#langBtn2').onclick = toggleLang;
-  const dlg = $('#joinModal'); let opener = null;
+  const dlg = $('#joinModal'); let opener = null; fillSocial(dlg);
   const showErr = (m) => { const e = $('#jerr'); if (!e) return; e.textContent = T(m); e.hidden = !m; };
   v.querySelector('.join').onclick = (e) => { opener = e.currentTarget; showErr(''); dlg.showModal(); setTimeout(() => $('#jemail')?.focus(), 30); };
   v.querySelector('.closeJoin').onclick = () => dlg.close();
@@ -954,11 +990,12 @@ function renderEditProfile() {
 
 // ================= 登录 / 注册 =================
 function renderLogin() {
-  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">登录</h2>
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">登录</h2>${socialBlock()}
     <div class="field"><label>邮箱</label><input type="email" id="lemail" autocomplete="email"></div>
     <div class="field"><label>密码</label><input type="password" id="lpass" autocomplete="current-password"></div>
     <div class="row"><button class="btn" id="lgo">登录</button><span class="muted">还没有账号？<a href="#/signup">注册</a></span></div>
     <p style="margin:12px 0 0"><a href="#/forgot" class="forgot-a">忘记密码？</a></p></div>`;
+  fillSocial($('#view'));
   $('#lgo').onclick = async () => {
     $('#lgo').disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $('#lemail').value.trim(), password: $('#lpass').value });
@@ -1006,12 +1043,13 @@ function renderReset() {
   };
 }
 function renderSignup() {
-  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">加入邻里圈</h2>
+  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">加入邻里圈</h2>${socialBlock()}
     <div class="field"><label>昵称</label><input type="text" id="snick" maxlength="20" placeholder="邻居们怎么称呼你"></div>
     <div class="field"><label>所在社区</label><input type="text" id="shood" maxlength="40" placeholder="例如：North York、万锦、列治文山" value="${esc(sessionStorage.getItem('hood') || '')}"></div>
     <div class="field"><label>邮箱</label><input type="email" id="semail" autocomplete="email"></div>
     <div class="field"><label>密码（至少 6 位）</label><input type="password" id="spass" autocomplete="new-password"></div>
     <div class="row"><button class="btn" id="sgo">注册</button><span class="muted">已有账号？<a href="#/login">登录</a></span></div></div>`;
+  fillSocial($('#view'));
   $('#sgo').onclick = async () => {
     const nickname = $('#snick').value.trim(), neighborhood = $('#shood').value.trim();
     if (!nickname) return toast('请填写昵称');
@@ -2223,7 +2261,9 @@ convertTree(document.body); document.title = T(document.title);
 const { data: { session } } = await Promise.race([sb.auth.getSession(), sleep(5000).then(() => ({ data: { session: null } }))]);
 state.session = session;
 await Promise.all([Promise.race([loadProfile(), sleep(5000)]), loadSettings()]);
-if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
+if (OAUTH_BACK && !AUTH_ERR) history.replaceState(null, '', location.pathname + '#/');
+else if (AUTH_ERR && !RECOVERY && /access_denied|provider|oauth/i.test(AUTH_URL)) { history.replaceState(null, '', location.pathname + '#/'); setTimeout(() => toast('快速登录没有完成，可以再试一次，或用邮箱登录'), 300); }
+else if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
 route();
 
 sb.auth.onAuthStateChange(async (_evt, s) => {

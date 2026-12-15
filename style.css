@@ -1058,3 +1058,14 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .fhero h1{color:#fff}
 .fimg{background-color:#dcebe1!important;color:#2f6b52}
 .fimg span{color:#2f6b52}
+
+/* 快速登录（谷歌 / 苹果） */
+.social-box{display:flex;flex-direction:column;gap:10px;margin:0 0 6px}
+.social-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border-radius:999px;border:1px solid #c9ccd1;background:#fff;color:#1f2a24;font-size:16px;font-weight:600;font-family:inherit;cursor:pointer}
+.social-btn:hover{background:#f7f6ef}
+.social-btn.s-apple{background:#000;color:#fff;border-color:#000}
+.social-btn.s-apple:hover{background:#222}
+.social-btn:disabled{opacity:.6;cursor:wait}
+.social-or{display:flex;align-items:center;gap:12px;color:#7a857f;font-size:13px;margin:8px 0 4px}
+.social-or::before,.social-or::after{content:"";flex:1;height:1px;background:#e2e4df}
+.panel .social-box{margin:4px 0 14px}

@@ -1,5 +1,7 @@
 import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/location-labels.js';
 import { catLabel, zhError } from './modules/display.js';
+import { watchGuard } from './modules/route-guard.js';
+import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
@@ -178,16 +180,19 @@ const ICONS = {
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
+// key 是稳定标识：手机底栏等按 key 取，不再依赖数组下标（新增入口不会挤掉原按钮）
 const NAV = [
-  { label: '首页', icon: 'home', path: '/' },
-  { label: '二手与免费', icon: 'sale', path: '/c/二手' },
-  { label: '本地好店', icon: 'store', path: '/c/商家推荐' },
-  { label: '本地新闻', icon: 'news', path: '/t/本地新闻' },
-  { label: '公共服务', icon: 'bank', path: '/t/公共服务' },
-  { label: '安全提醒', icon: 'warn', path: '/t/安全提醒' },
-  { label: '小组', icon: 'groups', path: '/groups' },
-  { label: '活动', icon: 'events', path: '/events' },
+  { key: 'home', label: '首页', icon: 'home', path: '/' },
+  { key: 'watch', label: '邻里守望', icon: 'shield', path: '/watch', cls: 'nav-watch' },
+  { key: 'market', label: '二手与免费', icon: 'sale', path: '/c/二手' },
+  { key: 'faves', label: '本地好店', icon: 'store', path: '/c/商家推荐' },
+  { key: 'news', label: '本地新闻', icon: 'news', path: '/t/本地新闻' },
+  { key: 'public', label: '公共服务', icon: 'bank', path: '/t/公共服务' },
+  { key: 'safety', label: '安全提醒', icon: 'warn', path: '/t/安全提醒' },
+  { key: 'groups', label: '小组', icon: 'groups', path: '/groups' },
+  { key: 'events', label: '活动', icon: 'events', path: '/events' },
 ];
+const navBy = (k) => NAV.find((n) => n.key === k);
 
 // ================= 页面框架 =================
 function currentPath() { return decodeURIComponent(location.hash.replace(/^#/, '') || '/'); }
@@ -200,6 +205,7 @@ function renderChrome() {
       <div class="me-wrap"><button class="me-btn" id="meBtn" aria-label="我的账号">${avatar(state.profile, meId(), 'sm')}<span class="caret">${icon('down', 's')}</span></button>
         <div class="menu" id="meMenu" hidden>
           <a href="#/u/${meId()}">${icon('user', 's')}我的主页</a>
+          <a href="#/watch">${icon('shield', 's')}邻里守望 · 紧急帮助</a>
           <a href="#/me">${icon('gear', 's')}设置</a><a href="#/blocked">${icon('x', 's')}屏蔽名单</a>
           <a href="#/admin" id="admLink" ${state.isAdmin ? '' : 'hidden'}>${icon('shield', 's')}管理后台</a><div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
@@ -213,9 +219,10 @@ function renderChrome() {
     $('#usernav').innerHTML = `<button class="btn small gray" id="langBtn" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><a class="btn small ghost" href="#/login">登录</a><a class="btn small" href="#/">注册</a>`;
   }
   $('#langBtn').onclick = toggleLang;
+  { const sl = $('#sosLink'); if (sl) sl.href = '#/watch'; }
 
   $('#leftnav').innerHTML = `<div class="nav-main">${NAV.map((c) =>
-    `<a class="nav-item ${path === c.path ? 'on' : ''}" href="#${c.path}">${icon(c.icon)}<span>${c.label}</span>${c.soon ? '<em class="soon">即将推出</em>' : ''}</a>`).join('')}
+    `<a class="nav-item ${c.cls || ''} ${path === c.path || (c.key === 'watch' && path.startsWith('/watch')) ? 'on' : ''}" href="#${c.path}">${icon(c.icon)}<span>${c.label}</span>${c.soon ? '<em class="soon">即将推出</em>' : ''}</a>`).join('')}
     <a class="btn nav-post" href="#/new">发布</a></div>
     <div class="nav-foot"><a href="#/me">设置</a><a href="#/rules">帮助中心</a><a href="#" id="inviteLink">邀请邻居</a></div>`;
   $('#inviteLink').onclick = async (e) => {
@@ -224,7 +231,7 @@ function renderChrome() {
     try { await navigator.clipboard.writeText(url); toast('邀请链接已复制，发给邻居吧！'); } catch { prompt(T('复制这个链接发给邻居：'), url); }
   };
 
-  const tabs = [NAV[0], NAV[1], { label: '发布', icon: 'plus', path: '/new' }, NAV[6],
+  const tabs = [navBy('home'), navBy('market'), { label: '发布', icon: 'plus', path: '/new' }, navBy('groups'),
     state.session ? { label: '我的', icon: 'user', path: '/u/' + meId() } : { label: '登录', icon: 'user', path: '/login' }];
   $('#tabbar').innerHTML = tabs.map((c) => `<a class="${path === c.path ? 'on' : ''}" href="#${c.path}">${icon(c.icon)}${c.label}</a>`).join('');
   renderRightbar();
@@ -253,7 +260,7 @@ async function renderLanding() {
 <header><div class="frame">
 <a class="word" href="#/" aria-label="邻里圈首页"><svg width="41" height="41" viewBox="0 0 44 44" fill="none"><path fill="#116149" d="M2 19Q2 16 5 14L19 3Q22 1 25 3L40 15Q42 17 42 20V34Q42 39 37 39H21L11 44V39H8Q2 39 2 33Z"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 25Q22 35 30 25"/><circle cx="35" cy="8" r="6" fill="#fa914f" stroke="#fbfaf3" stroke-width="2"/></svg>邻里圈</a>
 <nav><button data-all>社区动态</button><a href="#/events">附近活动</a><a href="#/business">商家中心</a></nav>
-<button id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><a class="login" href="#/login">登录</a>
+<a class="hood-sos" href="#/watch"><span class="hs-long">邻里守望 · </span>紧急帮助</a><button id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><a class="login" href="#/login">登录</a>
 </div></header>
 <section class="frame mast">
 <div class="intro">
@@ -270,13 +277,14 @@ async function renderLanding() {
 <button data-kind="2"><i><svg viewBox="0 0 24 24"><path d="M4 13v8h16v-8M2 9l3-6h14l3 6a3.33 3.33 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.33 3.33 0 0 1 2 9ZM10 21v-6h4v6"/></svg></i><span>本地好店<small>看看街坊推荐</small></span></button>
 <button data-kind="3"><i><svg viewBox="0 0 24 24"><path d="M12 2v2M5 11a7 7 0 0 1 14 0v3l2 4H3l2-4ZM10 21q2 2 4 0"/></svg></i><span>公共服务<small>留意社区通知</small></span></button>
 </section>
+<section class="frame hood-watch" aria-labelledby="hwT"><div><h2 id="hwT">邻里守望</h2><p>遇到暴力、歧视、欺凌或诈骗？不用注册，马上找到美国和加拿大的官方求助渠道。紧急危险请直接拨打 <a href="tel:911">911</a>。</p></div><a class="hw-go" href="#/watch">进入邻里守望 →</a></section>
 <section class="frame stream" tabindex="-1"><div><h2>邻居们在聊什么</h2><small>示例动态</small><button data-all>查看全部</button></div>
 <details><summary>邻里互助　｜　周末有人一起去河边骑车吗？</summary>打算从社区图书馆出发，沿着河边慢慢骑一小时。带孩子也欢迎，大家一起商量时间。</details>
 <details><summary>二手与免费　｜　送一盏可调光的书桌灯</summary>搬家整理出来的白色台灯，用了一年，亮度可以调节。附近的邻居可以约个时间来取。</details>
 <details><summary>本地好店　｜　街角面包店的红豆包值得一试</summary>今天早上赶上刚出炉的一批，外皮软，豆馅也不太甜。大家还喜欢他家的哪一款？</details>
 <details><summary>公共服务　｜　社区中心的开放时间去哪儿查？</summary>节假日的安排可能有变化，出门前记得在市政府网站查看场馆的最新公告。</details>
 </section>
-<footer class="frame"><a href="#/events">附近活动</a><a href="#/business">商家中心</a><a href="#/rules">社区守则与隐私</a></footer>
+<footer class="frame"><a href="#/watch">邻里守望</a><a href="#/events">附近活动</a><a href="#/business">商家中心</a><a href="#/rules">社区守则与隐私</a></footer>
 </div>
 <dialog id="joinModal" aria-label="加入邻里圈"><button class="closeJoin" aria-label="关闭">×</button><div class="lcard">
         <h1>加入邻里圈</h1>
@@ -1954,7 +1962,7 @@ async function renderBlocked() {
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
 // ---------- 管理后台 ----------
-const ADMIN_TABS = [['overview', '概览'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理']];
+const ADMIN_TABS = [['overview', '概览'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['watch', '守望审核']];
 const TARGET_NAME = { post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
 function targetLink(r) {
   return { post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
@@ -2105,9 +2113,24 @@ async function renderAdmin(tab = 'overview') {
 }
 
 // ================= 路由 =================
+// 邻里守望页面：不放广告，右栏换成求助信息
+function renderWatchPage(h) {
+  const deps = { state, view: $('#view'), T, toast, rerender: () => { if (currentPath() === h) renderWatchPage(h); } };
+  $('#rightbar').innerHTML = watchRightbar(deps);
+  return showWatch(h, deps).catch((e) => { console.warn('守望页面加载失败', e); $('#view').innerHTML = '<div class="card empty">页面加载失败。紧急情况请拨打 911，或打开 <a href="help.html">简易求助页</a>。</div>'; });
+}
 function route() {
   const h = currentPath();
   window.scrollTo(0, 0);
+  // 守望公开页优先：不进选区引导，也不消费登录后跳转（afterLogin）
+  const wg = watchGuard(h, { signedIn: watchSignedIn(state) });
+  document.body.classList.toggle('is-watch', wg.action === 'watch' || h === '/admin/watch');
+  if (wg.action === 'login') { sessionStorage.setItem('afterLogin', wg.target); location.hash = '#/login'; return; }
+  if (wg.action === 'watch') {
+    ['is-landing', 'is-onboard', 'wide', 'is-bizland'].forEach((c) => document.body.classList.remove(c));
+    renderChrome();
+    return renderWatchPage(h);
+  }
   if (h !== '/new') sessionStorage.removeItem('recBiz');
   const landing = !state.session && h === '/';
   const needHood = state.session && state.profile && state.profile.neighborhood === '未填写';
@@ -2125,6 +2148,7 @@ function route() {
   if (h === '/blocked') return renderBlocked();
   if (h === '/forgot') return renderForgot();
   if (h === '/reset') return renderReset();
+  if (h === '/admin/watch') return renderWatchPage(h);
   if (h === '/admin' || h.startsWith('/admin/')) return renderAdmin(h.slice(7) || 'overview');
   if (h === '/messages' || h.startsWith('/messages/')) return renderMessages(h.slice(10) || null);
   if (h.startsWith('/soon/')) return renderSoon(h.slice(6));
@@ -2169,9 +2193,10 @@ $('#searchForm').onsubmit = (e) => {
 window.addEventListener('hashchange', route);
 await setupLang();
 convertTree(document.body); document.title = T(document.title);
-const { data: { session } } = await sb.auth.getSession();
+// 认证服务超时不能挡住页面（尤其是守望求助页）：最多等 5 秒，之后由 onAuthStateChange 补上
+const { data: { session } } = await Promise.race([sb.auth.getSession(), sleep(5000).then(() => ({ data: { session: null } }))]);
 state.session = session;
-await loadProfile();
+await Promise.race([loadProfile(), sleep(5000)]);
 if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
 route();
 

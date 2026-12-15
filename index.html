@@ -8,7 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23106348'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>邻</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="features/watch/watch.css?v=53">
 </head>
 <body>
 <header class="topbar">
@@ -17,7 +18,8 @@
     <form id="searchForm" class="search" role="search">
       <svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><input type="search" id="searchInput" placeholder="搜索邻里圈" aria-label="搜索">
     </form>
-    <nav id="usernav" class="usernav"></nav>
+    <div class="topbar-right"><a class="sos-link" href="help.html" id="sosLink" title="紧急帮助与求助资源（不需要登录）">紧急帮助</a>
+    <nav id="usernav" class="usernav"></nav></div>
   </div>
 </header>
 
@@ -31,6 +33,7 @@
 <div id="toast" class="toast"></div>
 <div id="lightbox" class="lightbox" hidden><img alt=""></div>
 
-<script type="module" src="app.js?v=52"></script>
+<noscript><p class="noscript-help">本网站需要 JavaScript。紧急危险请拨打 911；求助资源请打开 <a href="help.html">简易求助页</a>。</p></noscript>
+<script type="module" src="app.js?v=53"></script>
 </body>
 </html>

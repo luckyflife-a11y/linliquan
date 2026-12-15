@@ -12,7 +12,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 
-async function newPage({ width = 1440, height = 900, js = true, supa = 'empty', lang } = {}) {
+async function newPage({ width = 1440, height = 900, js = true, supa = 'empty', lang, watchOff = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: js, deviceScaleFactor: 1 });
   await ctx.route('https://cdn.jsdelivr.net/npm/@supabase/**', (r) => r.fulfill({ body: SUPA, contentType: 'text/javascript' }));
   await ctx.route('https://cdn.jsdelivr.net/npm/opencc-js@*/dist/umd/full.js', (r) => r.fulfill({ body: OCC('full.js'), contentType: 'text/javascript' }));
@@ -21,9 +21,11 @@ async function newPage({ width = 1440, height = 900, js = true, supa = 'empty', 
     if (supa === 'hang') return; // 永不返回，模拟超时
     const u = r.request().url();
     if (u.includes('/auth/')) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    if (u.includes('linli_settings')) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(watchOff ? [] : [{ key: 'watch_enabled', value: true }]) });
     return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '0-0/0' }, body: '[]' });
   });
   await ctx.route(/images\.unsplash\.com|fonts\.(googleapis|gstatic)\.com|nominatim|open-meteo/, (r) => r.abort());
+  if (watchOff) await ctx.addInitScript(() => localStorage.setItem('watch.demo', '0')); // 模拟正式网站（非演示）
   if (lang) await ctx.addInitScript((l) => localStorage.setItem('lang', l), lang);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${page.url()} :: ${e.message}`));
@@ -174,9 +176,9 @@ for (const w of [390, 320]) {
 
 // 7. Supabase 超时仍能打开守望页
 {
-  const { ctx, page } = await newPage({ supa: 'hang' });
-  await page.goto(BASE + '#/watch'); await page.waitForTimeout(6500);
-  ok('认证服务超时时守望页仍能显示', (await text(page)).includes('紧急危险'));
+  const { ctx, page } = await newPage({ supa: 'hang', watchOff: true });
+  await page.goto(BASE + '#/'); await page.waitForTimeout(6500);
+  ok('数据服务超时时首页仍能打开（守望按“关闭”处理）', (await page.locator('body').innerText()).length > 50 && await page.locator('.hood-sos').count() === 0);
   await ctx.close();
 }
 
@@ -187,7 +189,7 @@ for (const w of [390, 320]) {
   const t = await page.locator('body').innerText();
   ok('禁用 JS：静态求助页可读且含 911', t.includes('911') && t.includes('Legal Aid Ontario'));
   await page.goto(BASE);
-  ok('禁用 JS：首页仍有“紧急帮助”入口', await page.locator('#sosLink').isVisible());
+  ok('禁用 JS：读不到开关时不显示守望入口', !(await page.locator('#sosLink').isVisible()));
   await page.goto(BASE + 'help-tw.html');
   ok('静态繁体求助页', (await page.locator('body').innerText()).includes('緊急'));
   await ctx.close();
@@ -206,9 +208,23 @@ for (const w of [390, 320]) {
   await ctx.close();
 }
 
+// 0. 后台开关关闭时：所有入口隐藏，链接回首页
+{
+  const { ctx, page } = await newPage({ watchOff: true });
+  await go(page, '#/');
+  ok('开关关闭：首页没有守望入口', await page.locator('.hood-sos, .hood-watch').count() === 0);
+  await go(page, '#/watch/help');
+  ok('开关关闭：守望链接回到首页', !page.url().includes('/watch'));
+  await go(page, '#/c/二手');
+  ok('开关关闭：顶栏紧急帮助和左侧导航隐藏', !(await page.locator('#sosLink').isVisible()) && await page.locator('#leftnav a[href="#/watch"]').count() === 0);
+  await ctx.close();
+}
+
 // 10. W4–W7 测试中功能（仅预览环境）
 {
   const { ctx, page } = await newPage();
+  // 同一地址再次打开不会触发页面刷新，所以先回守望首页再进目标页
+  const as = async (who, h) => { await page.evaluate((k) => sessionStorage.setItem('watch.demoActor', k), who); await go(page, '#/watch'); await go(page, h); };
   await go(page, '#/watch');
   await page.evaluate(() => { localStorage.removeItem('watch.demo.v1'); sessionStorage.clear(); sessionStorage.setItem('watch.demoActor', 'resA'); });
   await page.reload(); await page.waitForTimeout(600);
@@ -224,42 +240,35 @@ for (const w of [390, 320]) {
   await page.check('#wConsent'); await page.click('#wRefGo'); await page.waitForTimeout(400);
   ok('勾选同意后提交成功', (await page.locator('[data-mine]').count()) === 1);
   await page.screenshot({ path: `${SHOTS}/转介-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'org'));
-  await go(page, '#/watch/referral');
+  await as('org', '#/watch/referral');
   ok('测试机构能看到这条转介', (await page.locator('[data-r]').count()) === 1);
   await page.locator('[data-r] [data-o=accept]').click(); await page.waitForTimeout(300);
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resB'));
-  await go(page, '#/watch/referral');
+  await as('resB', '#/watch/referral');
   ok('其他居民看不到别人的转介', (await page.locator('[data-mine]').count()) === 0);
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
-  await go(page, '#/watch/referral');
+  await as('resA', '#/watch/referral');
   ok('居民看到“机构已受理”状态', (await page.locator('[data-mine]').innerText()).includes('受理'));
   await page.locator('[data-mine] [data-wd]').click(); await page.waitForTimeout(300);
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'org'));
-  await go(page, '#/watch/referral');
+  await as('org', '#/watch/referral');
   ok('撤回后机构不能再查看', (await page.locator('[data-r]').count()) === 0);
   // W5 私人记录
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
-  await go(page, '#/watch/dossier');
+  await as('resA', '#/watch/dossier');
   await page.click('#wDNew'); await page.waitForTimeout(300);
-  await page.fill('#wDEntry textarea[name=zh]', '虚构测试：在公交站被人推倒'); await page.click('#wDEntry button'); await page.waitForTimeout(300);
+  await page.fill('#wDEntry textarea[name=zh]', '虚构测试记录XQ7：在超市门口被人推倒'); await page.click('#wDEntry button'); await page.waitForTimeout(300);
   ok('没填英文时显示“待翻译”且不能导出', (await text(page)).includes('translation needed') && await page.locator('#wDPrint').isDisabled());
   await page.locator('[data-cf]').check(); await page.waitForTimeout(300);
   ok('只确认、没有英文仍不能导出', await page.locator('#wDPrint').isDisabled());
   await page.screenshot({ path: `${SHOTS}/私人记录-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resB'));
-  await go(page, '#/watch/dossier');
-  ok('别人看不到这份私人记录', !(await text(page)).includes('公交站'));
+  await as('resB', '#/watch/dossier');
+  ok('别人看不到这份私人记录', !(await text(page)).includes('XQ7'));
   await go(page, '#/watch/events/demo-nyc-1');
-  ok('私人记录不出现在公开专题', !(await text(page)).includes('公交站'));
+  ok('私人记录不出现在公开专题', !(await text(page)).includes('XQ7'));
   // W6 平安到家
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
-  await go(page, '#/watch/safe-home');
+  await as('resA', '#/watch/safe-home');
   await page.fill('#wSH input[name=c1]', '姐姐'); await page.click('#wSH button'); await page.waitForTimeout(300);
   ok('设置后不显示“保护中”（联系人未接受）', !(await text(page)).includes('保护中'));
   await page.locator('[data-acc]').click(); await page.waitForTimeout(300);
   ok('联系人接受后也不显示“保护中”（后台未接通）', !(await text(page)).includes('保护中'));
-  await page.uncheck('#wSHdeliver'); await page.click('#wSHt2'); await page.waitForTimeout(300);
+  await page.click('.w-add summary'); await page.uncheck('#wSHdeliver'); await page.click('#wSHt2'); await page.waitForTimeout(300);
   ok('送达失败时显示失败而不是“已通知”', (await page.locator('.w-sh-label, .w-note').first().innerText()).match(/失败|未能/) !== null, (await text(page)).slice(0, 200));
   await page.screenshot({ path: `${SHOTS}/平安到家-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
   // W7 募捐链接
@@ -268,8 +277,7 @@ for (const w of [390, 320]) {
   ok('只显示经授权的募捐链接', t.includes('伤者家属授权的医疗费用募捐') && !t.includes('未经授权的募捐'));
   ok('募捐区注明平台不经手资金', t.includes('不经手任何资金'));
   // W7 统计（编辑后台）
-  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'editor'));
-  await go(page, '#/admin/watch');
+  await as('editor', '#/admin/watch');
   ok('审核后台有分来源统计', (await text(page)).includes('统计'));
   for (const h of ['#/watch/referral', '#/watch/dossier', '#/watch/safe-home']) {
     await page.setViewportSize({ width: 320, height: 800 }); await go(page, h);

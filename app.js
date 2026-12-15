@@ -1,7 +1,7 @@
 import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/location-labels.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
+import { showWatch, watchRightbar, watchSignedIn, watchFlags } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
@@ -1917,8 +1917,9 @@ async function loadSettings() {
   try {
     const { data } = await Promise.race([sb.from('linli_settings').select('key,value'), sleep(4000).then(() => ({ data: null }))]);
     const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-    state.watchOn = m.watch_enabled === true;
-  } catch { state.watchOn = false; }
+    // 预览网址（非正式域名）始终显示，方便验收；正式网站以后台开关为准
+    state.watchOn = m.watch_enabled === true || watchFlags().demo;
+  } catch { state.watchOn = watchFlags().demo; }
 }
 const isBlocked = (uid) => !!state.blocked?.has(uid);
 function openReport(type, targetId, targetUser, snapshot) {

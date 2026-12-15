@@ -62,3 +62,14 @@ npx http-server -p 8080 -c-1 ..   # 在仓库上一级目录运行，然后打�
 node --test tests/*.test.mjs
 node tools/build-help.mjs path/to/opencc-js/dist/esm/full.js   # 资源变更后重新生成静态求助页
 ```
+
+## 2026-12-15 更新：后台开关 + W4–W7（预览）
+
+- **正式网站默认隐藏**：表 `linli_settings`（key `watch_enabled`，所有人可读、仅 `linli_admins` 可改）。管理后台 → 功能开关。读不到设置时按“关闭”处理。预览网址（非 github.io）始终显示，便于验收。迁移：`supabase/migrations/20261215_linli_settings.sql`（已在正式库执行，经 joel 同意）。
+- **测试库** `linliquan-watch-test`（dfjvbngdfdpuqsstqzuy）：已执行 `20261215_watch_v1.sql` + 地区种子，23 项权限测试通过（`tests/sql/watch_rls_test.sql`）。安全提示中的“security definer 视图/函数”为有意设计（白名单列 + 函数内角色检查）。
+- **W4 转介**（referrals.js）：只连测试机构；发送前预览 + 不发送清单；必须勾选同意；机构只看自己收到的；撤回后机构不可见。
+- **W5 私人记录**（dossier.js）：仅本机浏览器保存，不上传文件；中英对照摘要，未确认或缺英文时不能导出。
+- **W6 平安到家**（safehome.js）：后台定时任务未接通，页面永不显示“保护中”；送达失败显示“通知失败”。
+- **W7 募捐链接/统计**（charity.js、stats.js）：只显示经授权、未过期链接，平台不经手资金；统计分来源、去重、少于 5 不显示。
+- 以上 W4–W7 在正式网站全部关闭（只在演示模式开启）。
+- 测试：单元 34 项、浏览器 87 项全部通过。

@@ -5,7 +5,7 @@ function zhError(e) {
   if (/Email not confirmed/i.test(m)) return '邮箱还没验证，请先去邮箱点确认链接';
   if (/already registered/i.test(m)) return '这个邮箱已经注册过了，请直接登录';
   if (/Password should be/i.test(m)) return '密码至少需要 6 位';
-  if (/rate limit/i.test(m)) return '操作太频繁了，请稍后再试';
+  if (/rate limit|发得太快了/i.test(m)) return '发得太快了，请稍后再试';
   if (/valid email|invalid format/i.test(m)) return '邮箱格式不对';
   if (/exceeded the maximum allowed size|too large/i.test(m)) return '图片太大了';
   return '出错了：' + m;

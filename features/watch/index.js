@@ -63,6 +63,10 @@ export async function showWatch(path, deps) {
     const { renderReview } = await import('./review.js');
     return renderReview(ctx);
   }
+  if (['/watch/referral', '/watch/dossier', '/watch/safe-home'].includes(path)) {
+    const { renderPrivate } = await import('./private.js');
+    return renderPrivate(path, ctx);
+  }
   return renderWatch(path, ctx);
 }
 

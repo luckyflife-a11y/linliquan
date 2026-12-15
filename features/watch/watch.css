@@ -148,3 +148,9 @@
 .hood .word,.hood #langBtn2,.hood .login,.hood .hood-sos{white-space:nowrap}
 @media(max-width:760px){.hood .hs-long{display:none}.hood .hood-sos{padding:0 10px;min-height:40px}.hood .login{padding:0 12px}}
 @media(max-width:360px){.hood .word{font-size:18px}.hood header .frame{gap:6px}.hood .login{padding:0 8px}}
+.watch .w-test-banner{background:#eef3fb;border:1.5px solid #6b8fc7;border-radius:12px;padding:10px 14px;font-size:15px}
+.watch .w-preview{background:#fff;border:2px solid var(--w-green);border-radius:14px;padding:14px 16px}
+.watch .w-tl{padding-left:20px;display:grid;gap:10px}
+.watch .w-tl li{background:#fff;border:1.5px solid var(--w-line);border-radius:10px;padding:8px 12px}
+.watch .w-btn[disabled]{opacity:.5;cursor:not-allowed}
+@media print{.topbar,.leftnav,.rightbar,.tabbar,.watch>*:not(.w-print){display:none!important}.watch .w-print{display:block!important}}

@@ -22,6 +22,8 @@ export class WatchStore {
   static load(opts = {}) {
     let data = null;
     if (opts.persist) { try { data = JSON.parse(opts.storage?.getItem(KEY) || globalThis.localStorage?.getItem(KEY) || 'null'); } catch { data = null; } }
+    const base = seed();
+    if (data) for (const k of Object.keys(base)) if (data[k] === undefined) data[k] = base[k]; // 旧版本存档补齐新字段
     return new WatchStore(data, opts);
   }
   save() {

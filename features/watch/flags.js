@@ -30,10 +30,10 @@ export function flags(host) {
     actions: demo,             // W3 社区声援
     responses: demo,           // W3 政府回应追踪
     residentSubmissions: false, // 居民投稿：无审核值班，关闭
-    referrals: false,          // W4 站内人工转介：无真实合作机构，关闭
-    dossier: false,            // W5 私人档案：未完成权限与删除测试，关闭
-    safeHome: false,           // W6 平安到家：无后台定时任务，关闭
-    charityLinks: false,       // W7 公益募捐链接：无家属授权核验流程，关闭
+    referrals: demo,           // W4 站内转介：只连测试机构演示；正式站无真实合作机构，关闭
+    dossier: demo,             // W5 私人档案：只在本机用虚构材料测试；正式站关闭
+    safeHome: demo,            // W6 平安到家：模拟接收器演示；正式站无后台定时任务，关闭
+    charityLinks: demo,        // W7 公益募捐链接：只显示演示中已核验的虚构链接；正式站关闭
     emailChannel: false,       // 邮件 / Web Push 通知：未接通，只做站内信
   };
 }

@@ -5,6 +5,7 @@ import { esc, fmtTime } from './ui-kit.js';
 import { STATUS, VERIFY, STAGE, UPDATE_TYPES, SENSITIVE, needsSecondReview, isEditor, isReviewer } from './incidents.js';
 import { DEMAND_STATUS } from './responses.js';
 import { CITIES, keyLabel, cityTz } from './regions.js';
+import { aggregate, SOURCES, MIN_CELL } from './stats.js';
 
 export function renderReview(ctx) {
   const v = ctx.view, a = ctx.actor();
@@ -71,6 +72,8 @@ export function renderReview(ctx) {
       <input name="next_review" type="date" value="${esc(d.next_review)}"><button class="w-btn">更新</button></form></li>`).join('')}</ul></section>
     <section class="w-sec"><h2>更正申请（不公开）</h2>${rv.correctionRequests.length ? `<ul>${rv.correctionRequests.map((c) => `<li>${esc(c.event_id)} · ${esc(fmtTime(c.at))}：${esc(c.text)}</li>`).join('')}</ul>` : '<p class="w-empty">无</p>'}</section>
     <section class="w-sec"><h2>资源链接失效报告</h2>${rv.linkReports.length ? `<ul>${rv.linkReports.map((c) => `<li>${esc(c.resource_id)} · ${esc(fmtTime(c.at))}</li>`).join('')}</ul>` : '<p class="w-empty">无</p>'}</section>
+    <section class="w-sec"><h2>汇总统计（内部样稿 · 虚构数据）</h2><p class="w-muted">按来源分开统计，跨来源去重；少于 ${MIN_CELL} 条的格子不显示；自报数量不代表犯罪率。不导出个人轨迹。</p>
+      <div class="w-tablewrap"><table class="w-table"><thead><tr><th>来源</th><th>地区</th><th>数量</th><th>说明</th></tr></thead><tbody>${aggregate(s.d.statRecords || []).map((c) => `<tr><td>${esc(SOURCES[c.source])}</td><td>${esc(keyLabel(c.key))}</td><td>${esc(c.label)}</td><td>${esc(c.note)}</td></tr>`).join('')}</tbody></table></div></section>
     <section class="w-sec"><h2>通知投递记录（outbox）</h2>${rv.outbox.length ? `<div class="w-tablewrap"><table class="w-table"><thead><tr><th>收件人</th><th>事件</th><th>版本</th><th>类型</th><th>状态</th></tr></thead><tbody>${rv.outbox.map((o) => `<tr><td>${esc(o.user_id)}</td><td>${esc(o.event_id)}</td><td>${esc(o.version)}</td><td>${esc(o.type)}</td><td>${esc(o.status)}${o.skip_reason ? '（' + esc(o.skip_reason) + '）' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="w-empty">暂无</p>'}</section>
   </div>`;
   ctx.bindDemoBar();

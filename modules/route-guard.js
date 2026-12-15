@@ -8,7 +8,7 @@ const PUBLIC_WATCH = [
   /^\/watch\/actions$/,
   /^\/watch\/events\/[A-Za-z0-9_-]{1,40}$/,
 ];
-const PRIVATE_WATCH = [/^\/watch\/following$/];
+const PRIVATE_WATCH = [/^\/watch\/following$/, /^\/watch\/referral$/, /^\/watch\/dossier$/, /^\/watch\/safe-home$/];
 
 export const isPublicWatch = (p) => PUBLIC_WATCH.some((r) => r.test(p));
 export const isPrivateWatch = (p) => PRIVATE_WATCH.some((r) => r.test(p));

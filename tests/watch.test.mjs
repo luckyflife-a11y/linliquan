@@ -29,8 +29,9 @@ test('W0 正式域名不出现虚构数据，敏感模块默认关闭', () => {
   assert.equal(prod.demo, false);
   assert.equal(prod.incidents, false);
   assert.equal(prod.publicHelp, true);
+  for (const k of ['dossier', 'safeHome', 'referrals', 'charityLinks', 'residentSubmissions', 'emailChannel', 'follows', 'actions']) assert.equal(prod[k], false, k);
   const pv = flags('raw.githack.com');
-  for (const f of [prod, pv]) for (const k of ['dossier', 'safeHome', 'referrals', 'charityLinks', 'residentSubmissions', 'emailChannel']) assert.equal(f[k], false, k);
+  for (const k of ['residentSubmissions', 'emailChannel']) assert.equal(pv[k], false, k);
 });
 
 // ---------- W1 资源目录 ----------

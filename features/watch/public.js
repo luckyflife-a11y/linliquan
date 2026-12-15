@@ -8,6 +8,7 @@ import { CATEGORIES, findResources, resourceStatus, UNKNOWN_TEXT } from './resou
 import { VERIFY, STAGE, UPDATE_TYPES } from './incidents.js';
 import { DEMAND_STATUS, isOverdue } from './responses.js';
 import { ACTION_TYPES, DEMO_ACTORS } from './fixtures.js';
+import { visibleCharity } from './charity.js';
 
 const SS = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* 隐私模式 */ } } };
 
@@ -70,6 +71,11 @@ function renderHome(ctx) {
       <p class="w-note">想和邻居讨论社区安全？请到 <a href="#/t/安全提醒">安全提醒</a>。那里是<b>居民发布，未经平台核实</b>的讨论区，和这里的核实专题分开。</p>
     </section>
     <section class="w-sec"><h2>专题资源</h2><div class="w-topics">${topics.map(([k, t, d]) => `<a href="#/watch/help" data-cat="${k}" class="w-card"><b>${t}</b><span>${d}</span></a>`).join('')}</div></section>
+    ${ctx.flags.referrals || ctx.flags.dossier || ctx.flags.safeHome ? `<section class="w-sec"><h2>更多帮助 <span class="w-badge demo">测试中</span></h2><p class="w-muted">以下功能仅在测试环境演示，正式网站暂未开放。</p><div class="w-topics">
+      ${ctx.flags.referrals ? '<a href="#/watch/referral" class="w-card"><b>请专业机构联系我</b><span>选择机构，预览并同意后再发送（测试机构）</span></a>' : ''}
+      ${ctx.flags.dossier ? '<a href="#/watch/dossier" class="w-card"><b>我的私人记录</b><span>整理时间线和证据清单，生成中英对照摘要</span></a>' : ''}
+      ${ctx.flags.safeHome ? '<a href="#/watch/safe-home" class="w-card"><b>平安到家</b><span>到时没确认，提醒你指定的联系人（演示）</span></a>' : ''}
+    </div></section>` : ''}
     <section class="w-sec w-promise"><h2>我们的承诺</h2><ul>
       <li>紧急入口、援助目录、公共通报永久免费。</li><li>邻里守望页面不放广告，不出售或共享求助信息。</li>
       <li>不公开受害者身份、未成年人信息或未经核实的指控。</li><li>平台不能代替报警，也不会派人到场。</li></ul></section>`, { back: false });
@@ -173,6 +179,7 @@ function renderEvent(ctx, id) {
         <td>${d.response_quote ? `“${esc(d.response_quote)}” ${extLink(d.response_url, '原文')}` : '<span class="w-muted">尚无公开回应</span>'}${d.promised_date ? `<br>承诺日期：${esc(d.promised_date)}` : ''}${d.outcome ? `<br>结果：${esc(d.outcome)}` : ''}</td>
         <td>${esc(d.next_review)}${isOverdue(d) ? '<br><span class="w-warn">已过复核日，待维护人更新</span>' : ''}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
     ${acts.length ? `<section class="w-sec"><h2>相关声援与公共活动</h2><ul class="w-list">${acts.map(actionCard).join('')}</ul></section>` : ''}
+    ${(() => { const ch = ctx.flags.charityLinks ? visibleCharity(ctx.store.d?.charity || [], id) : []; return ch.length ? `<section class="w-sec"><h2>经家属授权的募捐链接</h2><p class="w-note">以下链接经家属授权、收款主体核验和编辑复核。捐款在第三方平台完成，<b>邻里圈不经手任何资金</b>。</p><ul>${ch.map((l) => `<li>${extLink(l.url, l.title)}　<span class="w-muted">${esc(l.platform || '')} · 有效期至 ${esc(l.expires_on || '')}</span></li>`).join('')}</ul></section>` : ''; })()}
     <section class="w-sec" id="wSources" tabindex="-1"><h2>原始来源</h2><ul>${(e.sources || []).map((s) => `<li>${extLink(s.url, s.name)}</li>`).join('')}</ul></section>
     <p class="w-note">本专题只汇总经核实的公开信息，不公开受害者身份、精确住址、未成年人信息或血腥图片。专题不开放自由评论；如有新的可靠来源，请用“申请更正”提交给编辑。</p>
   </article>`);

@@ -206,6 +206,78 @@ for (const w of [390, 320]) {
   await ctx.close();
 }
 
+// 10. W4–W7 测试中功能（仅预览环境）
+{
+  const { ctx, page } = await newPage();
+  await go(page, '#/watch');
+  await page.evaluate(() => { localStorage.removeItem('watch.demo.v1'); sessionStorage.clear(); sessionStorage.setItem('watch.demoActor', 'resA'); });
+  await page.reload(); await page.waitForTimeout(600);
+  ok('守望首页显示“更多帮助（测试中）”', (await text(page)).includes('更多帮助'));
+  // W4 转介
+  await go(page, '#/watch/referral');
+  ok('转介页标明只连接测试机构', (await text(page)).includes('测试机构'));
+  await page.check('input[name=org][value=test-org-legal-on]'); await page.waitForTimeout(400);
+  let t = await text(page);
+  ok('提交前可预览发送内容和“不会发送”清单', t.includes('发送前预览') && t.includes('不会发送'));
+  await page.click('#wRefGo'); await page.waitForTimeout(300);
+  ok('未勾选同意不能提交', !(await text(page)).includes('等待机构确认') && (await page.locator('[data-mine]').count()) === 0);
+  await page.check('#wConsent'); await page.click('#wRefGo'); await page.waitForTimeout(400);
+  ok('勾选同意后提交成功', (await page.locator('[data-mine]').count()) === 1);
+  await page.screenshot({ path: `${SHOTS}/转介-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'org'));
+  await go(page, '#/watch/referral');
+  ok('测试机构能看到这条转介', (await page.locator('[data-r]').count()) === 1);
+  await page.locator('[data-r] [data-o=accept]').click(); await page.waitForTimeout(300);
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resB'));
+  await go(page, '#/watch/referral');
+  ok('其他居民看不到别人的转介', (await page.locator('[data-mine]').count()) === 0);
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
+  await go(page, '#/watch/referral');
+  ok('居民看到“机构已受理”状态', (await page.locator('[data-mine]').innerText()).includes('受理'));
+  await page.locator('[data-mine] [data-wd]').click(); await page.waitForTimeout(300);
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'org'));
+  await go(page, '#/watch/referral');
+  ok('撤回后机构不能再查看', (await page.locator('[data-r]').count()) === 0);
+  // W5 私人记录
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
+  await go(page, '#/watch/dossier');
+  await page.click('#wDNew'); await page.waitForTimeout(300);
+  await page.fill('#wDEntry textarea[name=zh]', '虚构测试：在公交站被人推倒'); await page.click('#wDEntry button'); await page.waitForTimeout(300);
+  ok('没填英文时显示“待翻译”且不能导出', (await text(page)).includes('translation needed') && await page.locator('#wDPrint').isDisabled());
+  await page.locator('[data-cf]').check(); await page.waitForTimeout(300);
+  ok('只确认、没有英文仍不能导出', await page.locator('#wDPrint').isDisabled());
+  await page.screenshot({ path: `${SHOTS}/私人记录-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resB'));
+  await go(page, '#/watch/dossier');
+  ok('别人看不到这份私人记录', !(await text(page)).includes('公交站'));
+  await go(page, '#/watch/events/demo-nyc-1');
+  ok('私人记录不出现在公开专题', !(await text(page)).includes('公交站'));
+  // W6 平安到家
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'resA'));
+  await go(page, '#/watch/safe-home');
+  await page.fill('#wSH input[name=c1]', '姐姐'); await page.click('#wSH button'); await page.waitForTimeout(300);
+  ok('设置后不显示“保护中”（联系人未接受）', !(await text(page)).includes('保护中'));
+  await page.locator('[data-acc]').click(); await page.waitForTimeout(300);
+  ok('联系人接受后也不显示“保护中”（后台未接通）', !(await text(page)).includes('保护中'));
+  await page.uncheck('#wSHdeliver'); await page.click('#wSHt2'); await page.waitForTimeout(300);
+  ok('送达失败时显示失败而不是“已通知”', (await page.locator('.w-sh-label, .w-note').first().innerText()).match(/失败|未能/) !== null, (await text(page)).slice(0, 200));
+  await page.screenshot({ path: `${SHOTS}/平安到家-电脑1440.jpg`, type: 'jpeg', quality: 70, fullPage: true });
+  // W7 募捐链接
+  await go(page, '#/watch/events/demo-nyc-1');
+  t = await text(page);
+  ok('只显示经授权的募捐链接', t.includes('伤者家属授权的医疗费用募捐') && !t.includes('未经授权的募捐'));
+  ok('募捐区注明平台不经手资金', t.includes('不经手任何资金'));
+  // W7 统计（编辑后台）
+  await page.evaluate(() => sessionStorage.setItem('watch.demoActor', 'editor'));
+  await go(page, '#/admin/watch');
+  ok('审核后台有分来源统计', (await text(page)).includes('统计'));
+  for (const h of ['#/watch/referral', '#/watch/dossier', '#/watch/safe-home']) {
+    await page.setViewportSize({ width: 320, height: 800 }); await go(page, h);
+    ok(`320px ${h} 无横向溢出`, await noOverflow(page));
+  }
+  await ctx.close();
+}
+
 await browser.close();
 for (const r of results) console.log(r.join('  '));
 console.log(`\n${results.filter((r) => r[0] === 'PASS').length} 通过 / ${results.filter((r) => r[0] === 'FAIL').length} 失败`);

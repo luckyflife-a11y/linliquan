@@ -8,6 +8,7 @@ export const DEMO_ACTORS = {
   editor: { id: 'demo-editor', role: 'editor', name: '演示编辑' },
   rev1: { id: 'demo-rev-1', role: 'reviewer', name: '演示复核人 1' },
   rev2: { id: 'demo-rev-2', role: 'reviewer', name: '演示复核人 2' },
+  org: { id: 'demo-org-staff', role: 'referral_partner', org_id: 'test-org-legal-on', name: '演示机构人员（测试法律援助中心）' },
 };
 
 const D = (s) => new Date(s).toISOString();
@@ -87,7 +88,17 @@ export function seed() {
       starts_at: D('2026-12-27T18:00:00Z'), tz: 'America/Vancouver', region_key: 'CA-BC-vancouver', place: '示例社区中心',
       accessibility: '室内场地，有无障碍洗手间', status: 'scheduled', version: 1, valid_until: '2026-12-28' },
   ];
-  return { events, updates, demands, actions, follows: [], outbox: [], inbox: [], correctionRequests: [], linkReports: [], seq: 100 };
+  const charity = [
+    { id: 'c1', event_id: 'demo-nyc-1', title: '（虚构演示）伤者家属授权的医疗费用募捐', url: 'https://example.org/demo/fundraiser', platform: '第三方募捐平台（示例）',
+      family_authorized: true, payee_verified: true, reviewed_by: 'demo-rev-1', expires_on: '2027-03-01', withdrawn_at: null },
+    { id: 'c2', event_id: 'demo-nyc-1', title: '（虚构演示）未经授权的募捐（不会显示）', url: 'https://example.org/demo/unauthorized',
+      family_authorized: false, payee_verified: false, reviewed_by: null, expires_on: '2027-03-01', withdrawn_at: null },
+  ];
+  // 汇总统计样例：全部虚构
+  const statRecords = [];
+  const add = (n, source, region, pfx) => { for (let i = 0; i < n; i++) statRecords.push({ source, region, dedupe_key: pfx ? pfx + i : null }); };
+  add(12, 'official', 'US-NY', 'ny'); add(7, 'media', 'US-NY', 'ny'); add(4, 'media', 'CA-ON', null); add(9, 'self_report', 'CA-ON', null); add(3, 'self_report', 'CA-BC', null); add(6, 'official', 'CA-BC', null);
+  return { events, updates, demands, actions, charity, statRecords, referrals: [], dossiers: {}, trips: {}, follows: [], outbox: [], inbox: [], correctionRequests: [], linkReports: [], seq: 100 };
 }
 
 export const ACTION_TYPES = { vigil: '公开悼念', rally: '和平集会', hearing: '听证会', volunteer: '志愿服务', petition: '公开请愿', official_channel: '官方反馈渠道' };

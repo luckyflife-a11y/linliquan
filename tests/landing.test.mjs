@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {catLabel,zhError} from '../modules/display.js';
+import {wxIcon,wxText,hoodFrom,shortAddr,streetOf} from '../modules/location-labels.js';
+test('保留分类标签和未知分类',()=>{assert.equal(catLabel('二手'),'二手与免费');assert.equal(catLabel('其他'),'其他')});
+test('保留认证错误提示',()=>assert.equal(zhError({message:'Invalid login credentials'}),'邮箱或密码不对，请再试一次'));
+test('天气文案和图标',()=>{assert.equal(wxText(0),'晴');assert.equal(wxIcon(0),'☀️')});
+test('加拿大地址展示',()=>assert.equal(shortAddr({address:{road:'Example Street',city:'Markham',state:'Ontario'}}),'Example St, Markham, ON'));
+test('美国街道及社区回退',()=>{const r={address:{house_number:'5',road:'Test Drive',city:'Seattle'}};assert.equal(streetOf(r),'5 Test Drive');assert.equal(hoodFrom(r.address),'Seattle')});
+test('无地址不抛错',()=>assert.equal(hoodFrom(), ''));
+test('社区标签只用于展示',()=>assert.equal(hoodFrom({neighbourhood:'Downtown',city:'Toronto'}),'Downtown'));

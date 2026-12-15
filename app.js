@@ -1,3 +1,5 @@
+import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/location-labels.js';
+import { catLabel, zhError } from './modules/display.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
@@ -66,7 +68,7 @@ async function toggleLang() {
   localStorage.setItem('lang', state.lang);
   toast('正在切换…');
   await setupLang();
-  document.title = T('邻里圈 · 华人邻居的社区');
+  document.title = T('邻里圈 · 北美华人的本地生活与邻里互助平台');
   convertTree(document.body); route();
 }
 
@@ -91,18 +93,6 @@ function timeAgo(iso) {
   if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
   if (s < 86400 * 7) return Math.floor(s / 86400) + ' 天前';
   return new Date(iso).toLocaleDateString('zh-CN');
-}
-const catLabel = (k) => ({ 动态: '邻里动态', 二手: '二手与免费', 商家推荐: '商家推荐', 求助: '求助问答' })[k] || k;
-function zhError(e) {
-  const m = (e && e.message) || String(e);
-  if (/Invalid login credentials/i.test(m)) return '邮箱或密码不对，请再试一次';
-  if (/Email not confirmed/i.test(m)) return '邮箱还没验证，请先去邮箱点确认链接';
-  if (/already registered/i.test(m)) return '这个邮箱已经注册过了，请直接登录';
-  if (/Password should be/i.test(m)) return '密码至少需要 6 位';
-  if (/rate limit/i.test(m)) return '操作太频繁了，请稍后再试';
-  if (/valid email|invalid format/i.test(m)) return '邮箱格式不对';
-  if (/exceeded the maximum allowed size|too large/i.test(m)) return '图片太大了';
-  return '出错了：' + m;
 }
 const meId = () => state.session?.user?.id;
 
@@ -267,7 +257,7 @@ async function renderLanding() {
 </div></header>
 <section class="frame mast">
 <div class="intro">
-<div class="tag"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>华人邻里的生活社区</div>
+<div class="tag"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>北美华人的本地生活社区</div>
 <h1><span class="h1a">住得近，</span><br><span class="h1b">也能<span class="ul">走得近<svg viewBox="0 0 200 14" preserveAspectRatio="none"><path d="M1 12Q76 -6 196 6Q203 9 194 10Q100 5 1 14" fill="#f59b54"/></svg></span><em>。</em></span></h1>
 <p>问问邻居哪家店好吃，给闲置找个新家，<br>或是约上附近的朋友，周末一起走走。</p>
 <div class="actions"><button class="join">加入邻里圈 <b>→</b></button><button data-all>先逛逛 <b>↓</b></button></div>
@@ -347,24 +337,6 @@ v.querySelectorAll('[data-all]').forEach(el=>el.onclick=()=>showPosts(-1));
 
 // ================= 新用户引导：找社区 → 填昵称 =================
 const NOMI = 'https://nominatim.openstreetmap.org';
-function wxText(c) {
-  if (c === 0) return '晴'; if (c <= 2) return '大致晴朗'; if (c === 3) return '多云'; if (c <= 48) return '有雾';
-  if (c <= 57) return '毛毛雨'; if (c <= 67) return '下雨'; if (c <= 77) return '下雪'; if (c <= 82) return '阵雨'; if (c <= 86) return '阵雪'; return '雷雨';
-}
-function wxIcon(c) { return c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '❄️' : c <= 82 ? '🌦️' : c <= 86 ? '🌨️' : '⛈️'; }
-function hoodFrom(addr = {}) {
-  const local = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || addr.village || addr.town;
-  const city = addr.city || addr.town || addr.municipality || addr.county || '';
-  return (local && local !== city ? local : city || local || '').slice(0, 40);
-}
-const PROV = { Ontario: 'ON', Quebec: 'QC', Québec: 'QC', 'British Columbia': 'BC', Alberta: 'AB', Manitoba: 'MB', Saskatchewan: 'SK', 'Nova Scotia': 'NS', 'New Brunswick': 'NB', 'Newfoundland and Labrador': 'NL', 'Prince Edward Island': 'PE', Yukon: 'YT', 'Northwest Territories': 'NT', Nunavut: 'NU' };
-function streetOf(r) { const a = r.address || {}; return [a.house_number, a.road].filter(Boolean).join(' ') || r.name || ''; }
-function shortAddr(r) {
-  const a = r.address || {};
-  const road = (a.road || '').replace(/ Street$/, ' St').replace(/ Avenue$/, ' Ave').replace(/ Road$/, ' Rd').replace(/ Drive$/, ' Dr').replace(/ Boulevard$/, ' Blvd').replace(/ Crescent$/, ' Cres').replace(/ Court$/, ' Crt');
-  const line = [a.house_number, road].filter(Boolean).join(' ');
-  return [line || r.name, a.city || a.town || a.village || a.municipality, PROV[a.state] || a.state].filter(Boolean).join(', ');
-}
 async function renderOnboard(step = 1, found = null) {
   sessionStorage.removeItem('newUser');
   if (!state.session) { location.hash = '#/'; return; }

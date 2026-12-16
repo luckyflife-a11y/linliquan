@@ -3,7 +3,7 @@
 // 正式站点（github.io）默认只开放公开求助与资源目录；
 // 事件专题等需要后端的功能，在数据库迁移经测试库验证、并有审核值班前保持关闭。
 
-const PROD_HOSTS = ['luckyflife-a11y.github.io'];
+const PROD_HOSTS = ['luckyflife-a11y.github.io', 'fongbee.com', 'www.fongbee.com'];
 
 function readLocal(k) {
   try { return globalThis.localStorage?.getItem(k); } catch { return null; }

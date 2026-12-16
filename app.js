@@ -1,4 +1,5 @@
 import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/location-labels.js';
+import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
@@ -164,7 +165,7 @@ async function loadProfile() {
     const meta = u.user_metadata || {};
     const res = await sb.from('linli_profiles').insert({
       id: u.id,
-      nickname: (meta.nickname || meta.full_name || meta.name || (u.email || '').split('@')[0] || '新邻居').slice(0, 20),
+      nickname: (meta.nickname || meta.full_name || meta.name || '新邻居').slice(0, 20),
       neighborhood: (meta.neighborhood || '未填写').slice(0, 40),
     }).select('*').single();
     data = res.data;
@@ -380,7 +381,6 @@ v.querySelectorAll('[data-all]').forEach(el=>el.onclick=()=>showPosts(-1));
 }
 
 // ================= 新用户引导：找社区 → 填昵称 =================
-const NOMI = 'https://nominatim.openstreetmap.org';
 async function renderOnboard(step = 1, found = null) {
   sessionStorage.removeItem('newUser');
   if (!state.session) { location.hash = '#/'; return; }
@@ -397,6 +397,8 @@ async function renderOnboard(step = 1, found = null) {
       <p class="ob-err" id="obErr" hidden>${icon('warn', 's')}请从下拉列表中选择有效地址</p>
       <p class="ob-note">${icon('shield', 's')}<span>你的地址只用来找到你所在的社区，不会显示给其他邻居。我们只保存社区名称。</span></p>
       <div id="obFound"></div>
+      <button type="button" class="plain" id="obManual">找不到地址？直接填写你的社区名</button>
+      <div class="ob-field" id="obManualBox" hidden><input type="text" id="obHoodIn" maxlength="40" placeholder=" "><label for="obHoodIn">社区名，例如 North York、万锦、Flushing</label></div>
       <div class="ob-actions"><button class="btn big-r" id="obNext">继续</button></div>
       <div class="modal" id="locModal"><div class="modal-box">
         <h2>使用当前位置作为你的地址？</h2>
@@ -419,7 +421,7 @@ async function renderOnboard(step = 1, found = null) {
       $('#useLoc').disabled = true;
       navigator.geolocation.getCurrentPosition(async (pos) => {
         try {
-          const r = await fetch(`${NOMI}/reverse?format=jsonv2&addressdetails=1&accept-language=en&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`).then((x) => x.json());
+          const r = await reverseGeo(pos.coords.latitude, pos.coords.longitude);
           chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: pos.coords.latitude, lon: pos.coords.longitude, street: streetOf(r) };
           $('#obAddr').value = shortAddr(r); setErr(false);
           showFound();
@@ -427,34 +429,38 @@ async function renderOnboard(step = 1, found = null) {
         modal.classList.remove('show'); $('#useLoc').disabled = false;
       }, () => { modal.classList.remove('show'); $('#useLoc').disabled = false; toast('没有拿到位置，请手动输入地址'); }, { timeout: 12000 });
     };
-    let t, results = [];
-    const search = async (q) => {
-      const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=ca,us&accept-language=en&q=${encodeURIComponent(q)}`).then((x) => x.json()).catch(() => []);
-      return r || [];
+    let t, results = [], seq = 0;
+    const showSug = () => {
+      const box = $('#obSug'); if (!box) return;
+      box.innerHTML = results.map((r, i) => `<button data-i="${i}">${icon('pin', 's')}<span>${esc(shortAddr(r))}</span></button>`).join('');
+      box.hidden = !results.length;
+      box.querySelectorAll('button').forEach((b) => b.onclick = () => {
+        const r = results[+b.dataset.i];
+        chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: +r.lat, lon: +r.lon, street: streetOf(r) };
+        $('#obAddr').value = shortAddr(r); box.hidden = true; setErr(false); showFound();
+      });
     };
     $('#obAddr').oninput = (e) => {
       chosen = null; showFound(); setErr(false);
       clearTimeout(t);
       const q = e.target.value.trim();
-      if (q.length < 4) { $('#obSug').hidden = true; return; }
+      if (q.length < 3) { $('#obSug').hidden = true; return; }
       t = setTimeout(async () => {
-        results = await search(q);
-        const box = $('#obSug'); if (!box) return;
-        box.innerHTML = results.map((r, i) => `<button data-i="${i}">${icon('pin', 's')}<span>${esc(shortAddr(r))}</span></button>`).join('');
-        box.hidden = !results.length;
-        box.querySelectorAll('button').forEach((b) => b.onclick = () => {
-          const r = results[+b.dataset.i];
-          chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: +r.lat, lon: +r.lon, street: streetOf(r) };
-          $('#obAddr').value = shortAddr(r); box.hidden = true; setErr(false); showFound();
-        });
-      }, 700);
+        const my = ++seq;
+        const r = await suggest(q).catch(() => []);
+        if (my !== seq) return;
+        results = r; showSug();
+      }, 500);
     };
+    $('#obManual').onclick = () => { $('#obManualBox').hidden = false; $('#obManual').hidden = true; $('#obHoodIn').focus(); };
     $('#obNext').onclick = async () => {
+      const manual = !$('#obManualBox').hidden && $('#obHoodIn').value.trim();
+      if (manual) chosen = { hood: manual.slice(0, 40), label: '手动填写', lat: null, lon: null, street: '' };
       if (!chosen || !chosen.hood) {
-        setErr(true);
         const q = $('#obAddr').value.trim();
-        if (q.length >= 4) $('#obAddr').dispatchEvent(new Event('input'));
-        $('#obErr').hidden = false; $('#obWrap').classList.add('err');
+        if (q.length >= 4) { results = await lookupOnce(q); showSug(); }
+        setErr(true);
+        if (!results.length) { $('#obManualBox').hidden = false; $('#obManual').hidden = true; }
         return;
       }
       renderOnboard(2, chosen);
@@ -530,7 +536,7 @@ async function renderOnboard(step = 1, found = null) {
       <h1>欢迎来到 ${esc(found.hood)}！</h1>
       <p class="muted" style="margin-top:-8px">最后一步：告诉邻居们怎么称呼你。</p>
       <div class="row" style="margin:18px 0"><span id="avPrev">${avatar(p, meId(), 'lg')}</span><label class="upload-btn">${icon('photo', 's')}上传头像（可选）<input type="file" id="obAv" accept="image/*"></label></div>
-      <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
+      <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && p.nickname !== '新邻居' && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
       <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">继续</button></div></div>`;
     $('#obBack').onclick = () => renderOnboard(5, found);
@@ -1147,15 +1153,15 @@ const BIZ_STEPS = [
       <p class="bz-terms">继续即表示你确认自己是这家商家的店主或已获授权管理此页面，并同意邻里圈的<a href="#/rules" target="_blank">社区守则</a>和<a href="#/rules" target="_blank">商家使用条款</a>。</p>`,
     bind: (d, upd) => {
       const a = $('#bzAddr'), dd = $('#bzAddrDD'); let t = 0, seq = 0;
-      a.oninput = () => { d.picked = null; clearTimeout(t); const q = a.value.trim(); if (q.length < 4) { dd.hidden = true; return; }
+      a.oninput = () => { d.picked = null; clearTimeout(t); const q = a.value.trim(); if (q.length < 3) { dd.hidden = true; return; }
         t = setTimeout(async () => { const my = ++seq;
-          try { const r = await fetch(`${NOMI}/search?format=jsonv2&addressdetails=1&countrycodes=ca,us&limit=6&accept-language=en&q=${encodeURIComponent(q)}`).then((x) => x.json()).then((l) => l.filter((x, i) => l.findIndex((y) => shortAddr(y) === shortAddr(x)) === i).slice(0, 5));
+          try { const r = await suggest(q, 6).then((l) => l.filter((x, i) => l.findIndex((y) => shortAddr(y) === shortAddr(x)) === i).slice(0, 5));
             if (my !== seq) return;
             dd.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${icon('pin', 's')} ${esc(shortAddr(x))}</button>`).join('');
             dd.hidden = !r.length;
             dd.querySelectorAll('button').forEach((b) => b.onmousedown = (e) => { e.preventDefault(); const x = r[+b.dataset.i];
               a.value = shortAddr(x); d.picked = { hood: hoodFrom(x.address), lat: x.lat, lon: x.lon }; dd.hidden = true; upd(); });
-          } catch { /* 地址搜索失败时允许手动填写 */ } }, 350); };
+          } catch { /* 地址搜索失败时允许手动填写 */ } }, 500); };
       a.onblur = () => setTimeout(() => { dd.hidden = true; }, 150);
       $('#bzTravel').onchange = (e) => { const on = e.target.checked; $('#bzAreaBox').classList.toggle('off', !on); $('#bzArea').disabled = !on; upd(); };
       $('#bzArea').onchange = upd;

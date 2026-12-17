@@ -710,7 +710,7 @@ function bindJoin(root, joinedSet, groups = []) {
     }
     b.disabled = false;
     if (error) return toast(zhError(error));
-    if (currentPath().startsWith('/g/')) return route();
+    if (currentPath().startsWith('/g/') || currentPath() === '/groups') { if (!was && !pending && mode !== 'approval') toast('已加入小组'); return route(); }
     if (was) joinedSet.delete(id); else if (pending) joinedSet.pending.delete(id); else if (mode === 'approval') joinedSet.pending?.add(id); else joinedSet.add(id);
     const [lab, cls] = joinLabel(g, joinedSet);
     b.textContent = T(lab); b.className = `btn small ${cls}`;
@@ -781,41 +781,84 @@ async function renderGroupForm(id) {
   };
 }
 // ---------- 小组主页 ----------
-async function renderGroup(id) {
+async function renderGroup(id, tab) {
   const v = $('#view');
+  tab = tab || sessionStorage.getItem('gTab' + id) || 'posts';
   v.innerHTML = '<p class="muted">加载中…</p>';
-  const { data: g } = await sb.from('linli_groups').select(GROUP_FIELDS).eq('id', id).maybeSingle();
+  const { data: g } = await sb.from('linli_groups').select(GROUP_FIELDS + ',created_at').eq('id', id).maybeSingle();
   if (!g) { v.innerHTML = '<div class="empty">找不到这个小组</div>'; return; }
-  const [joined, roleRes, ownerRes, pendRes] = await Promise.all([
+  const [joined, roleRes, memRes, pendRes] = await Promise.all([
     myGroupIds(),
     state.session ? sb.rpc('linli_group_role', { gid: id }) : Promise.resolve({ data: null }),
-    g.created_by ? sb.from('linli_profiles').select('id,nickname,avatar_url').eq('id', g.created_by).maybeSingle() : Promise.resolve({ data: null }),
+    sb.from('linli_group_members').select('user_id,role,joined_at').eq('group_id', id).order('joined_at'),
     state.session ? sb.from('linli_group_requests').select('user_id', { count: 'exact', head: true }).eq('group_id', id) : Promise.resolve({ count: 0 })]);
-  const role = roleRes.data, owner = ownerRes.data;
+  const role = roleRes.data;
   const canManage = ['site', 'owner', 'admin'].includes(role);
   state.gManage = canManage ? id : null;
   const isMember = joined.has(id) || canManage;
-  const n = g.linli_group_members?.[0]?.count ?? 0;
+  const mems = memRes.data || [];
+  const ids = [...new Set([g.created_by, ...mems.map((m) => m.user_id)].filter(Boolean))].slice(0, 200);
+  const { data: profs } = ids.length ? await sb.from('linli_profiles').select('id,nickname,avatar_url,neighborhood').in('id', ids) : { data: [] };
+  const pm = Object.fromEntries((profs || []).map((p) => [p.id, p]));
+  const owner = g.created_by ? pm[g.created_by] : null;
+  const n = mems.length;
   const [lab, cls] = joinLabel(g, joined);
   const pend = canManage ? (pendRes.count || 0) : 0;
-  v.innerHTML = `<div class="card ghead">${groupAvatar(g, 'lg')}<div style="flex:1;min-width:0"><h2>${esc(g.name)}</h2>
-      <div class="muted small">${n} 位成员 · ${g.join_mode === 'approval' ? '🔒 需审核加入' : '公开小组'}${g.topic ? ' · #' + esc(g.topic) : ''}</div>
-      <div class="muted small" style="margin-top:2px">组长：${owner ? `<a href="#/u/${owner.id}">${esc(owner.nickname || '邻居')}</a>` : '邻里圈官方'}${role && role !== 'member' ? ` · 你是<b>${ROLE_NAME[role]}</b>` : ''}</div>
-      <p style="margin:6px 0 0">${esc(g.description || '')}</p></div>
-      <div class="gbtns">${canManage ? `<a class="btn small" href="#/g/${id}/manage">管理${pend ? ` <em class="gdot">${pend}</em>` : ''}</a>` : ''}
-        ${role === 'site' && !joined.has(id) ? '' : `<button class="btn small ${cls}" data-join="${g.id}" data-mode="${g.join_mode}" data-owner="${g.created_by || ''}">${lab}</button>`}
-        ${state.session && g.created_by !== meId() ? '<button class="btn small gray" id="gRep">举报小组</button>' : ''}</div></div>
-    ${g.rules ? `<details class="card grules"><summary><b>小组规则</b></summary><div>${esc(g.rules).replace(/\n/g, '<br>')}</div></details>` : ''}
-    ${state.session && isMember ? `<div class="card composer" onclick="sessionStorage.setItem('postGroup','${g.id}');location.hash='#/new'">${avatar(state.profile, meId())}<span class="fake">在小组里说点什么…</span></div>` : ''}
-    <div id="glist"><p class="muted">加载中…</p></div>`;
+  const locked = g.join_mode === 'approval' && !isMember;
+  const leaders = mems.filter((m) => m.user_id === g.created_by || m.role === 'admin');
+  const roleOf = (m) => (m.user_id === g.created_by ? 'owner' : m.role);
+  const faces = mems.slice(0, 6).map((m) => avatar(pm[m.user_id] || {}, m.user_id, 'sm')).join('');
+  v.innerHTML = `<div class="card gpage-head"><div class="gcover" style="background:${esc(g.color || '#106348')}"><span>${esc(g.icon || '')}</span></div>
+      <div class="gpage-body">${groupAvatar(g, 'lg')}
+        <div class="gpage-info"><h2>${esc(g.name)}</h2>
+          <div class="muted small">${g.join_mode === 'approval' ? '🔒 需审核加入' : '🌐 公开小组'} · ${n} 位成员${g.topic ? ' · #' + esc(g.topic) : ''}</div>
+          <div class="gfaces">${faces}</div></div>
+        <div class="gbtns">${canManage ? `<a class="btn small" href="#/g/${id}/manage">管理${pend ? ` <em class="gdot">${pend}</em>` : ''}</a>` : ''}
+          ${role === 'site' && !joined.has(id) ? '' : `<button class="btn small ${cls}" data-join="${g.id}" data-mode="${g.join_mode}" data-owner="${g.created_by || ''}">${lab}</button>`}
+          <button class="btn small gray" id="gShare">分享</button>
+          ${state.session && g.created_by !== meId() ? '<button class="btn small gray" id="gRep">举报小组</button>' : ''}</div></div>
+      <div class="gtabs">${[['posts', '讨论'], ['about', '关于'], ['members', `成员 ${n}`]].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+    <div id="gtab"></div>`;
   bindJoin(v, joined, [g]);
+  $('#gShare').onclick = async () => { const link = location.origin + location.pathname + '#/g/' + id; try { await navigator.clipboard.writeText(link); toast('小组链接已复制，可以发给朋友'); } catch { prompt(T('复制这个链接：'), link); } };
   if ($('#gRep')) $('#gRep').onclick = () => openReport('group', g.id, g.created_by, `${g.name}\n${g.description || ''}`);
-  const box = $('#glist');
-  if (g.join_mode === 'approval' && !isMember) { box.innerHTML = '<div class="empty">🔒 这是需审核的小组，加入后才能看到帖子</div>'; return; }
-  const { data } = await sb.from('linli_posts').select(POST_FIELDS).eq('group_id', id).order('created_at', { ascending: false }).limit(50);
-  if (!$('#glist')) return;
-  box.innerHTML = data?.length ? data.map((p) => postCard(p, false)).join('') : `<div class="empty">小组里还没有帖子${isMember ? '，来发第一帖吧' : '，加入后就能发帖'}</div>`;
-  if (data) bindPosts(box, data);
+  v.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { sessionStorage.setItem('gTab' + id, b.dataset.tab); v.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); drawTab(b.dataset.tab); });
+  const person = (uid, extra = '') => { const p = pm[uid] || { nickname: '邻居' }; return `<a class="gperson" href="#/u/${uid}">${avatar(p, uid, 'sm')}<div><b>${esc(p.nickname || '邻居')}</b>${extra}<br><span class="muted small">${esc(p.neighborhood || '')}</span></div></a>`; };
+  const tag = (r) => (r === 'owner' || r === 'admin' ? ` <em class="grole ${r}">${ROLE_NAME[r]}</em>` : '');
+  async function drawTab(t) {
+    const box = $('#gtab'); if (!box) return;
+    if (t === 'about') {
+      box.innerHTML = `<div class="card panel"><h3 class="sec" style="margin-top:0">小组介绍</h3><p style="margin:0 0 10px;line-height:1.7">${esc(g.description || '组长还没有写介绍。')}</p>
+          <div class="gfacts small">
+            <div>${g.join_mode === 'approval' ? '🔒 <b>需审核加入</b>：申请后由组长或管理员批准，只有成员能看到帖子' : '🌐 <b>公开小组</b>：任何邻居都能加入，所有人都能看到帖子'}</div>
+            <div>👥 <b>${n}</b> 位成员</div>
+            ${g.topic ? `<div>🏷️ 话题：<a href="#/t/${encodeURIComponent(g.topic)}">#${esc(g.topic)}</a></div>` : ''}
+            <div>📅 创建于 ${new Date(g.created_at).toLocaleDateString('zh-CN')}</div></div></div>
+        <div class="card panel"><h3 class="sec" style="margin-top:0">小组规则</h3>${g.rules ? `<div style="line-height:1.8">${esc(g.rules).replace(/\n/g, '<br>')}</div>` : '<p class="muted small" style="margin:0">这个小组暂时没有额外规则，请遵守<a href="#/rules">邻里圈社区规则</a>。</p>'}</div>
+        <div class="card panel"><h3 class="sec" style="margin-top:0">谁在管理这个小组</h3>
+          ${owner ? '' : '<p class="small" style="margin:0 0 8px">这是<b>邻里圈官方小组</b>，由网站管理。</p>'}
+          ${leaders.map((m) => `<div class="blk-row">${person(m.user_id, tag(roleOf(m)))}</div>`).join('') || (owner ? '' : '')}
+          <p class="muted small" style="margin:8px 0 0">组长和管理员要遵守《组长和管理员守则》，所有管理操作都有记录。觉得被不公平对待，可以点上面的「举报小组」向网站申诉。</p></div>`;
+      return;
+    }
+    if (t === 'members') {
+      if (locked) { box.innerHTML = '<div class="empty">🔒 加入后才能看到成员名单</div>'; return; }
+      const sorted = [...mems].sort((a, b) => ({ owner: 0, admin: 1, member: 2 }[roleOf(a)] - { owner: 0, admin: 1, member: 2 }[roleOf(b)]));
+      box.innerHTML = `<div class="card panel"><h3 class="sec" style="margin-top:0">成员（${n}）</h3>${sorted.map((m) => `<div class="blk-row">${person(m.user_id, tag(roleOf(m)))}<span class="muted small">${timeAgo(m.joined_at)}加入</span></div>`).join('') || '<div class="muted small">还没有成员，快来当第一位吧</div>'}</div>`;
+      return;
+    }
+    // 讨论
+    if (locked) { box.innerHTML = `<div class="empty">🔒 这是需审核的小组，加入后才能看到帖子<br><span class="small">可以先看看「关于」里的介绍和规则</span></div>`; return; }
+    box.innerHTML = `${state.session && isMember ? `<div class="card composer" id="gCompose">${avatar(state.profile, meId())}<span class="fake">在小组里说点什么…</span></div>` : ''}
+      ${state.session && !isMember ? `<div class="card panel small" style="text-align:center">加入小组后就可以在这里发帖、和组员交流</div>` : ''}
+      <div id="glist"><p class="muted">加载中…</p></div>`;
+    if ($('#gCompose')) $('#gCompose').onclick = () => { sessionStorage.setItem('postGroup', String(g.id)); location.hash = '#/new'; };
+    const { data } = await sb.from('linli_posts').select(POST_FIELDS).eq('group_id', id).order('created_at', { ascending: false }).limit(50);
+    const list = $('#glist'); if (!list) return;
+    list.innerHTML = data?.length ? data.map((p) => postCard(p, false)).join('') : `<div class="empty">小组里还没有帖子${isMember ? '，来发第一帖吧' : ''}</div>`;
+    if (data) bindPosts(list, data);
+  }
+  drawTab(tab);
 }
 // ---------- 小组管理 ----------
 const GLOG_NAME = { create: '创建了小组', approve: '批准加入', reject: '拒绝申请', remove: '移出小组', ban: '禁止加入', unban: '解除禁止', make_admin: '设为管理员', remove_admin: '取消管理员', transfer: '转让组长给', delete_post: '删除帖子' };

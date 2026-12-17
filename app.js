@@ -2,7 +2,7 @@ import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/locatio
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js';
+import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -2009,7 +2009,9 @@ async function loadSettings() {
     const { data } = await Promise.race([sb.from('linli_settings').select('key,value'), sleep(4000).then(() => ({ data: null }))]);
     const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
     state.watchOn = m.watch_enabled === true;
-  } catch { state.watchOn = false; }
+    state.mapGoogle = m.map_google === true; state.gmapsKey = typeof m.google_maps_key === 'string' ? m.google_maps_key : '';
+  } catch { state.watchOn = false; state.mapGoogle = false; }
+  setMapProvider({ google: state.mapGoogle, key: state.gmapsKey });
 }
 const isBlocked = (uid) => !!state.blocked?.has(uid);
 function openReport(type, targetId, targetUser, snapshot) {
@@ -2088,7 +2090,25 @@ async function renderAdmin(tab = 'overview') {
     body.innerHTML = `<div class="card adm-card"><div class="row" style="justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div><b>邻里守望（紧急求助、事件追踪、声援）</b><p class="muted small" style="margin:4px 0 0">关闭时：导航、顶栏“紧急帮助”、首页介绍和菜单里都看不到，访问链接会回到首页。打开后所有人立即可见。</p></div>
       <label class="row" style="gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="ftWatch" ${state.watchOn ? 'checked' : ''} style="width:22px;height:22px"> <b id="ftWatchTxt">${state.watchOn ? '已开启' : '已关闭'}</b></label></div>
-      <p class="muted small" style="margin-top:10px">管理员关闭时也可以先 <a href="#/watch">预览</a>。</p></div>`;
+      <p class="muted small" style="margin-top:10px">管理员关闭时也可以先 <a href="#/watch">预览</a>。</p></div>
+    <div class="card adm-card"><b>商家地图用哪种地图</b>
+      <p class="muted small" style="margin:4px 0 10px">「本地好店」地图和商家页小地图用的地图。导航按钮一直是打开 Google 地图，跟这里的选择无关。</p>
+      <label class="row" style="gap:8px;align-items:center;cursor:pointer;margin-bottom:6px"><input type="radio" name="ftMap" value="osm" ${state.mapGoogle ? '' : 'checked'} style="width:20px;height:20px"> <span><b>免费地图（OpenStreetMap）</b><span class="muted small">　不花钱，现在用这个</span></span></label>
+      <label class="row" style="gap:8px;align-items:center;cursor:pointer"><input type="radio" name="ftMap" value="google" ${state.mapGoogle ? 'checked' : ''} style="width:20px;height:20px"> <span><b>Google 地图</b><span class="muted small">　需要填 Google 地图密钥；每月有免费额度，超过会收费</span></span></label>
+      <div class="field" style="margin-top:12px"><label>Google 地图密钥（API key）</label><input id="ftKey" placeholder="AIza…" value="${esc(state.gmapsKey || '')}" autocomplete="off" spellcheck="false"></div>
+      <p class="muted small" style="margin:-4px 0 10px">密钥会出现在网页里（Google 地图都是这样），所以一定要在 Google 后台把它限制成只能在 fongbee.com 使用。密钥不能用时，网站会自动改用免费地图，不会坏掉。</p>
+      <button class="btn small" id="ftMapSave">保存地图设置</button></div>`;
+    $('#ftMapSave').onclick = async () => {
+      const google = document.querySelector('input[name=ftMap]:checked')?.value === 'google';
+      const key = $('#ftKey').value.trim();
+      if (google && !key) return toast('选 Google 地图需要先填密钥');
+      if (key && !/^AIza[\w-]{20,}$/.test(key)) return toast('这个密钥看起来不对，Google 地图密钥一般以 AIza 开头');
+      if (!confirm(T(google ? '确定把网站地图换成 Google 地图吗？' : '确定使用免费地图吗？'))) return;
+      const now = new Date().toISOString();
+      const { error } = await sb.from('linli_settings').upsert([{ key: 'map_google', value: google, updated_at: now }, { key: 'google_maps_key', value: key, updated_at: now }]);
+      if (error) return toast('保存失败：' + zhError(error));
+      toast(google ? '已换成 Google 地图' : '已使用免费地图'); renderAdmin('features');
+    };
     $('#ftWatch').onchange = async (e) => {
       const on = e.target.checked;
       if (!confirm(T(on ? '确定对所有人开启“邻里守望”吗？' : '确定隐藏“邻里守望”吗？'))) { e.target.checked = !on; return; }

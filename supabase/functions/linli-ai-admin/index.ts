@@ -261,10 +261,17 @@ const TOOLS: Tool[] = [
   },
   {
     name: "set_feature", title: "开关网站功能（需确认）", confirm: true, destructive: true,
-    description: "打开或关闭网站功能开关（目前有 watch_enabled = 邻里守望）。改了以后所有人立即生效。需要两步确认。",
+    description: "打开或关闭网站功能开关：watch_enabled = 邻里守望；map_google = 商家地图用 Google 地图（true）还是免费的 OpenStreetMap（false），Google 需要先在管理后台填好密钥。改了以后所有人立即生效。需要两步确认。",
     inputSchema: { type: "object", required: ["key", "enabled"], properties: {
-      key: { type: "string", enum: ["watch_enabled"] }, enabled: { type: "boolean" }, confirm_code: { type: "string" } } },
-    preview: async (a) => `将把「${a.key === "watch_enabled" ? "邻里守望" : a.key}」${a.enabled ? "对所有人开启" : "隐藏"}`,
+      key: { type: "string", enum: ["watch_enabled", "map_google"] }, enabled: { type: "boolean" }, confirm_code: { type: "string" } } },
+    preview: async (a) => {
+      if (a.key === "map_google") {
+        if (!a.enabled) return "将把商家地图换成免费的 OpenStreetMap";
+        const { data } = await sb.from("linli_settings").select("value").eq("key", "google_maps_key").maybeSingle();
+        return data?.value ? "将把商家地图换成 Google 地图（会用到 Google 的免费额度，超出会收费）" : "将把商家地图换成 Google 地图——但后台还没填 Google 密钥，换了也会自动用免费地图。请先在 管理后台→功能开关 填密钥";
+      }
+      return `将把「${a.key === "watch_enabled" ? "邻里守望" : a.key}」${a.enabled ? "对所有人开启" : "隐藏"}`;
+    },
     run: async (a) => {
       must(await sb.from("linli_settings").upsert({ key: a.key, value: !!a.enabled, updated_at: new Date().toISOString() }));
       return { [a.key]: !!a.enabled };

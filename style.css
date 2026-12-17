@@ -6,7 +6,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  font-family:"PingFang SC",-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
   font-size:15px;line-height:1.55;overflow-x:clip}
 a{color:inherit;text-decoration:none}
 button{font-family:inherit}
@@ -942,7 +942,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--brand-soft);bord
 }
 
 .is-landing{background:#fbfaf3}
-.hood{background:#fbfaf3;color:#163f34;min-height:100vh;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.hood{background:#fbfaf3;color:#163f34;min-height:100vh;font:16px/1.6 "PingFang SC",-apple-system,BlinkMacSystemFont,"Microsoft YaHei","Noto Sans CJK SC",sans-serif}
 .hood .frame{width:89%;max-width:1190px;margin:auto}
 .hood button,.hood a{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px}
 .hood header{border-bottom:1px solid #173f341b}

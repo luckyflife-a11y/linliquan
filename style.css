@@ -1151,3 +1151,12 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 @media (max-width:760px){.gmhead>div{flex:1 1 calc(100% - 64px)}}
 .gmtitle{flex:1;min-width:0}
 @media (max-width:760px){.gmhead .gmtitle{flex:1 1 calc(100% - 64px)}}
+
+/* ===== 手机 App / 添加到主屏幕：避开刘海和底部横条 ===== */
+.topbar,.bl-bar,.hood header{padding-top:env(safe-area-inset-top)}
+body.is-app{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+body.is-app .hide-in-app{display:none!important}
+.danger-zone{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.danger-zone h3{margin:0 0 6px;font-size:16px}
+.btn.danger{background:#b42318;border-color:#b42318;color:#fff}
+.btn.danger:disabled{opacity:.5}

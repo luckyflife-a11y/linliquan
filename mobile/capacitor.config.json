@@ -1,0 +1,19 @@
+{
+  "appId": "com.fongbee.linliquan",
+  "appName": "邻里圈",
+  "webDir": "www",
+  "server": {
+    "url": "https://fongbee.com",
+    "allowNavigation": ["fongbee.com", "www.fongbee.com", "*.supabase.co", "appleid.apple.com"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f7f6ef",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#f7f6ef", "showSpinner": false }
+  }
+}

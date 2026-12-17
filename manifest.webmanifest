@@ -1,0 +1,16 @@
+{
+  "name": "邻里圈 · 北美华人邻里社区",
+  "short_name": "邻里圈",
+  "description": "找附近的华人邻居，交流二手物品、发现本地好店、参加社区活动。",
+  "lang": "zh-CN",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f6ef",
+  "theme_color": "#106348",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

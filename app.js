@@ -5,6 +5,7 @@ import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor } from './modules/areas.js?v=68';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
+import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
@@ -37,7 +38,7 @@ function socialBlock() { return '<div class="social-box" hidden></div>'; }
 async function fillSocial(root) {
   const box = root && root.querySelector('.social-box'); if (!box) return;
   const on = await loadSocial();
-  const list = SOCIAL.filter((x) => on[x.id] || !IS_PROD);
+  const list = SOCIAL.filter((x) => (on[x.id] || !IS_PROD) && !(x.id === 'google' && isApp()));
   if (!list.length) return;
   box.innerHTML = list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('') + `<div class="social-or"><span>${T('或者用邮箱')}</span></div>`;
   box.hidden = false;
@@ -250,7 +251,7 @@ function renderChrome() {
           <a href="#/admin" id="admLink" ${state.isAdmin ? '' : 'hidden'}>${icon('shield', 's')}管理后台</a><div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
-    $('#logout').onclick = async () => { await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };
+    $('#logout').onclick = async () => { await forgetPush(sb); await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };
     myBusinesses().then((l) => { const el = $('#bizAccts'); if (el) el.innerHTML = (l.length ? '<div class="menu-sep">切换到商家账号</div>' + l.map((x) => `<a href="#/ba/${x.id}">${icon('store', 's')}${esc(x.name)}</a>`).join('') : '') + `<a href="#/biz/claim">${icon('plus', 's')}创建商家页面</a>`; });
     refreshBadges();
     $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').hidden = !$('#meMenu').hidden; };
@@ -336,7 +337,7 @@ ${state.watchOn ? `<section class="frame hood-watch" aria-labelledby="hwT"><div>
           <label class="jm-l" for="jpass">密码</label>
           <div class="pw"><input type="password" id="jpass" placeholder="至少 6 位" autocomplete="new-password" minlength="6" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
           <p class="jm-err" role="alert" id="jerr" hidden></p>
-          <p class="terms">继续注册即表示你同意邻里圈的<a href="#/rules">社区守则</a>和<a href="#/rules">隐私说明</a>。我们不会公开你的邮箱。</p>
+          <p class="terms">继续注册即表示你同意邻里圈的<a href="terms.html">使用条款</a>、<a href="#/rules">社区守则</a>和<a href="privacy.html">隐私政策</a>。我们不会公开你的邮箱。</p>
           <button class="btn big" id="jgo">继续</button>
         </form>
         <p class="forgot-line"><a href="#/forgot">忘记密码？</a></p>
@@ -952,7 +953,7 @@ function bindPosts(root, posts) {
     picker.querySelectorAll('button').forEach((b) => b.onclick = (e) => { e.stopPropagation(); setReaction(b.dataset.e); });
     const link = location.origin + location.pathname + '#/post/' + p.id;
     const copy = async () => { try { await navigator.clipboard.writeText(link); toast('链接已复制，可以发给朋友'); } catch { prompt(T('复制这个链接：'), link); } };
-    el.querySelector('.share').onclick = copy;
+    el.querySelector('.share').onclick = async () => { if (!(await shareLink(p.title || '邻里圈', link))) copy(); };
     const sm = el.querySelector('.seemore');
     if (sm) sm.onclick = () => { el.querySelector('.body').classList.remove('clip'); sm.remove(); };
     const menu = el.querySelector('.more-wrap .menu');
@@ -1029,7 +1030,7 @@ async function renderFeed(cat, search, topic) {
 function renderRules() {
   $('#view').innerHTML = `<div class="card"><h2 class="page-title">社区守则与隐私说明</h2>
     <ol><li>友善待人，尊重不同意见，不人身攻击。</li><li>不发广告刷屏、虚假信息或违法内容。</li><li>保护隐私：不公开他人住址、电话等个人信息。</li><li>二手交易请当面验货，注意安全。</li></ol>
-    <p class="muted">隐私：你的邮箱只用于登录，不会公开。你发的帖子、昵称和所在社区其他邻居可以看到。</p><a class="btn ghost" href="javascript:history.back()">返回</a></div>`;
+    <p class="muted">隐私：你的邮箱只用于登录，不会公开。你发的帖子、昵称和所在社区其他邻居可以看到。</p><p>完整内容请看 <a href="privacy.html">隐私政策</a> 和 <a href="terms.html">使用条款</a>。邻里圈对辱骂、骚扰、色情、诈骗等不良内容零容忍，收到举报后 24 小时内处理。有问题请联系 <a href="support.html">帮助与联系</a>。</p><a class="btn ghost" href="javascript:history.back()">返回</a></div>`;
 }
 function renderSoon(name) {
   const ic = { 小组: 'groups', 活动: 'events', 私信: 'chat', 通知: 'bell' }[name] || 'bell';
@@ -1194,8 +1195,23 @@ function renderEditProfile() {
     <div class="field"><label>昵称</label><input type="text" id="mnick" maxlength="20" value="${esc(p.nickname || '')}"></div>
     <div class="field"><label>所在城市 / 地区</label>${areaPicker('mhood', p.neighborhood || '')}</div>
     <div class="field"><label>个人简介</label><textarea id="mbio" maxlength="300" placeholder="比如：住在这里 5 年了，喜欢做饭和遛狗">${esc(p.bio || '')}</textarea></div>
-    <p class="muted small">登录邮箱：${esc(state.session.user.email)}（只有你自己看得到）</p>
-    <div class="row"><button class="btn" id="msave">保存</button><a class="btn ghost" href="#/u/${meId()}">取消</a></div></div>`;
+    <p class="muted small">登录邮箱：${esc(state.session.user.email || '')}（只有你自己看得到）</p>
+    <div class="row"><button class="btn" id="msave">保存</button><a class="btn ghost" href="#/u/${meId()}">取消</a></div>
+    <p class="muted small" style="margin-top:18px"><a href="privacy.html">隐私政策</a> · <a href="terms.html">使用条款</a> · <a href="#/rules">社区守则</a></p>
+    <div class="danger-zone"><h3>删除账号</h3>
+      <p class="muted small">删除后，你在邻里圈的资料、帖子、评论、私信、收藏、活动和商家页面都会被永久删除，无法恢复。</p>
+      <div class="field"><label>如果确定要删除，请在下面输入“删除”两个字</label><input type="text" id="delWord" autocomplete="off" placeholder="删除"></div>
+      <button class="btn danger" id="delAcct" disabled>永久删除我的账号</button></div></div>`;
+  $('#delWord').oninput = (e) => { $('#delAcct').disabled = !['删除', '刪除'].includes(e.target.value.trim()); };
+  $('#delAcct').onclick = async () => {
+    if (!confirm(T('最后确认：永久删除你的邻里圈账号和所有内容？'))) return;
+    const b = $('#delAcct'); b.disabled = true;
+    await forgetPush(sb);
+    const { error } = await sb.rpc('linli_delete_my_account');
+    if (error) { b.disabled = false; return toast(zhError(error)); }
+    await sb.auth.signOut(); state.profile = null;
+    toast('你的账号已删除'); location.hash = '#/';
+  };
   bindAreaPicker($('#view'));
   $('#mavatar').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -2569,11 +2585,17 @@ if (OAUTH_BACK && !AUTH_ERR) history.replaceState(null, '', location.pathname + 
 else if (AUTH_ERR && !RECOVERY && /access_denied|provider|oauth/i.test(AUTH_URL)) { history.replaceState(null, '', location.pathname + '#/'); setTimeout(() => toast('快速登录没有完成，可以再试一次，或用邮箱登录'), 300); }
 else if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
 route();
+// 手机 App：标记一下（样式用），登录后开启推送通知
+if (isApp()) document.body.classList.add('is-app');
+const goHash = (h) => { location.hash = h; };
+if (state.session && isApp()) initPush(sb, goHash);
+// 网页版：注册离线支持（“添加到主屏幕”后更像 App）
+if (!isApp() && 'serviceWorker' in navigator && IS_PROD) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 sb.auth.onAuthStateChange(async (_evt, s) => {
   if (_evt === 'PASSWORD_RECOVERY' && currentPath() !== '/reset') { state.session = s; location.hash = '#/reset'; return; }
   state.myBiz = null;
   const changed = (s?.user?.id || null) !== (state.session?.user?.id || null);
   state.session = s;
-  if (changed) { await loadProfile(); route(); }
+  if (changed) { await loadProfile(); route(); if (s && isApp()) initPush(sb, goHash); }
 });

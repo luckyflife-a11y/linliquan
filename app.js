@@ -113,6 +113,8 @@ async function toggleLang() {
 // ================= 小工具 =================
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 帖子正文：转义后把 http(s) 网址变成可点的链接（新窗口打开）
+const linkify = (s) => esc(s).replace(/https?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<])+/g, (m) => { const u = m.replace(/[.,;:!?，。；：）)]+$/, ''); return `<a href="${u}" target="_blank" rel="noopener nofollow ugc" class="plink">${u}</a>${m.slice(u.length)}`; });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function toast(msg) {
   const t = $('#toast'); t.textContent = T(msg); t.classList.add('show');
@@ -688,7 +690,7 @@ function postCard(p, full) {
     ${p.category !== '动态' || p.topic ? `<div class="tags"><span class="tag ${esc(p.category)}">${esc(catLabel(p.category))}</span>${p.topic ? `<span class="tag">#${esc(p.topic)}</span>` : ''}</div>` : ''}
     <a class="ptitle" href="#/post/${p.id}">${esc(p.title)}</a>
     ${p.price != null ? `<div class="price">${money(p.price)}</div>` : ''}
-    <div class="body-wrap"><p class="body ${long ? 'clip' : ''}">${esc(p.content)}</p>${long ? '<button class="seemore">...查看更多</button>' : ''}</div>
+    <div class="body-wrap"><p class="body ${long ? 'clip' : ''}">${linkify(p.content)}</p>${long ? '<button class="seemore">...查看更多</button>' : ''}</div>
     ${imgs.length ? `<div class="carousel"><div class="track">${imgs.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" data-zoom>`).join('')}</div>
       ${imgs.length > 1 ? `<button class="cnav prev" aria-label="上一张">${icon('left', 's')}</button><button class="cnav next" aria-label="下一张">${icon('right', 's')}</button><span class="ccount">1/${imgs.length}</span>` : ''}</div>` : ''}
     <div class="actions">

@@ -1069,3 +1069,4 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .social-or{display:flex;align-items:center;gap:12px;color:#7a857f;font-size:13px;margin:8px 0 4px}
 .social-or::before,.social-or::after{content:"";flex:1;height:1px;background:#e2e4df}
 .panel .social-box{margin:4px 0 14px}
+.plink{color:var(--brand,#106348);text-decoration:underline;word-break:break-all}

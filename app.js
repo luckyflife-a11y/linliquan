@@ -296,7 +296,7 @@ async function renderLanding() {
   const v = $('#view');
   v.innerHTML = `<div class="hood">
 <header><div class="frame">
-<a class="word" href="#/" aria-label="邻里圈首页"><svg width="41" height="41" viewBox="0 0 44 44" fill="none"><path fill="#116149" d="M2 19Q2 16 5 14L19 3Q22 1 25 3L40 15Q42 17 42 20V34Q42 39 37 39H21L11 44V39H8Q2 39 2 33Z"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 25Q22 35 30 25"/><circle cx="35" cy="8" r="6" fill="#fa914f" stroke="#fbfaf3" stroke-width="2"/></svg>邻里圈</a>
+<a class="word" href="#/" aria-label="邻里圈首页"><svg width="41" height="41" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#106348"/><g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 21.5L24 9.5L38.5 21.5"/><circle cx="24" cy="29" r="9.5"/></g><circle cx="24" cy="29" r="3.8" fill="#fa914f"/></svg>邻里圈</a>
 <nav><button data-all>社区动态</button><a href="#/events">附近活动</a><a href="#/business">商家中心</a></nav>
 ${state.watchOn ? '<a class="hood-sos" href="#/watch"><span class="hs-long">邻里守望 · </span>紧急帮助</a>' : ''}<button id="langBtn2" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><a class="login" href="#/login">登录</a>
 </div></header>
@@ -388,7 +388,7 @@ async function renderOnboard(step = 1, found = null) {
   if (!state.session) { location.hash = '#/'; return; }
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
-    <a class="brand" href="#/"><svg class="logo-svg" width="32" height="32" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path fill="#116149" d="M2 19Q2 16 5 14L19 3Q22 1 25 3L40 15Q42 17 42 20V34Q42 39 37 39H21L11 44V39H8Q2 39 2 33Z"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 25Q22 35 30 25"/><circle cx="35" cy="8" r="6" fill="#fa914f" stroke="#fbfaf3" stroke-width="2"/></svg><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
+    <a class="brand" href="#/"><svg class="logo-svg" width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#106348"/><g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 21.5L24 9.5L38.5 21.5"/><circle cx="24" cy="29" r="9.5"/></g><circle cx="24" cy="29" r="3.8" fill="#fa914f"/></svg><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
     <div class="ob-bar"><span style="width:${[0, 14, 28, 42, 56, 70, 84, 100, 100][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
@@ -1657,7 +1657,7 @@ function renderBizLanding() {
   const goClaim = state.session ? '#/biz/claim' : '#/';
   const v = $('#view');
   v.innerHTML = `<div class="bl">
-    <header class="bl-bar"><a class="bl-brand" href="#/business"><svg class="logo-svg" width="32" height="32" viewBox="0 0 44 44" fill="none" aria-hidden="true"><path fill="#116149" d="M2 19Q2 16 5 14L19 3Q22 1 25 3L40 15Q42 17 42 20V34Q42 39 37 39H21L11 44V39H8Q2 39 2 33Z"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 25Q22 35 30 25"/><circle cx="35" cy="8" r="6" fill="#fa914f" stroke="#fbfaf3" stroke-width="2"/></svg><b>邻里圈</b><span>商家</span></a>
+    <header class="bl-bar"><a class="bl-brand" href="#/business"><svg class="logo-svg" width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#106348"/><g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 21.5L24 9.5L38.5 21.5"/><circle cx="24" cy="29" r="9.5"/></g><circle cx="24" cy="29" r="3.8" fill="#fa914f"/></svg><b>邻里圈</b><span>商家</span></a>
       <nav><a href="#bl-start">入门指南</a><a href="#bl-ads">广告</a><a href="#bl-res">资源</a></nav>
       <div class="bl-acts">${state.session ? '<a href="#/">回到邻里圈</a>' : '<a href="#/login">登录</a>'}<a class="btn" href="${goClaim}" data-claim>创建商家页面</a><a class="btn gray" href="${goClaim}" data-claim>立即投放广告</a></div></header>
     <section class="bl-hero"><div class="bl-copy"><h1>欢迎来到<br><b>邻里圈商家中心</b></h1>

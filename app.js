@@ -2,7 +2,7 @@ import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.j
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue } from './modules/areas.js?v=67';
+import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor } from './modules/areas.js?v=68';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -903,7 +903,7 @@ function renderNew() {
     <div class="field"><label>图片（最多 6 张）</label>
       <label class="upload-btn">📷 添加图片<input type="file" id="pfiles" accept="image/*" multiple></label>
       <div class="thumbs" id="thumbs"></div></div>
-    <div class="field"><label>发到哪个城市 / 地区</label>${areaPicker('phood', state.profile?.neighborhood === '未填写' ? '' : state.profile?.neighborhood || '')}</div>
+    <div class="field"><label>发到哪个城市 / 地区</label>${areaPicker('phood', state.profile?.neighborhood || '', { lock: lockFor(state.profile?.neighborhood) })}</div>
     <div class="row"><button class="btn" id="psend">发布</button><a class="btn ghost" href="#/">取消</a></div></div>`;
   let category = fromCat;
   bindAreaPicker($('#view'));
@@ -1234,7 +1234,7 @@ async function renderBizEdit(id) {
       <select id="eAdd" style="margin-top:8px"><option value="">+ 添加类别</option>${BIZ_ALL_CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
     <div class="field"><label>电话</label><input id="ePhone" maxlength="40" value="${esc(b.phone || '')}"></div>
     <div class="field"><label>地址</label><input id="eAddr" maxlength="200" value="${esc(b.address || '')}"></div>
-    <div class="field"><label>所在城市 / 地区</label>${areaPicker('eHood', b.neighborhood || '')}</div>
+    <div class="field"><label>所在城市 / 地区</label>${areaPicker('eHood', b.neighborhood || '', { lock: lockFor(b.neighborhood) })}</div>
     <div class="field"><label>网站或微信号</label><input id="eWeb" maxlength="200" value="${esc(b.website || '')}"></div>
     <div class="field"><label>简介</label><textarea id="eDesc" maxlength="2000">${esc(b.description || '')}</textarea></div>
     <div class="field"><label>封面照片</label><label class="bz-photo" id="ePhotoBox">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : `${icon('photo')}<span>上传封面照片</span>`}<input type="file" id="ePhoto" accept="image/*" hidden></label></div>
@@ -1662,7 +1662,7 @@ function renderEventNew() {
     <div class="field"><label>类型</label><select id="evType">${EVENT_TYPES.map((t) => `<option>${t}</option>`).join('')}</select></div>
     <div class="field"><label>开始时间</label><input type="datetime-local" id="evAt" value="${local}"></div>
     <div class="field"><label>地点</label><input id="evLoc" maxlength="200" placeholder="比如：Exhibition Park 野餐区"></div>
-    <div class="field"><label>城市 / 地区</label>${areaPicker('evHood', state.profile?.neighborhood === '未填写' ? '' : state.profile?.neighborhood || '')}</div>
+    <div class="field"><label>城市 / 地区</label>${areaPicker('evHood', state.profile?.neighborhood || '', { lock: lockFor(state.profile?.neighborhood) })}</div>
     <div class="field"><label>活动介绍</label><textarea id="evD" maxlength="3000" placeholder="活动内容、要带什么、怎么报名……"></textarea></div>
     <div class="field"><label>活动海报（可选）</label><label class="bz-photo" id="evPh">${icon('photo')}<span>上传图片</span><input type="file" id="evImg" accept="image/*" hidden></label></div>
     <div class="row"><button class="btn" id="evSave">发布活动</button><a class="btn ghost" href="#/events">取消</a></div></div>`;

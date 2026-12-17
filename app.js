@@ -2,7 +2,7 @@ import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.j
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue } from './modules/areas.js?v=66';
+import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue } from './modules/areas.js?v=67';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';

@@ -38,7 +38,8 @@ function socialBlock() { return '<div class="social-box" hidden></div>'; }
 async function fillSocial(root) {
   const box = root && root.querySelector('.social-box'); if (!box) return;
   const on = await loadSocial();
-  const list = SOCIAL.filter((x) => (on[x.id] || !IS_PROD) && !(x.id === 'google' && isApp()));
+  // App 里只用邮箱登录：谷歌不允许在 App 内置浏览器登录，苹果登录在 App 里也走网页跳转，容易出问题
+  const list = isApp() ? [] : SOCIAL.filter((x) => on[x.id] || !IS_PROD);
   if (!list.length) return;
   box.innerHTML = list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('') + `<div class="social-or"><span>${T('或者用邮箱')}</span></div>`;
   box.hidden = false;

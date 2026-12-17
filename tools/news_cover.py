@@ -24,34 +24,34 @@ def wrap(draw, text, font, maxw):
     return lines
 
 def main(out, topic, title, source, date, city='Guelph'):
-    W, H = 1200, 675
+    W, H = 1200, 880  # 适配网站 4:3 / 1.4 的图片框，四周留安全边距
     bg, dark, label = THEMES.get(topic, THEMES['本地新闻'])
     im = Image.new('RGB', (W, H), bg)
     d = ImageDraw.Draw(im)
     # 装饰：右下角大圆 + 细线网格
-    d.ellipse((W - 420, H - 380, W + 220, H + 260), fill=dark)
+    d.ellipse((W - 460, H - 420, W + 240, H + 280), fill=dark)
     for x in range(0, W, 60):
         d.line((x, 0, x, H), fill=tuple(min(255, c + 8) for c in bg))
     f_lab = ImageFont.truetype(FONT, 34)
-    f_tit = ImageFont.truetype(FONT, 66)
+    f_tit = ImageFont.truetype(FONT, 74)
     f_foot = ImageFont.truetype(FONT, 30)
     f_city = ImageFont.truetype(FONT, 40)
     # 标签
     lab = label.replace('⚠ ', '')
     lw = d.textlength(lab, font=f_lab)
-    d.rounded_rectangle((70, 70, 70 + lw + 48, 130), 30, fill=(247, 246, 239))
-    d.text((94, 80), lab, font=f_lab, fill=dark)
-    d.text((70 + lw + 80, 80), f'{city} · {date}', font=f_lab, fill=(240, 236, 220))
+    d.rounded_rectangle((90, 100, 90 + lw + 48, 160), 30, fill=(247, 246, 239))
+    d.text((114, 110), lab, font=f_lab, fill=dark)
+    d.text((90 + lw + 80, 110), f'{city} · {date}', font=f_lab, fill=(240, 236, 220))
     # 标题
-    lines = wrap(d, title, f_tit, W - 160)[:4]
-    y = 190
+    lines = wrap(d, title, f_tit, W - 200)[:4]
+    y = 260
     for ln in lines:
-        d.text((70, y), ln, font=f_tit, fill='white'); y += 90
+        d.text((90, y), ln, font=f_tit, fill='white'); y += 104
     # 底部
-    d.line((70, H - 120, W - 70, H - 120), fill=(240, 236, 220), width=2)
-    d.text((70, H - 95), f'来源：{source}', font=f_foot, fill=(240, 236, 220))
+    d.line((90, H - 170, W - 90, H - 170), fill=(240, 236, 220), width=2)
+    d.text((90, H - 140), f'来源：{source}', font=f_foot, fill=(240, 236, 220))
     brand = '邻里圈 · fongbee.com'
-    d.text((W - 70 - d.textlength(brand, font=f_city), H - 100), brand, font=f_city, fill='white')
+    d.text((W - 90 - d.textlength(brand, font=f_city), H - 146), brand, font=f_city, fill='white')
     im.save(out, quality=88)
 
 if __name__ == '__main__':

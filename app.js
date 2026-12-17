@@ -1530,7 +1530,7 @@ function faveCard(b) {
 }
 async function renderFaves() {
   const v = $('#view');
-  v.innerHTML = `<div class="fhero" style="background-image:linear-gradient(90deg,rgba(15,25,45,.75),rgba(15,25,45,.15)),url('${FAVES_PHOTO}')"><h1>本地好店</h1><p>发现邻居们都信得过的本地商家</p>
+  v.innerHTML = `<div class="fhero ${favesView === 'map' ? 'compact' : ''}" style="background-image:linear-gradient(90deg,rgba(15,25,45,.75),rgba(15,25,45,.15)),url('${FAVES_PHOTO}')"><h1>本地好店</h1><p>发现邻居们都信得过的本地商家</p>
       <a class="btn small" href="#/biz/claim">${icon('plus', 's')} 创建商家页面</a></div>
     <div class="fview"><div class="fseg"><button data-v="list" class="${favesView === 'list' ? 'on' : ''}">${icon('store', 's')} 列表</button><button data-v="map" class="${favesView === 'map' ? 'on' : ''}">${icon('pin', 's')} 地图</button></div>
       <button class="fnear ${favesMe ? 'on' : ''}" id="fNear">${icon('locate', 's')} 我附近</button></div>

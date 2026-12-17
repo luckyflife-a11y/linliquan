@@ -1107,3 +1107,8 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .ad-where .ad-nav{background:var(--brand);color:#fff;border-radius:999px;padding:5px 12px;display:inline-flex;gap:4px;align-items:center}
 .ad-where .ad-nav .i{stroke:#fff}
 @media (max-width:760px){.bm-map{height:60vh}}
+.bm-pop{min-width:200px}
+.bm-pop a{white-space:nowrap}
+.fhero.compact{padding:18px 22px}
+.fhero.compact h1{font-size:24px;margin:0 0 2px}
+.fhero.compact p{margin:0 0 10px;font-size:14px}

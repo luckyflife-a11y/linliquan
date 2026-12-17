@@ -2016,7 +2016,7 @@ async function renderBlocked() {
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
 // ---------- 管理后台 ----------
-const ADMIN_TABS = [['overview', '概览'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['watch', '守望审核']];
+const ADMIN_TABS = [['overview', '概览'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['ai', 'AI 操作记录'], ['watch', '守望审核']];
 const TARGET_NAME = { post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
 function targetLink(r) {
   return { post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
@@ -2092,6 +2092,15 @@ async function renderAdmin(tab = 'overview') {
       if (error) return toast(zhError(error));
       toast(ok ? '已通过，广告开始投放' : '已拒绝'); renderAdmin('ads');
     }));
+  }
+  if (tab === 'ai') {
+    const { data, error } = await sb.from('linli_ai_actions').select('id,at,tool,ok,summary').order('at', { ascending: false }).limit(100);
+    if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+    const rows = (data || []).filter((r) => r.summary !== '查看');
+    body.innerHTML = `<p class="muted small">这里记录 AI 助手通过“AI 管理接口”做过的每一步（只看的操作不列出）。“等待确认”表示 AI 先给你看了预览，还没执行。</p>
+      <div class="card">${rows.map((r) => `<div class="adm-row"><div style="flex:1;min-width:0"><b>${esc(r.tool)}</b> <em class="st ${r.ok ? '' : 'pending'}">${r.ok ? '成功' : '失败'}</em>
+      <p class="muted small">${timeAgo(r.at)} · ${esc(r.summary || '')}</p></div></div>`).join('') || '<div class="empty">AI 还没有做过任何操作。</div>'}</div>`;
+    return;
   }
   if (tab === 'posts') {
     const { data } = await sb.from('linli_posts').select('id,title,content,created_at,user_id,category,linli_profiles!linli_posts_user_id_fkey(nickname)').order('created_at', { ascending: false }).limit(60);

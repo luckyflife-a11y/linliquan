@@ -102,7 +102,8 @@ async function googleBizMap(el, list, { popup }) {
     const pos = { lat: b.lat, lng: b.lon };
     bounds.extend(pos);
     const open = (anchorPos, m) => { info.setContent(popup(b)); if (m) info.open({ map, anchor: m }); else { info.setPosition(anchorPos); info.open({ map }); } };
-    if (exact(b)) { const m = new g.Marker({ ...gPin(g, b), map }); m.addListener('click', () => open(pos, m)); }
+    if (!b.owner_id && exact(b)) { const m = new g.Marker({ map, position: pos, title: b.name, icon: { path: g.SymbolPath.CIRCLE, scale: 6, fillColor: '#106348', fillOpacity: 0.85, strokeColor: '#fff', strokeWeight: 1.5 } }); m.addListener('click', () => open(pos, m)); }
+    else if (exact(b)) { const m = new g.Marker({ ...gPin(g, b), map, zIndex: 1000 }); m.addListener('click', () => open(pos, m)); }
     else { const c = new g.Circle({ map, center: pos, radius: 900, strokeColor: '#106348', strokeWeight: 1.5, fillColor: '#106348', fillOpacity: 0.12 }); c.addListener('click', () => open(pos)); }
   }
   if (pts.length > 1) map.fitBounds(bounds, 40);
@@ -123,13 +124,14 @@ async function googleBizMap(el, list, { popup }) {
 
 async function osmBizMap(el, list, { esc, popup }) {
   const L = await loadLeaflet();
-  const map = L.map(el, { scrollWheelZoom: false, tap: true });
+  const map = L.map(el, { scrollWheelZoom: false, tap: true, preferCanvas: true });
   tiles(L, map);
   const pts = [];
   for (const b of list.filter(hasPos)) {
     const ll = [b.lat, b.lon];
     pts.push(ll);
-    if (exact(b)) L.marker(ll, { icon: pinIcon(L, b, esc), title: b.name }).addTo(map).bindPopup(popup(b));
+    if (!b.owner_id && exact(b)) L.circleMarker(ll, { radius: 6, color: '#fff', weight: 1.5, fillColor: '#106348', fillOpacity: 0.85 }).addTo(map).bindPopup(popup(b)).bindTooltip(b.name);
+    else if (exact(b)) L.marker(ll, { icon: pinIcon(L, b, esc), title: b.name, zIndexOffset: 1000 }).addTo(map).bindPopup(popup(b));
     else L.circle(ll, { radius: 900, color: '#106348', weight: 1.5, fillOpacity: 0.12 }).addTo(map).bindPopup(popup(b));
   }
   if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });

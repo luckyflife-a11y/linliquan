@@ -3,7 +3,7 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor } from './modules/areas.js?v=68';
-import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
+import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -1357,7 +1357,7 @@ function renderSignup() {
 const BIZ_CATS = ['餐饮美食', '超市杂货', '奶茶甜品', '装修维修', '搬家运输', '清洁家政', '汽车服务', '美容美发', '健康医疗', '教育培训', '房产地产', '法律会计', '保险理财', '宠物服务', '摄影婚庆', '电脑手机', '其他'];
 const BIZ_ALL_CATS = ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩", "中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行", "装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控", "汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾", "美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆", "家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理", "补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训", "地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修", "旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN-u-co-pinyin'));
 const BIZ_DEMO_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=720&q=70';
-const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,lat,lon,linli_business_faves(user_id)';
+const BIZ_FIELDS = 'id,owner_id,source,claimed_at,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,lat,lon,linli_business_faves(user_id)';
 function bizShell(inner, opts = {}) {
   document.body.classList.add('is-onboard');
   const n = opts.steps || 0, cur = opts.step || 0;
@@ -1390,10 +1390,47 @@ function renderBizClaim() {
     <p class="bz-free">免费 · 5 分钟搞定 · 无需信用卡</p>
     <button class="btn bz-go" id="bzGo" disabled>免费创建商家页面</button>`);
   const inp = $('#bzName'), go = $('#bzGo');
+  go.insertAdjacentHTML('beforebegin', '<div id="bzFound"></div>');
+  let st = 0, seq = 0;
+  const find = () => { clearTimeout(st); const q = inp.value.trim(); if (q.length < 2) { $('#bzFound').innerHTML = ''; return; }
+    st = setTimeout(async () => { const my = ++seq;
+      const { data } = await sb.from('linli_businesses').select('id,name,category').is('owner_id', null).ilike('name', `%${q.replace(/[%_,()]/g, ' ')}%`).limit(5);
+      if (my !== seq || !$('#bzFound')) return;
+      $('#bzFound').innerHTML = data?.length ? `<div class="bz-found"><b>你的店可能已经在邻里圈上了，点一下直接认领，不用重新填：</b>${data.map((x) => `<a href="#/b/${x.id}/claim">${icon('store', 's')} ${esc(x.name)}<span>${esc(x.category || '')}</span></a>`).join('')}</div>` : ''; }, 350); };
   const upd = () => { go.disabled = !inp.value.trim(); }; upd();
-  inp.oninput = upd;
+  inp.oninput = () => { upd(); find(); }; find();
   inp.onkeydown = (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); };
   go.onclick = () => { d.name = inp.value.trim(); sessionStorage.setItem('bizDraft', JSON.stringify(d)); location.hash = '#/biz/new/1'; };
+}
+// 认领已有（导入的）商家：留下联系方式，管理员打店里公开电话核实后通过
+async function renderBizClaimForm(id) {
+  if (!state.session) { sessionStorage.setItem('afterLogin', `/b/${id}/claim`); toast('请先登录或注册'); location.hash = '#/'; return; }
+  const { data: b } = await sb.from('linli_businesses').select('id,name,owner_id,category,phone').eq('id', id).maybeSingle();
+  if (!b) { $('#view').innerHTML = '<div class="card empty">找不到这个商家</div>'; return; }
+  if (b.owner_id) { $('#view').innerHTML = `<div class="card empty">这家店已经有店主了。<a href="#/b/${b.id}" style="color:var(--brand)">回到商家页面</a></div>`; return; }
+  let file = null;
+  bizShell(`<h1>认领「${esc(b.name)}」</h1>
+    <p class="bz-sub">为了防止别人冒认，我们会打这家店公开的电话${b.phone ? `（${esc(b.phone)}）` : ''}核实一下。</p>
+    <div class="ob-field bz-in"><input id="clName" maxlength="60" placeholder=" " value="${esc(state.profile?.nickname && state.profile.nickname !== '新邻居' ? state.profile.nickname : '')}"><label for="clName">你的称呼（例如：王先生）</label></div>
+    <div class="ob-field bz-in"><input id="clPhone" type="tel" maxlength="40" placeholder=" "><label for="clPhone">联系你的电话</label></div>
+    <div class="ob-field bz-in"><select id="clRole"><option value="店主">我是店主</option><option value="经理">我是经理 / 负责人</option><option value="其他">其他（请在备注里说明）</option></select></div>
+    <div class="ob-field bz-in"><textarea id="clNote" maxlength="500" placeholder=" " rows="3"></textarea><label for="clNote">备注（选填，例如方便接电话的时间）</label></div>
+    <label class="bz-photo" id="clProofBox">${icon('photo')}<span>上传证明照片（选填：名片、营业执照或店内照片，审核更快）</span><input type="file" id="clProof" accept="image/*" hidden></label>
+    <p class="bz-terms">提交即表示你确认自己是这家店的店主或已获授权管理，冒认他人商家会被封号。</p>
+    <button class="btn bz-go small-go" id="clGo" disabled>提交认领申请</button>`, { back: () => { location.hash = `#/b/${b.id}`; } });
+  const go = $('#clGo');
+  const upd = () => { go.disabled = !$('#clName').value.trim() || $('#clPhone').value.replace(/\D/g, '').length < 7; };
+  ['#clName', '#clPhone'].forEach((s) => $(s).addEventListener('input', upd)); upd();
+  $('#clProof').onchange = (e) => { file = e.target.files[0] || null; if (file) $('#clProofBox').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; };
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = T('正在提交…');
+    try {
+      const proof_url = file ? await uploadImage(file, 1600) : null;
+      const { error } = await sb.from('linli_biz_claims').insert({ business_id: b.id, contact_name: $('#clName').value.trim(), contact_phone: $('#clPhone').value.trim(), role: $('#clRole').value, note: $('#clNote').value.trim() || null, proof_url });
+      if (error) throw error;
+      toast('申请已提交，核实后会通知你'); location.hash = `#/b/${b.id}`;
+    } catch (e) { toast(/duplicate|unique/i.test(e.message || '') ? '你已经提交过申请，正在审核中' : zhError(e)); go.disabled = false; go.textContent = T('提交认领申请'); }
+  };
 }
 // 创建流程：每一步一页
 const BIZ_STEPS = [
@@ -1490,8 +1527,9 @@ function bizMini(b) {
     <span>${icon('heart', 's')} ${b.linli_business_faves?.length || 0} 位邻居收藏</span></div></a>`;
 }
 async function bizStrip() {
-  const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).order('created_at', { ascending: false }).limit(12);
+  const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).not('owner_id', 'is', null).order('created_at', { ascending: false }).limit(12);
   const list = data || [];
+  if (list.length < 12) { const { data: more } = await sb.from('linli_businesses').select(BIZ_FIELDS).is('owner_id', null).not('cover_url', 'is', null).limit(12 - list.length); list.push(...(more || [])); }
   return `<div class="card bstrip"><div class="bs-head"><b>本地商家</b><a class="btn small ghost" href="#/biz/claim">${icon('plus', 's')}创建商家页面</a></div>
     ${list.length ? `<div class="bs-row">${list.map(bizMini).join('')}</div>` : '<p class="muted small" style="margin:4px 0 0">还没有商家页面，有生意的邻居快来创建第一个吧！</p>'}</div>`;
 }
@@ -1502,6 +1540,7 @@ async function renderBizEdit(id) {
   b.address = (await sb.rpc('linli_biz_address', { bid: b.id })).data || '';
   let file = null;
   v.innerHTML = `<div class="card panel"><h2 class="page-title">编辑商家资料</h2>
+    ${b.source && b.claimed_at ? '<div class="bz-found" style="margin-bottom:14px"><b>恭喜，认领成功！</b>下面的资料是我们先从公开地图资料帮你填好的，请看一下：没问题直接点「保存」，有不对的地方改一下再保存。</div>' : ''}
     <div class="field"><label>商家名称</label><input id="eName" maxlength="60" value="${esc(b.name)}"></div>
     <div class="field"><label>类别（最多 10 个）</label><div class="tchips" id="eCats">${(b.categories || []).map((c) => `<button type="button" class="tchip on" data-c="${esc(c)}">${esc(c)} ✕</button>`).join('')}</div>
       <select id="eAdd" style="margin-top:8px"><option value="">+ 添加类别</option>${BIZ_ALL_CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
@@ -1540,7 +1579,9 @@ async function renderBiz(id) {
   if (error || !b) { v.innerHTML = '<div class="card empty">找不到这个商家</div>'; return; }
   sb.rpc('linli_biz_view', { bid: id });
   b.address = (await sb.rpc('linli_biz_address', { bid: b.id })).data || '';
-  const mine = b.owner_id === meId();
+  const mine = !!b.owner_id && b.owner_id === meId();
+  const unclaimed = !b.owner_id;
+  const myClaim = unclaimed && state.session ? (await sb.from('linli_biz_claims').select('id,status').eq('business_id', id).eq('user_id', meId()).order('created_at', { ascending: false }).limit(1)).data?.[0] : null;
   const faved = !!b.linli_business_faves?.some((f) => f.user_id === meId());
   const faves = b.linli_business_faves?.length || 0;
   const { data: recs, count: mentions } = await sb.from('linli_posts').select(POST_FIELDS, { count: 'exact' }).eq('business_id', id).order('created_at', { ascending: false }).limit(30);
@@ -1551,14 +1592,14 @@ async function renderBiz(id) {
     <div class="card bpage">
       <div class="bp-cover" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>
         <button class="rbtn sm" onclick="history.back()" aria-label="返回">${icon('left')}</button>
-        <div class="bp-name"><span class="ba-logo">${icon('store', 's')}</span><h1>${esc(b.name)}</h1>
+        ${unclaimed ? '<span class="bp-unclaimed">待认领</span>' : ''}<div class="bp-name"><span class="ba-logo">${icon('store', 's')}</span><h1>${esc(b.name)}</h1>
           <div>${esc((b.categories?.length ? b.categories.slice(0, 3) : [b.category || '']).join(' · '))}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</div></div></div>
       <div class="ba-btns bp-btns">
         <button class="${faved ? 'on' : ''}" id="bpFave">${faved ? '已收藏' : '收藏'} ${icon('heart', 's')} <em>${faves}</em></button>
-        <button id="bpMsg">私信 ${icon('chat', 's')}</button>
+        ${unclaimed ? '' : `<button id="bpMsg">私信 ${icon('chat', 's')}</button>`}
         ${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">电话 ${icon('phone', 's')}</a>` : ''}
         ${exact(b) ? `<a href="${navUrl(b)}" target="_blank" rel="noopener">导航 ${icon('locate', 's')}</a>` : ''}
-        <button id="bpShare">分享 ${icon('share', 's')}</button>${state.session && !mine ? `<button id="bpRep">举报 ${icon('warn', 's')}</button>` : ''}</div>
+        <button id="bpShare">分享 ${icon('share', 's')}</button>${state.session && !mine && !unclaimed ? `<button id="bpRep">举报 ${icon('warn', 's')}</button>` : ''}</div>
         ${state.isAdmin && !mine ? '<div class="bp-info"><button class="btn small danger" id="bpDel">删除这个商家页面（管理员）</button></div>' : ''}
       <div class="bp-info">
         ${b.description ? `<p class="bp-desc">${esc(b.description)}</p>` : ''}
@@ -1567,6 +1608,9 @@ async function renderBiz(id) {
         ${b.travels ? `<div>${icon('car', 's')} 上门服务${b.service_km ? `，${b.service_km} 公里以内` : ''}</div>` : ''}
         ${b.phone ? `<div>${icon('phone', 's')} ${esc(b.phone)}</div>` : ''}
         ${web ? `<div>${icon('globe', 's')} ${web}</div>` : ''}
+        ${unclaimed ? `<div class="bp-claim">${myClaim?.status === 'pending' ? `<b>你的认领申请正在审核</b><p>我们会打这家店公开的电话核实，通过后会在「通知」里告诉你。</p>`
+          : `<b>这是你的店吗？</b><p>免费认领后可以修改资料、上传照片、回复邻居、投放广告。${myClaim?.status === 'rejected' ? '（你上次的申请没有通过，可以再试一次）' : ''}</p><a class="btn" href="${state.session ? `#/b/${b.id}/claim` : '#/'}" id="bpClaim">免费认领这家店</a>`}</div>` : ''}
+        ${b.source ? `<div class="muted small bp-src">${b.claimed_at ? '部分资料最初来自公开地图数据。' : '资料来自公开地图数据（Overture Maps、OpenStreetMap 贡献者），可能有出入，以店主确认的为准。'}</div>` : ''}
         ${mine ? `<div class="row" style="margin-top:10px"><a class="btn small" href="#/ba/${b.id}">进入商家后台</a><a class="btn small gray" href="#/b/${b.id}/edit">编辑商家资料</a><button class="btn small gray" id="bpDel">删除这个商家页面</button></div>` : ''}</div></div>
     <div class="bp-recs-head"><h2 class="page-title" style="margin:0">邻居的推荐 <span class="muted">${mentions || 0}</span></h2>
       ${state.session && !mine ? `<a class="btn small" href="#/new" id="bpRec">推荐这家店</a>` : ''}</div>
@@ -1574,7 +1618,8 @@ async function renderBiz(id) {
   if (recs?.length) bindPosts($('#list'), recs);
   if ($('#bpMap')) bizMiniMap($('#bpMap'), b, esc).catch(() => { $('#bpMap').remove(); });
   const rec = $('#bpRec'); if (rec) rec.onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name })); };
-  $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
+  if ($('#bpMsg')) $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
+  if ($('#bpClaim') && !state.session) $('#bpClaim').onclick = () => { sessionStorage.setItem('afterLogin', `/b/${b.id}/claim`); toast('先免费注册一个邻里圈账号，再认领这家店'); };
   if ($('#bpRep')) $('#bpRep').onclick = () => openReport('business', b.id, b.owner_id, `${b.name}\n${b.description || ''}`);
   $('#bpShare').onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('链接已复制'); } catch { prompt(T('复制这个链接：'), location.href); } };
   $('#bpFave').onclick = async () => {
@@ -1793,6 +1838,11 @@ async function renderMarket() {
 const FAVES_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=1400&q=70';
 let favesFilter = '';
 let favesView = 'list'; let favesMe = null;
+async function allBusinesses() {
+  const q = (a, z) => sb.from('linli_businesses').select(BIZ_FIELDS).order('id').range(a, z);
+  const out = []; for (let a = 0; a < 5000; a += 1000) { const { data } = await q(a, a + 999); out.push(...(data || [])); if (!data || data.length < 1000) break; }
+  return out;
+}
 function bizGroupOf(b) {
   const cats = b.categories?.length ? b.categories : [b.category];
   for (const [g, l] of Object.entries(BIZ_GROUPS)) if (cats.some((c) => l.includes(c))) return g;
@@ -1804,7 +1854,7 @@ function faveCard(b) {
   return `<div class="fcard"><a href="#/b/${b.id}" class="fimg" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>${b.cover_url ? '' : `<span>${esc(b.name.slice(0, 1))}</span>`}
       ${n >= 3 ? `<em class="faward">🏆 邻居最爱</em>` : ''}</a>
     <button class="fheart ${faved ? 'on' : ''}" data-id="${b.id}" data-f="${faved ? 1 : 0}" aria-label="收藏">${icon('heart', 's')}</button>
-    <a href="#/b/${b.id}" class="finfo"><b>${esc(b.name)}</b><span>${esc((b.categories?.[0] || b.category || ''))}</span>
+    <a href="#/b/${b.id}" class="finfo"><b>${esc(b.name)}</b><span>${esc((b.categories?.[0] || b.category || ''))}${b.owner_id ? '' : ' · 待认领'}</span>
       <span class="fcount">${icon('heart', 's')} ${n}</span></a></div>`;
 }
 async function renderFaves() {
@@ -1815,11 +1865,11 @@ async function renderFaves() {
       <button class="fnear ${favesMe ? 'on' : ''}" id="fNear">${icon('locate', 's')} 我附近</button></div>
     <div class="fchips" id="fGroups"></div><div id="fRows"><p class="muted">加载中…</p></div>
     <h2 class="page-title" style="margin-top:22px">邻居的推荐</h2><div id="list"></div>`;
-  const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).order('created_at', { ascending: false }).limit(200);
-  const all = data || [];
+  const all = await allBusinesses();
   const byG = {};
   for (const b of all) (byG[bizGroupOf(b)] ||= []).push(b);
-  for (const g in byG) byG[g].sort((x, y) => (y.linli_business_faves?.length || 0) - (x.linli_business_faves?.length || 0));
+  const rank = (b) => (b.linli_business_faves?.length || 0) * 10 + (b.owner_id ? 5 : 0) + (b.cover_url ? 1 : 0);
+  for (const g in byG) byG[g].sort((x, y) => rank(y) - rank(x));
   const chips = [['', '全部'], ['mine', '我的收藏'], ...Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, g])];
   $('#fGroups').innerHTML = chips.map(([k, l]) => `<button class="fchip ${favesFilter === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
   $('#fGroups').querySelectorAll('button').forEach((b) => b.onclick = () => { if (b.dataset.k === 'mine' && !state.session) return toast('登录后才能看收藏'); favesFilter = b.dataset.k; renderFaves(); });
@@ -1833,7 +1883,7 @@ async function renderFaves() {
   let rows;
   if (favesFilter === 'mine') rows = [['我收藏的商家', all.filter((b) => b.linli_business_faves?.some((f) => f.user_id === meId()))]];
   else if (favesFilter) rows = [[favesFilter, byG[favesFilter] || []]];
-  else rows = Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, byG[g]]);
+  else rows = Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, byG[g].slice(0, 40)]);
   $('#fRows').innerHTML = rows.length && rows.some(([, l]) => l.length) ? rows.filter(([, l]) => l.length).map(([g, l]) => `<section class="frow"><h3>${esc(g)}</h3><div class="ftrack">${l.map(faveCard).join('')}</div></section>`).join('')
     : `<div class="card empty">${favesFilter === 'mine' ? '你还没有收藏商家' : '还没有商家页面。有生意的邻居，<a href="#/biz/claim" style="color:var(--brand);font-weight:600">来创建第一个吧！</a>'}</div>`;
   $('#fRows').querySelectorAll('.fheart').forEach((h) => h.onclick = async () => {
@@ -2106,6 +2156,8 @@ async function renderNotifications() {
     if (n.type === 'fave') return [`收藏了你的商家${t(n.linli_businesses?.name)}`, `#/b/${n.business_id}`, 'store'];
     if (n.type === 'group_request') return [`申请加入你管理的小组${t(n.linli_groups?.name)}`, `#/g/${n.group_id}/manage`, 'groups'];
     if (n.type === 'group_approved') return [`批准你加入小组${t(n.linli_groups?.name)}`, `#/g/${n.group_id}`, 'groups'];
+    if (n.type === 'claim_ok') return [`你认领的商家${t(n.linli_businesses?.name)}已通过审核，点这里确认一下资料`, `#/b/${n.business_id}/edit`, 'store'];
+    if (n.type === 'claim_no') return [`你对${t(n.linli_businesses?.name)}的认领申请没有通过，如有疑问可以再提交一次`, `#/b/${n.business_id}`, 'store'];
     if (n.type === 'rsvp') return [`对你的活动${t(n.linli_events?.title)}感兴趣`, `#/e/${n.event_id}`, 'events'];
     return ['给你发了私信', `#/messages/${n.actor?.id}`, 'chat'];
   };
@@ -2113,7 +2165,7 @@ async function renderNotifications() {
       ${data.length ? '<button class="btn small gray" id="nClear">全部清除</button>' : ''}</div>
     <div class="card" style="margin-top:12px;padding:4px 0">${data.length ? data.map((n) => { const [s, href, ic] = text(n);
       return `<a class="notif ${n.read_at ? '' : 'new'}" href="${href}"><span class="nav-av">${avatar(n.actor, n.actor?.id, 'sm')}<i>${icon(ic, 's')}</i></span>
-        <div><b>${esc(n.actor?.nickname || '邻居')}</b> ${s}<span class="muted small">${timeAgo(n.created_at)}</span></div></a>`; }).join('')
+        <div><b>${esc(n.actor?.nickname || (/^claim/.test(n.type) ? '邻里圈' : '邻居'))}</b> ${s}<span class="muted small">${timeAgo(n.created_at)}</span></div></a>`; }).join('')
       : `<div class="empty">${icon('bell')}<br>暂时没有新通知。有人回复、回应你的帖子，或收藏你的商家时，会在这里告诉你。</div>`}</div>`;
   const unread = data.filter((n) => !n.read_at).map((n) => n.id);
   if (unread.length) { await sb.from('linli_notifications').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
@@ -2345,7 +2397,7 @@ async function renderBlocked() {
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
 // ---------- 管理后台 ----------
-const ADMIN_TABS = [['overview', '概览'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['ai', 'AI 操作记录'], ['watch', '守望审核']];
+const ADMIN_TABS = [['overview', '概览'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['claims', '认领申请'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['ai', 'AI 操作记录'], ['watch', '守望审核']];
 const TARGET_NAME = { group: '小组', post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
 function targetLink(r) {
   return { group: `#/g/${r.target_id}/manage`, post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
@@ -2358,11 +2410,12 @@ async function adminDelete(type, id) {
 async function renderAdmin(tab = 'overview') {
   if (!state.session) { location.hash = '#/login'; return; }
   if (!state.isAdmin) { $('#view').innerHTML = '<div class="card empty">只有管理员才能进入管理后台</div>'; return; }
-  const [{ count: openN }, { count: adN }] = await Promise.all([
+  const [{ count: openN }, { count: adN }, { count: clN }] = await Promise.all([
     sb.from('linli_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
     sb.from('linli_campaigns').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    sb.from('linli_biz_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
-  const badge = { reports: openN, ads: adN };
+  const badge = { reports: openN, ads: adN, claims: clN };
   $('#view').innerHTML = `<h2 class="page-title">管理后台</h2>
     <div class="adm-tabs">${ADMIN_TABS.filter(([k]) => k !== 'watch' || state.watchOn).map(([k, l]) => `<a class="${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}${badge[k] ? ` <i>${badge[k]}</i>` : ''}</a>`).join('')}</div>
     <div id="admBody"><p class="muted">加载中…</p></div>`;
@@ -2523,11 +2576,31 @@ async function renderAdmin(tab = 'overview') {
     $('#auSt').onchange = () => { f.status = $('#auSt').value; draw(); };
     draw();
   }
+  if (tab === 'claims') {
+    const { data, error } = await sb.from('linli_biz_claims').select('id,business_id,user_id,contact_name,contact_phone,role,note,proof_url,status,admin_note,created_at,decided_at,linli_businesses(name,phone,category),linli_profiles!linli_biz_claims_user_id_fkey(nickname)')
+      .order('created_at', { ascending: false }).limit(100);
+    if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+    data.sort((a, b) => (b.status === 'pending') - (a.status === 'pending'));
+    const st = { pending: '待审核', approved: '已通过', rejected: '已拒绝' };
+    body.innerHTML = `<div class="card adm-card"><p class="muted small" style="margin:0">核实方法：打<b>店里公开的电话</b>（不是申请人留的电话），问一下是不是有这个人在申请认领。确认后点「通过」，这家店就交给申请人管理。</p></div>
+      ${(data || []).map((c) => `<div class="card adm-card" data-id="${c.id}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b><a href="#/b/${c.business_id}">${esc(c.linli_businesses?.name || '')}</a></b><span class="muted small">${st[c.status]} · ${timeAgo(c.created_at)}</span></div>
+        <div class="small" style="margin-top:6px">店里公开电话：<b>${esc(c.linli_businesses?.phone || '没有')}</b></div>
+        <div class="small">申请人：${esc(c.contact_name)}（${esc(c.role)}）· 电话 ${esc(c.contact_phone)} · 账号 <a href="#/u/${c.user_id}">${esc(c.linli_profiles?.nickname || '')}</a></div>
+        ${c.note ? `<div class="small">备注：${esc(c.note)}</div>` : ''}${c.proof_url ? `<div class="small"><a href="${esc(c.proof_url)}" target="_blank" rel="noopener">查看证明照片</a></div>` : ''}${c.admin_note ? `<div class="small muted">处理说明：${esc(c.admin_note)}</div>` : ''}
+        ${c.status === 'pending' ? `<div class="row" style="margin-top:10px;gap:8px"><button class="btn small" data-ok>通过</button><button class="btn small gray" data-no>拒绝</button></div>` : ''}</div>`).join('') || '<div class="card empty">还没有认领申请</div>'}`;
+    body.querySelectorAll('[data-ok],[data-no]').forEach((x) => x.onclick = async () => {
+      const ok = x.hasAttribute('data-ok'); const cid = +x.closest('[data-id]').dataset.id;
+      const note = ok ? null : prompt(T('拒绝的原因（选填，申请人看不到）：')) || null;
+      if (ok && !confirm(T('确定通过吗？通过后这家店交给申请人管理。'))) return;
+      const { error: e2 } = await sb.rpc('linli_claim_decide', { cid, approve: ok, p_note: note });
+      if (e2) return toast(zhError(e2)); toast(ok ? '已通过' : '已拒绝'); renderAdmin('claims');
+    });
+  }
   if (tab === 'biz') {
     const { data } = await sb.from('linli_businesses').select('id,name,categories,category,neighborhood,phone,views,created_at,owner_id,linli_profiles!linli_businesses_owner_id_fkey(nickname),linli_business_faves(count)').order('created_at', { ascending: false }).limit(200);
     body.innerHTML = `<div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>商家</th><th>类别</th><th>地区</th><th>店主</th><th>浏览</th><th>收藏</th><th>创建时间</th><th></th></tr></thead><tbody>
       ${(data || []).map((b) => `<tr data-id="${b.id}"><td><a href="#/b/${b.id}"><b>${esc(b.name)}</b></a></td><td class="small">${esc((b.categories?.length ? b.categories.slice(0, 2) : [b.category || '']).join('、'))}</td>
-        <td>${esc(areaName(b.neighborhood))}</td><td><a href="#/u/${b.owner_id}">${esc(b.linli_profiles?.nickname || '')}</a></td><td>${b.views}</td><td>${b.linli_business_faves?.[0]?.count || 0}</td>
+        <td>${esc(areaName(b.neighborhood))}</td><td>${b.owner_id ? `<a href="#/u/${b.owner_id}">${esc(b.linli_profiles?.nickname || '')}</a>` : '<span class="muted">待认领</span>'}</td><td>${b.views}</td><td>${b.linli_business_faves?.[0]?.count || 0}</td>
         <td class="small">${new Date(b.created_at).toLocaleDateString('zh-CN')}</td><td><button class="btn small danger" data-del>删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">还没有商家</td></tr>'}</tbody></table></div>`;
     body.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
       if (!confirm(T('确定删除这个商家页面吗？删除后不能恢复。'))) return;
@@ -2586,6 +2659,7 @@ function route() {
   { const m = h.match(/^\/ba\/(\d+)(\/ads\/new|\/ads|\/feed)?$/);
     if (m) { const id = +m[1]; return m[2] === '/ads/new' ? renderBizCampaign(id) : m[2] === '/ads' ? renderBizAds(id) : m[2] === '/feed' ? renderBizFeed(id) : renderBizDash(id); } }
   if (/^\/b\/\d+\/edit$/.test(h)) return renderBizEdit(+h.split('/')[2]);
+  if (/^\/b\/\d+\/claim$/.test(h)) return renderBizClaimForm(+h.split('/')[2]);
   if (h.startsWith('/b/')) return renderBiz(+h.slice(3));
   if (h === '/g/new') return renderGroupForm();
   { const m = h.match(/^\/g\/(\d+)\/(manage|edit)$/); if (m) return m[2] === 'manage' ? renderGroupManage(+m[1]) : renderGroupForm(+m[1]); }

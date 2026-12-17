@@ -1178,3 +1178,18 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 @media (max-width:760px){.gpage-body{flex-wrap:wrap}.gpage-body .gbtns{width:100%}.gcover{height:80px;font-size:44px}}
 .gpage-body .gbtns{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;max-width:300px}
 #gtab>.card+.card{margin-top:12px}
+/* ===== 待认领商家 + 认领申请（v66） ===== */
+.bp-unclaimed{position:absolute;right:14px;top:14px;background:#fff;color:var(--brand);font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;z-index:1}
+.bp-claim{background:#e3efe8;border-radius:14px;padding:14px 16px;margin-top:6px}
+.bp-claim b{display:block;font-size:16px}.bp-claim p{margin:4px 0 10px;color:#4a5568;font-size:14px}
+.bp-claim .btn{color:#fff}
+.bp-src{font-size:12.5px}
+.bz-in{margin-bottom:14px}
+.bz-in select,.bz-in textarea{width:100%;font-size:17px;border-radius:12px;border:1px solid #c9ccd1;padding:16px;background:#fff;color:inherit;font-family:inherit}
+.bz-in select{height:60px;padding:0 16px}
+.ob-field textarea{padding-top:26px;resize:vertical}
+.ob-field textarea:focus+label,.ob-field textarea:not(:placeholder-shown)+label{top:7px;font-size:13px}
+.bz-found{background:#e3efe8;border-radius:14px;padding:12px 14px;margin:12px 0;text-align:left;font-size:14.5px}
+.bz-found b{display:block;margin-bottom:6px}
+.bz-found a{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(16,99,72,.15);color:var(--brand);font-weight:600}
+.bz-found a span{color:var(--muted);font-weight:400;font-size:13px;margin-left:auto}

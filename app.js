@@ -321,10 +321,10 @@ ${state.watchOn ? '<a class="hood-sos" href="#/watch"><span class="hs-long">邻�
 </section>
 ${state.watchOn ? `<section class="frame hood-watch" aria-labelledby="hwT"><div><h2 id="hwT">邻里守望</h2><p>遇到暴力、歧视、欺凌或诈骗？不用注册，马上找到美国和加拿大的官方求助渠道。紧急危险请直接拨打 <a href="tel:911">911</a>。</p></div><a class="hw-go" href="#/watch">进入邻里守望 →</a></section>` : ''}
 <section class="frame stream" tabindex="-1"><div><h2>邻居们在聊什么</h2><small>示例动态</small><button data-all>查看全部</button></div>
-<details><summary>邻里互助　｜　周末有人一起去河边骑车吗？</summary>打算从社区图书馆出发，沿着河边慢慢骑一小时。带孩子也欢迎，大家一起商量时间。</details>
-<details><summary>二手与免费　｜　送一盏可调光的书桌灯</summary>搬家整理出来的白色台灯，用了一年，亮度可以调节。附近的邻居可以约个时间来取。</details>
-<details><summary>本地好店　｜　街角面包店的红豆包值得一试</summary>今天早上赶上刚出炉的一批，外皮软，豆馅也不太甜。大家还喜欢他家的哪一款？</details>
-<details><summary>公共服务　｜　社区中心的开放时间去哪儿查？</summary>节假日的安排可能有变化，出门前记得在市政府网站查看场馆的最新公告。</details>
+<details><summary>邻里互助 · 周末有人一起去河边骑车吗？</summary>打算从社区图书馆出发，沿着河边慢慢骑一小时。带孩子也欢迎，大家一起商量时间。</details>
+<details><summary>二手与免费 · 送一盏可调光的书桌灯</summary>搬家整理出来的白色台灯，用了一年，亮度可以调节。附近的邻居可以约个时间来取。</details>
+<details><summary>本地好店 · 街角面包店的红豆包值得一试</summary>今天早上赶上刚出炉的一批，外皮软，豆馅也不太甜。大家还喜欢他家的哪一款？</details>
+<details><summary>公共服务 · 社区中心的开放时间去哪儿查？</summary>节假日的安排可能有变化，出门前记得在市政府网站查看场馆的最新公告。</details>
 </section>
 <footer class="frame">${state.watchOn ? '<a href="#/watch">邻里守望</a>' : ''}<a href="#/events">附近活动</a><a href="#/business">商家中心</a><a href="#/rules">社区守则与隐私</a></footer>
 </div>

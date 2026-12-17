@@ -1160,3 +1160,5 @@ body.is-app .hide-in-app{display:none!important}
 .danger-zone h3{margin:0 0 6px;font-size:16px}
 .btn.danger{background:#b42318;border-color:#b42318;color:#fff}
 .btn.danger:disabled{opacity:.5}
+/* App / 主屏幕模式：顶部状态栏（时间、电量）下面垫一条底色，内容滚上去时不会和时间叠在一起 */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#fbfaf3;z-index:1000;pointer-events:none}

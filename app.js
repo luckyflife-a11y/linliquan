@@ -2,6 +2,7 @@ import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/locatio
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
+import { bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -1078,7 +1079,7 @@ function renderSignup() {
 const BIZ_CATS = ['餐饮美食', '超市杂货', '奶茶甜品', '装修维修', '搬家运输', '清洁家政', '汽车服务', '美容美发', '健康医疗', '教育培训', '房产地产', '法律会计', '保险理财', '宠物服务', '摄影婚庆', '电脑手机', '其他'];
 const BIZ_ALL_CATS = ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩", "中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行", "装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控", "汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾", "美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆", "家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理", "补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训", "地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修", "旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN-u-co-pinyin'));
 const BIZ_DEMO_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=720&q=70';
-const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,linli_business_faves(user_id)';
+const BIZ_FIELDS = 'id,owner_id,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,lat,lon,linli_business_faves(user_id)';
 function bizShell(inner, opts = {}) {
   document.body.classList.add('is-onboard');
   const n = opts.steps || 0, cur = opts.step || 0;
@@ -1193,6 +1194,9 @@ function renderBizNew(step) {
     try {
       const cover_url = renderBizNew._file ? await uploadImage(renderBizNew._file, 1600) : null;
       const row = { name: d.name, phone: d.phone || null, category: d.category, categories: d.categories || [], show_address: d.show_address !== false, travels: !!d.travels, service_km: d.service_km || null, address: d.address || null, neighborhood: d.neighborhood, description: d.description || null, website: d.website || null, cover_url };
+      let pos = d.picked && d.picked.lat != null ? d.picked : null;
+      if (!pos && d.address) { try { pos = (await lookupOnce(d.address, 1))[0] || null; } catch { pos = null; } }
+      if (pos) { row.lat = +pos.lat; row.lon = +pos.lon; }
       const { data, error } = await sb.from('linli_businesses').insert(row).select('id').single();
       if (error) throw error;
       renderBizNew._file = null; sessionStorage.removeItem('bizDraft');
@@ -1242,6 +1246,8 @@ async function renderBizEdit(id) {
       if (!cats.length) { btn.disabled = false; return toast('至少选择 1 个类别'); }
       const row = { name, category: cats[0], categories: cats, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: $('#eHood').value.trim() || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
       if (file) row.cover_url = await uploadImage(file, 1600);
+      if (row.address && (row.address !== b.address || !hasPos(b))) { try { const g = (await lookupOnce(row.address, 1))[0]; if (g) { row.lat = +g.lat; row.lon = +g.lon; } } catch { /* 查不到就不更新地图位置 */ } }
+      if (!row.address) { row.lat = null; row.lon = null; }
       const { error } = await sb.from('linli_businesses').update(row).eq('id', id);
       if (error) throw error;
       toast('已保存'); location.hash = `#/b/${id}`;
@@ -1272,11 +1278,13 @@ async function renderBiz(id) {
         <button class="${faved ? 'on' : ''}" id="bpFave">${faved ? '已收藏' : '收藏'} ${icon('heart', 's')} <em>${faves}</em></button>
         <button id="bpMsg">私信 ${icon('chat', 's')}</button>
         ${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">电话 ${icon('phone', 's')}</a>` : ''}
+        ${exact(b) ? `<a href="${navUrl(b)}" target="_blank" rel="noopener">导航 ${icon('locate', 's')}</a>` : ''}
         <button id="bpShare">分享 ${icon('share', 's')}</button>${state.session && !mine ? `<button id="bpRep">举报 ${icon('warn', 's')}</button>` : ''}</div>
         ${state.isAdmin && !mine ? '<div class="bp-info"><button class="btn small danger" id="bpDel">删除这个商家页面（管理员）</button></div>' : ''}
       <div class="bp-info">
         ${b.description ? `<p class="bp-desc">${esc(b.description)}</p>` : ''}
         ${b.address && (b.show_address !== false || mine) ? `<div>${icon('pin', 's')} ${esc(b.address)}${b.show_address === false ? ' <span class="muted small">（只有你能看到）</span>' : ''}</div>` : ''}
+        ${hasPos(b) ? `<div class="bp-map" id="bpMap"></div>${exact(b) ? `<a class="btn small bp-nav" href="${navUrl(b)}" target="_blank" rel="noopener">${icon('locate', 's')} 用 Google 地图导航过去</a>` : '<div class="muted small">地图上显示的是大概位置</div>'}` : ''}
         ${b.travels ? `<div>${icon('car', 's')} 上门服务${b.service_km ? `，${b.service_km} 公里以内` : ''}</div>` : ''}
         ${b.phone ? `<div>${icon('phone', 's')} ${esc(b.phone)}</div>` : ''}
         ${web ? `<div>${icon('globe', 's')} ${web}</div>` : ''}
@@ -1285,6 +1293,7 @@ async function renderBiz(id) {
       ${state.session && !mine ? `<a class="btn small" href="#/new" id="bpRec">推荐这家店</a>` : ''}</div>
     <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有邻居推荐，去过的话来写第一条吧！</div>'}</div>`;
   if (recs?.length) bindPosts($('#list'), recs);
+  if ($('#bpMap')) bizMiniMap($('#bpMap'), b, esc).catch(() => { $('#bpMap').remove(); });
   const rec = $('#bpRec'); if (rec) rec.onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name })); };
   $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
   if ($('#bpRep')) $('#bpRep').onclick = () => openReport('business', b.id, b.owner_id, `${b.name}\n${b.description || ''}`);
@@ -1504,6 +1513,7 @@ async function renderMarket() {
 // ================= 本地好店 =================
 const FAVES_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=1400&q=70';
 let favesFilter = '';
+let favesView = 'list'; let favesMe = null;
 function bizGroupOf(b) {
   const cats = b.categories?.length ? b.categories : [b.category];
   for (const [g, l] of Object.entries(BIZ_GROUPS)) if (cats.some((c) => l.includes(c))) return g;
@@ -1522,6 +1532,8 @@ async function renderFaves() {
   const v = $('#view');
   v.innerHTML = `<div class="fhero" style="background-image:linear-gradient(90deg,rgba(15,25,45,.75),rgba(15,25,45,.15)),url('${FAVES_PHOTO}')"><h1>本地好店</h1><p>发现邻居们都信得过的本地商家</p>
       <a class="btn small" href="#/biz/claim">${icon('plus', 's')} 创建商家页面</a></div>
+    <div class="fview"><div class="fseg"><button data-v="list" class="${favesView === 'list' ? 'on' : ''}">${icon('store', 's')} 列表</button><button data-v="map" class="${favesView === 'map' ? 'on' : ''}">${icon('pin', 's')} 地图</button></div>
+      <button class="fnear ${favesMe ? 'on' : ''}" id="fNear">${icon('locate', 's')} 我附近</button></div>
     <div class="fchips" id="fGroups"></div><div id="fRows"><p class="muted">加载中…</p></div>
     <h2 class="page-title" style="margin-top:22px">邻居的推荐</h2><div id="list"></div>`;
   const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).order('created_at', { ascending: false }).limit(200);
@@ -1532,6 +1544,13 @@ async function renderFaves() {
   const chips = [['', '全部'], ['mine', '我的收藏'], ...Object.keys(BIZ_GROUPS).concat('其他').filter((g) => byG[g]).map((g) => [g, g])];
   $('#fGroups').innerHTML = chips.map(([k, l]) => `<button class="fchip ${favesFilter === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
   $('#fGroups').querySelectorAll('button').forEach((b) => b.onclick = () => { if (b.dataset.k === 'mine' && !state.session) return toast('登录后才能看收藏'); favesFilter = b.dataset.k; renderFaves(); });
+  $('#view').querySelectorAll('.fseg button').forEach((x) => x.onclick = () => { favesView = x.dataset.v; renderFaves(); });
+  $('#fNear').onclick = async () => {
+    const btn = $('#fNear'); btn.disabled = true; btn.textContent = T('正在定位…');
+    try { favesMe = await myPosition(); favesView = 'map'; renderFaves(); }
+    catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${icon('locate', 's')} ${T('我附近')}`; }
+  };
+  if (favesView === 'map') return renderFavesMap(all, byG);
   let rows;
   if (favesFilter === 'mine') rows = [['我收藏的商家', all.filter((b) => b.linli_business_faves?.some((f) => f.user_id === meId()))]];
   else if (favesFilter) rows = [[favesFilter, byG[favesFilter] || []]];
@@ -1548,6 +1567,30 @@ async function renderFaves() {
   const list = $('#list'); if (!list) return;
   list.innerHTML = posts?.length ? posts.map((p) => postCard(p, false)).join('') : '<div class="empty">还没有推荐，去过好店的话来写第一条吧！</div>';
   if (posts?.length) bindPosts(list, posts);
+}
+
+function favesPopup(b) {
+  const d = favesMe && hasPos(b) ? ` · 距你 ${fmtKm(distKm(favesMe, b))}` : '';
+  return `<div class="bm-pop"><b>${esc(b.name)}</b><span>${esc(b.categories?.[0] || b.category || '')}${d}</span>
+    ${exact(b) ? '' : '<span class="muted">大概位置（店主没有公开地址）</span>'}
+    <div><a href="#/b/${b.id}">查看店铺</a>${exact(b) ? `<a href="${navUrl(b)}" target="_blank" rel="noopener" class="go">导航</a>` : ''}</div></div>`;
+}
+async function renderFavesMap(all, byG) {
+  let list = favesFilter === 'mine' ? all.filter((b) => b.linli_business_faves?.some((f) => f.user_id === meId())) : favesFilter ? (byG[favesFilter] || []) : all;
+  const onMap = list.filter(hasPos), off = list.filter((b) => !hasPos(b));
+  if (favesMe) onMap.sort((x, y) => distKm(favesMe, x) - distKm(favesMe, y));
+  const row = (b) => `<a class="bm-item" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.categories?.[0] || b.category || '')}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</span></div>
+    ${favesMe ? `<em>${fmtKm(distKm(favesMe, b))}</em>` : ''}</a>`;
+  $('#fRows').innerHTML = `<div class="bm-wrap"><div id="fMap" class="bm-map"></div></div>
+    <div class="card bm-list"><div class="bm-head">${favesMe ? '离你最近的商家' : '地图上的商家'} <span class="muted">${onMap.length}</span></div>
+    ${onMap.length ? onMap.map(row).join('') : `<p class="muted small" style="margin:6px 0">${list.length ? '这些商家还没有填写地址' : '这个分类还没有商家'}</p>`}
+    ${off.length ? `<div class="bm-head" style="margin-top:12px">没有地址的商家（上门服务等） <span class="muted">${off.length}</span></div>${off.map(row).join('')}` : ''}</div>`;
+  try {
+    const m = await bizMap($('#fMap'), onMap, { esc, popup: favesPopup });
+    if (favesMe) m.showMe(favesMe);
+  } catch { $('#fMap').outerHTML = '<div class="card empty">地图暂时加载不出来，请稍后再试</div>'; }
+  $('#list').innerHTML = '';
+  $('#view').querySelector('h2.page-title')?.remove();
 }
 
 // ================= 活动 =================
@@ -1926,12 +1969,12 @@ async function renderCampDetail(id, cid) {
 // 首页信息流里的赞助广告
 async function injectFeedAd(list) {
   if (!state.session || !list) return;
-  const { data } = await sb.from('linli_campaigns').select('id,headline,body,image_url,cta,owner_id,linli_businesses(id,name,cover_url,phone,website,owner_id)').eq('status', 'active').limit(20);
+  const { data } = await sb.from('linli_campaigns').select('id,headline,body,image_url,cta,owner_id,linli_businesses(id,name,cover_url,phone,website,owner_id,neighborhood,show_address,lat,lon)').eq('status', 'active').limit(20);
   if (!data?.length) return;
   const c = data[Math.floor(Math.random() * data.length)], b = c.linli_businesses; if (!b) return;
   const el = document.createElement('div');
   el.className = 'card feed-ad';
-  el.innerHTML = adPreview(b, c);
+  el.innerHTML = adPreview(b, c) + (exact(b) ? `<div class="ad-where">${icon('pin', 's')}<span>${esc(b.neighborhood || '查看位置')}</span><a href="#/b/${b.id}">看地图</a><a href="${navUrl(b)}" target="_blank" rel="noopener" class="ad-nav">导航 ${icon('locate', 's')}</a></div>` : '');
   const after = list.children[1] || list.lastElementChild;
   after ? after.after(el) : list.append(el);
   const mine = c.owner_id === meId();

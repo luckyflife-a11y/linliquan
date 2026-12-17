@@ -1121,3 +1121,33 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .area-pick .area-other { margin-top: 8px; width: 100%; }
 .area-pick select + select, .area-pick .area-lock + select { margin-top: 8px; }
 .area-pick .area-lock { margin-bottom: 2px; }
+
+/* ===== 小组管理 v64 ===== */
+.gbtns{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.gdot{font-style:normal;background:#d9534f;color:#fff;border-radius:9px;padding:0 6px;font-size:12px;margin-left:4px}
+.grules{padding:12px 16px}.grules summary{cursor:pointer}.grules div{margin-top:6px;line-height:1.7}
+.rmodal .grules{background:var(--bg,#f7f6ef);border-radius:10px;padding:10px 12px}
+.gcode{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px;background:#fbfaf5}
+.gcode h4{margin:0 0 8px;font-size:15px}
+.gcode-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.gcode ul{margin:6px 0 0;padding-left:18px;line-height:1.7;font-size:14px}
+.gcode .ok{color:#106348}.gcode .no{color:#c0392b}
+.gform .field{margin-bottom:14px}.gform .field>label:not(.gmode){display:block;font-weight:600;margin-bottom:6px}
+.gpick{display:flex;flex-wrap:wrap;gap:6px}
+.gpick button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:20px;cursor:pointer}
+.gpick.col{margin-top:8px}.gpick.col button{width:28px;height:28px;border-radius:50%}
+.gpick button.on{outline:2px solid #106348;outline-offset:2px}
+.gmode{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.gmode b{display:block}.gmode span{color:var(--muted,#6b7280);font-size:13.5px}
+.gact{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.grole{font-style:normal;font-size:12px;border-radius:6px;padding:1px 6px;margin-left:6px;background:#e6f1ec;color:#106348}
+.grole.owner{background:#fff1e6;color:#b4541a}
+.glog{padding:6px 0;border-bottom:1px solid var(--line)}
+@media (max-width:760px){.gcode-cols{grid-template-columns:1fr}.gbtns{flex-direction:row;flex-wrap:wrap}.blk-row{flex-wrap:wrap}}
+.gform #gN{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff}
+.gmode input{width:auto;flex:none;margin-top:4px}
+@media (max-width:760px){.gmhead{flex-wrap:wrap}.gmhead h2{font-size:20px}}
+.gform .field label.gmode{display:flex}
+@media (max-width:760px){.gmhead>div{flex:1 1 calc(100% - 64px)}}
+.gmtitle{flex:1;min-width:0}
+@media (max-width:760px){.gmhead .gmtitle{flex:1 1 calc(100% - 64px)}}

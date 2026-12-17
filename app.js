@@ -2,7 +2,7 @@ import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/locatio
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js';
+import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';

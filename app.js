@@ -1,7 +1,8 @@
-import { wxText, wxIcon, hoodFrom, streetOf, shortAddr } from './modules/location-labels.js';
+import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.js';
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
+import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue } from './modules/areas.js?v=66';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=65';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -280,7 +281,7 @@ const BIZ_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?
 async function renderRightbar() {
   const rb = $('#rightbar');
   const hood = state.profile?.neighborhood;
-  rb.innerHTML = (hood ? `<div class="card side-card"><div class="hood-row"><span class="dot"></span><div><b>${esc(hood)}</b><div class="small muted" id="hoodSub">我的社区</div></div></div>
+  rb.innerHTML = (hood ? `<div class="card side-card"><div class="hood-row"><span class="dot"></span><div><b>${esc(areaName(hood))}</b><div class="small muted" id="hoodSub">我的地区</div></div></div>
       <a class="side-link" href="#/t/安全提醒">查看所有提醒${icon('right', 's')}</a></div>` : '') +
     `<div class="card side-card promo"><img src="${BIZ_PHOTO}" alt="一位店主在店里用平板电脑" loading="lazy">
       <div class="promo-in"><b>你有本地生意吗？</b><p>创建商家页面，让附近的邻居认识你、推荐你，带来新顾客。</p></div>
@@ -393,25 +394,25 @@ async function renderOnboard(step = 1, found = null) {
     <div class="ob-bar"><span style="width:${[0, 14, 28, 42, 56, 70, 84, 100, 100][step]}%"></span></div>`;
   if (step === 1) {
     v.innerHTML = `<div class="ob">${head}
-      <h1>太好了！现在来找你的社区</h1>
+      <h1>太好了！现在来找你所在的城市</h1>
       <div class="ob-field" id="obWrap"><input type="text" id="obAddr" placeholder=" " autocomplete="street-address"><label for="obAddr">门牌号和街道名</label>
         <button class="ob-loc" id="obLoc" title="使用当前位置" aria-label="使用当前位置">${icon('locate')}</button>
         <div class="ob-sug" id="obSug" hidden></div></div>
       <p class="ob-err" id="obErr" hidden>${icon('warn', 's')}请从下拉列表中选择有效地址</p>
-      <p class="ob-note">${icon('shield', 's')}<span>你的地址只用来找到你所在的社区，不会显示给其他邻居。我们只保存社区名称。</span></p>
+      <p class="ob-note">${icon('shield', 's')}<span>你的地址只用来找到你所在的城市 / 地区，不会显示给其他邻居。我们只保存地区名称。</span></p>
       <div id="obFound"></div>
-      <button type="button" class="plain" id="obManual">找不到地址？直接填写你的社区名</button>
-      <div class="ob-field" id="obManualBox" hidden><input type="text" id="obHoodIn" maxlength="40" placeholder=" "><label for="obHoodIn">社区名，例如 North York、万锦、Flushing</label></div>
+      <button type="button" class="plain" id="obManual">不想填地址？直接选择你的城市 / 地区</button>
+      <div class="field" id="obManualBox" hidden>${areaPicker('obHoodIn')}</div>
       <div class="ob-actions"><button class="btn big-r" id="obNext">继续</button></div>
       <div class="modal" id="locModal"><div class="modal-box">
         <h2>使用当前位置作为你的地址？</h2>
-        <p>邻里圈会用你的位置帮你找到所在的社区。浏览器会询问你是否允许使用位置。</p>
+        <p>邻里圈会用你的位置帮你找到所在的城市 / 地区。浏览器会询问你是否允许使用位置。</p>
         <button class="btn dark wide" id="useLoc">使用当前位置 ${icon('locate', 's')}</button>
         <button class="plain wide" id="typeAddr">手动输入地址</button></div></div></div>`;
     let chosen = found;
     const setErr = (on) => { $('#obErr').hidden = !on; $('#obWrap').classList.toggle('err', on); };
     const showFound = () => {
-      $('#obFound').innerHTML = chosen ? `<div class="ob-found">${icon('pin', 's')}<div>找到你的社区：<b>${esc(chosen.hood)}</b><div class="small muted">${esc(chosen.label)}</div></div></div>` : '';
+      $('#obFound').innerHTML = chosen ? `<div class="ob-found">${icon('pin', 's')}<div>你所在的地区：<b>${esc(areaName(chosen.hood))}</b><div class="small muted">${esc(chosen.label)}</div></div></div>` : '';
     };
     showFound();
     $('#obBack').onclick = () => { location.hash = '#/'; };
@@ -425,7 +426,7 @@ async function renderOnboard(step = 1, found = null) {
       navigator.geolocation.getCurrentPosition(async (pos) => {
         try {
           const r = await reverseGeo(pos.coords.latitude, pos.coords.longitude);
-          chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: pos.coords.latitude, lon: pos.coords.longitude, street: streetOf(r) };
+          chosen = { hood: areaFrom(r.address), label: shortAddr(r), lat: pos.coords.latitude, lon: pos.coords.longitude, street: streetOf(r) };
           $('#obAddr').value = shortAddr(r); setErr(false);
           showFound();
         } catch { toast('定位查询失败，请手动输入地址'); }
@@ -439,7 +440,7 @@ async function renderOnboard(step = 1, found = null) {
       box.hidden = !results.length;
       box.querySelectorAll('button').forEach((b) => b.onclick = () => {
         const r = results[+b.dataset.i];
-        chosen = { hood: hoodFrom(r.address), label: shortAddr(r), lat: +r.lat, lon: +r.lon, street: streetOf(r) };
+        chosen = { hood: areaFrom(r.address), label: shortAddr(r), lat: +r.lat, lon: +r.lon, street: streetOf(r) };
         $('#obAddr').value = shortAddr(r); box.hidden = true; setErr(false); showFound();
       });
     };
@@ -455,10 +456,11 @@ async function renderOnboard(step = 1, found = null) {
         results = r; showSug();
       }, 500);
     };
+    bindAreaPicker($('#obManualBox'));
     $('#obManual').onclick = () => { $('#obManualBox').hidden = false; $('#obManual').hidden = true; $('#obHoodIn').focus(); };
     $('#obNext').onclick = async () => {
-      const manual = !$('#obManualBox').hidden && $('#obHoodIn').value.trim();
-      if (manual) chosen = { hood: manual.slice(0, 40), label: '手动填写', lat: null, lon: null, street: '' };
+      const manual = !$('#obManualBox').hidden && areaValue('obHoodIn');
+      if (manual) chosen = { hood: manual, label: '自己选择', lat: null, lon: null, street: '' };
       if (!chosen || !chosen.hood) {
         const q = $('#obAddr').value.trim();
         if (q.length >= 4) { results = await lookupOnce(q); showSug(); }
@@ -470,7 +472,7 @@ async function renderOnboard(step = 1, found = null) {
     };
   } else if (step === 2) {
     v.innerHTML = `<div class="ob">${head}
-      <h1>你的社区找到了！来看看 ${esc(found.hood)}</h1>
+      <h1>你的社区找到了！来看看 ${esc(areaName(found.hood))}</h1>
       <div class="pk-grid">
         <div class="pk map" id="pkMap"><div class="pin">${icon('check', 's')}${esc(found.street || found.hood)}</div><span class="osm">© OpenStreetMap</span></div>
         <div class="pk"><div class="num" id="pkTemp">…</div><div class="muted" id="pkWx">天气</div></div>
@@ -536,18 +538,19 @@ async function renderOnboard(step = 1, found = null) {
     const p = state.profile || {};
     let newAvatar = null;
     v.innerHTML = `<div class="ob">${head}
-      <h1>欢迎来到 ${esc(found.hood)}！</h1>
+      <h1>欢迎来到 ${esc(areaName(found.hood))}！</h1>
       <p class="muted" style="margin-top:-8px">最后一步：告诉邻居们怎么称呼你。</p>
       <div class="row" style="margin:18px 0"><span id="avPrev">${avatar(p, meId(), 'lg')}</span><label class="upload-btn">${icon('photo', 's')}上传头像（可选）<input type="file" id="obAv" accept="image/*"></label></div>
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && p.nickname !== '新邻居' && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
-      <div class="field"><label>你的社区</label><input type="text" id="obHood" maxlength="40" value="${esc(found.hood)}"><div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
+      <div class="field"><label>你的城市 / 地区</label>${areaPicker('obHood', found.hood)}<div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">继续</button></div></div>`;
     $('#obBack').onclick = () => renderOnboard(5, found);
+    bindAreaPicker($('#view'));
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
-      const nickname = $('#obNick').value.trim(), neighborhood = $('#obHood').value.trim();
+      const nickname = $('#obNick').value.trim(), neighborhood = areaValue('obHood');
       if (!nickname) return toast('请填写昵称');
-      if (!neighborhood) return toast('请填写社区');
+      if (!neighborhood) return toast('请选择你的城市 / 地区');
       const btn = $('#obDone'); btn.disabled = true;
       try {
         const upd = { nickname, neighborhood, topics: found.topics || [] };
@@ -685,7 +688,7 @@ function postCard(p, full) {
   const long = !full && (p.content || '').length > 140;
   return `<article class="card post" data-id="${p.id}">
     <div class="post-head"><a href="#/u/${p.user_id}">${avatar(prof, p.user_id)}</a>
-      <div class="post-meta" style="flex:1"><a href="#/u/${p.user_id}"><b>${esc(name)}</b></a><br>${esc(p.neighborhood)} · ${timeAgo(p.created_at)} · ${icon('globe', 'xs')}</div>
+      <div class="post-meta" style="flex:1"><a href="#/u/${p.user_id}"><b>${esc(name)}</b></a><br>${esc(areaName(p.neighborhood))} · ${timeAgo(p.created_at)} · ${icon('globe', 'xs')}</div>
       <div class="more-wrap"><button class="iconbtn more" aria-label="更多">${icon('dots')}</button>
         <div class="menu" hidden>${meId() === p.user_id ? '<button data-act="del">删除帖子</button>' : ''}<button data-act="copy">复制链接</button>${meId() !== p.user_id ? '<button data-act="report">举报</button><button data-act="block">屏蔽这个人</button>' : ''}${state.isAdmin && meId() !== p.user_id ? '<button data-act="del">删除帖子（管理员）</button>' : ''}</div></div></div>
     ${p.category !== '动态' || p.topic ? `<div class="tags"><span class="tag ${esc(p.category)}">${esc(catLabel(p.category))}</span>${p.topic ? `<span class="tag">#${esc(p.topic)}</span>` : ''}</div>` : ''}
@@ -778,12 +781,12 @@ async function renderFeed(cat, search, topic) {
   }
   const title = search ? `<h2 class="page-title">搜索 “${esc(search)}”</h2>` : cat ? `<h2 class="page-title">${esc(catLabel(cat))}</h2>` : topic ? `<h2 class="page-title">${esc(topic)}</h2>` : '';
   const mode = state.feedMode || 'foryou';
-  const chips = !search && !cat && !topic ? `<div class="fchips">${[['foryou', '为你推荐'], ['recent', '最新'], ['nearby', '附近'], ['hot', '热门']]
+  const chips = !search && !cat && !topic ? `<div class="fchips">${[['foryou', '为你推荐'], ['recent', '最新'], ['nearby', state.profile?.neighborhood && state.profile.neighborhood !== '未填写' ? '只看' + areaName(state.profile.neighborhood) : '本地'], ['hot', '热门']]
     .map(([k, l]) => `<button class="fchip ${mode === k ? 'on' : ''}" data-m="${k}">${l}</button>`).join('')}</div>` : '';
   v.innerHTML = top + title + chips + (cat === '商家推荐' ? '<div id="bizStrip"></div>' : '') + `<div id="list"><p class="muted" style="padding:0 14px">加载中…</p></div>`;
   v.querySelectorAll('.composer2 a').forEach((a) => a.onclick = () => sessionStorage.setItem('lastCat', cat || '动态'));
   v.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {
-    if (b.dataset.m === 'nearby' && !state.profile) { toast('登录后才能看附近的帖子'); return; }
+    if (b.dataset.m === 'nearby' && !state.profile) { toast('登录后才能看本地的帖子'); return; }
     state.feedMode = b.dataset.m; renderFeed(cat, search, topic);
   });
 
@@ -900,9 +903,10 @@ function renderNew() {
     <div class="field"><label>图片（最多 6 张）</label>
       <label class="upload-btn">📷 添加图片<input type="file" id="pfiles" accept="image/*" multiple></label>
       <div class="thumbs" id="thumbs"></div></div>
-    <div class="field"><label>社区</label><input type="text" id="phood" maxlength="40" value="${esc(state.profile?.neighborhood || '')}"></div>
+    <div class="field"><label>发到哪个城市 / 地区</label>${areaPicker('phood', state.profile?.neighborhood === '未填写' ? '' : state.profile?.neighborhood || '')}</div>
     <div class="row"><button class="btn" id="psend">发布</button><a class="btn ghost" href="#/">取消</a></div></div>`;
   let category = fromCat;
+  bindAreaPicker($('#view'));
   const togglePrice = () => { $('#priceField').style.display = category === '二手' ? '' : 'none'; };
   document.querySelectorAll('#pcats .chip').forEach((b) => b.onclick = () => {
     category = b.dataset.k; document.querySelectorAll('#pcats .chip').forEach((x) => x.classList.toggle('on', x === b)); togglePrice();
@@ -919,7 +923,7 @@ function renderNew() {
   };
   $('#psend').onclick = async () => {
     const title = $('#ptitle').value.trim(), content = $('#pcontent').value.trim();
-    const neighborhood = $('#phood').value.trim() || state.profile?.neighborhood || '未填写';
+    const neighborhood = areaValue('phood') || state.profile?.neighborhood || '未填写';
     const priceRaw = $('#pprice').value;
     if (!title) return toast('请填写标题');
     if (!content) return toast('请填写内容');
@@ -949,7 +953,7 @@ async function renderProfile(uid) {
   const likes = (posts || []).reduce((n, p) => n + (p.linli_reactions?.length || 0), 0);
   v.innerHTML = `<div class="card"><div class="profile-cover"></div>
     <div class="profile-top">${avatar(prof, uid, 'lg')}<div style="flex:1"><h2>${esc(prof.nickname)}</h2>
-      <div class="muted">📍 ${esc(prof.neighborhood)} · ${new Date(prof.created_at).toLocaleDateString('zh-CN')} 加入</div></div>
+      <div class="muted">📍 ${esc(areaName(prof.neighborhood))} · ${new Date(prof.created_at).toLocaleDateString('zh-CN')} 加入</div></div>
       ${mine ? '<a class="btn small ghost" href="#/me">编辑资料</a>' : state.session ? `<div class="row" style="gap:6px">${isBlocked(uid) ? '' : '<button class="btn small" id="profDM">发私信</button>'}<div class="more-wrap"><button class="iconbtn more" id="profMore" aria-label="更多">${icon('dots')}</button>
         <div class="menu" id="profMenu" hidden><button id="profRep">举报这个人</button><button id="profBlk">${isBlocked(uid) ? '取消屏蔽' : '屏蔽这个人'}</button></div></div></div>` : ''}</div>
     <p style="margin:12px 0 0;white-space:pre-wrap">${prof.bio ? esc(prof.bio) : `<span class="muted">${mine ? '还没有写简介，点“编辑资料”介绍一下自己吧' : '这位邻居还没有写简介'}</span>`}</p>
@@ -975,17 +979,18 @@ function renderEditProfile() {
     <div class="row" style="margin-bottom:14px"><span id="avPrev">${avatar(p, meId(), 'lg')}</span>
       <label class="upload-btn">更换头像<input type="file" id="mavatar" accept="image/*"></label></div>
     <div class="field"><label>昵称</label><input type="text" id="mnick" maxlength="20" value="${esc(p.nickname || '')}"></div>
-    <div class="field"><label>所在社区</label><input type="text" id="mhood" maxlength="40" value="${esc(p.neighborhood || '')}"></div>
+    <div class="field"><label>所在城市 / 地区</label>${areaPicker('mhood', p.neighborhood || '')}</div>
     <div class="field"><label>个人简介</label><textarea id="mbio" maxlength="300" placeholder="比如：住在这里 5 年了，喜欢做饭和遛狗">${esc(p.bio || '')}</textarea></div>
     <p class="muted small">登录邮箱：${esc(state.session.user.email)}（只有你自己看得到）</p>
     <div class="row"><button class="btn" id="msave">保存</button><a class="btn ghost" href="#/u/${meId()}">取消</a></div></div>`;
+  bindAreaPicker($('#view'));
   $('#mavatar').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
     newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`;
   };
   $('#msave').onclick = async () => {
-    const nickname = $('#mnick').value.trim(), neighborhood = $('#mhood').value.trim(), bio = $('#mbio').value.trim();
-    if (!nickname || !neighborhood) return toast('昵称和社区都要填');
+    const nickname = $('#mnick').value.trim(), neighborhood = areaValue('mhood'), bio = $('#mbio').value.trim();
+    if (!nickname || !neighborhood) return toast('昵称和城市 / 地区都要填');
     const btn = $('#msave'); btn.disabled = true;
     try {
       const upd = { nickname, neighborhood, bio: bio || null };
@@ -1054,15 +1059,15 @@ function renderReset() {
 function renderSignup() {
   $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">加入邻里圈</h2>${socialBlock()}
     <div class="field"><label>昵称</label><input type="text" id="snick" maxlength="20" placeholder="邻居们怎么称呼你"></div>
-    <div class="field"><label>所在社区</label><input type="text" id="shood" maxlength="40" placeholder="例如：North York、万锦、列治文山" value="${esc(sessionStorage.getItem('hood') || '')}"></div>
+    <div class="field"><label>所在城市 / 地区</label>${areaPicker('shood', sessionStorage.getItem('hood') || '')}</div>
     <div class="field"><label>邮箱</label><input type="email" id="semail" autocomplete="email"></div>
     <div class="field"><label>密码（至少 6 位）</label><input type="password" id="spass" autocomplete="new-password"></div>
     <div class="row"><button class="btn" id="sgo">注册</button><span class="muted">已有账号？<a href="#/login">登录</a></span></div></div>`;
-  fillSocial($('#view'));
+  fillSocial($('#view')); bindAreaPicker($('#view'));
   $('#sgo').onclick = async () => {
-    const nickname = $('#snick').value.trim(), neighborhood = $('#shood').value.trim();
+    const nickname = $('#snick').value.trim(), neighborhood = areaValue('shood');
     if (!nickname) return toast('请填写昵称');
-    if (!neighborhood) return toast('请填写所在社区');
+    if (!neighborhood) return toast('请选择所在城市 / 地区');
     $('#sgo').disabled = true;
     const { data, error } = await sb.auth.signUp({
       email: $('#semail').value.trim(), password: $('#spass').value,
@@ -1163,7 +1168,7 @@ const BIZ_STEPS = [
             dd.innerHTML = r.map((x, i) => `<button type="button" data-i="${i}">${icon('pin', 's')} ${esc(shortAddr(x))}</button>`).join('');
             dd.hidden = !r.length;
             dd.querySelectorAll('button').forEach((b) => b.onmousedown = (e) => { e.preventDefault(); const x = r[+b.dataset.i];
-              a.value = shortAddr(x); d.picked = { hood: hoodFrom(x.address), lat: x.lat, lon: x.lon }; dd.hidden = true; upd(); });
+              a.value = shortAddr(x); d.picked = { hood: areaFrom(x.address), lat: x.lat, lon: x.lon }; dd.hidden = true; upd(); });
           } catch { /* 地址搜索失败时允许手动填写 */ } }, 500); };
       a.onblur = () => setTimeout(() => { dd.hidden = true; }, 150);
       $('#bzTravel').onchange = (e) => { const on = e.target.checked; $('#bzAreaBox').classList.toggle('off', !on); $('#bzArea').disabled = !on; upd(); };
@@ -1208,7 +1213,7 @@ function bizThumb(b) {
   return b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy">` : `<span class="bt-ph">${esc(b.name.slice(0, 1))}</span>`;
 }
 function bizMini(b) {
-  return `<a class="bmini" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.category || '')}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</span>
+  return `<a class="bmini" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.category || '')}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</span>
     <span>${icon('heart', 's')} ${b.linli_business_faves?.length || 0} 位邻居收藏</span></div></a>`;
 }
 async function bizStrip() {
@@ -1229,11 +1234,12 @@ async function renderBizEdit(id) {
       <select id="eAdd" style="margin-top:8px"><option value="">+ 添加类别</option>${BIZ_ALL_CATS.map((c) => `<option>${c}</option>`).join('')}</select></div>
     <div class="field"><label>电话</label><input id="ePhone" maxlength="40" value="${esc(b.phone || '')}"></div>
     <div class="field"><label>地址</label><input id="eAddr" maxlength="200" value="${esc(b.address || '')}"></div>
-    <div class="field"><label>所在社区</label><input id="eHood" maxlength="40" value="${esc(b.neighborhood || '')}"></div>
+    <div class="field"><label>所在城市 / 地区</label>${areaPicker('eHood', b.neighborhood || '')}</div>
     <div class="field"><label>网站或微信号</label><input id="eWeb" maxlength="200" value="${esc(b.website || '')}"></div>
     <div class="field"><label>简介</label><textarea id="eDesc" maxlength="2000">${esc(b.description || '')}</textarea></div>
     <div class="field"><label>封面照片</label><label class="bz-photo" id="ePhotoBox">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : `${icon('photo')}<span>上传封面照片</span>`}<input type="file" id="ePhoto" accept="image/*" hidden></label></div>
     <div class="row"><button class="btn" id="eSave">保存</button><a class="btn ghost" href="#/b/${b.id}">取消</a></div></div>`;
+  bindAreaPicker($('#view'));
   let cats = [...(b.categories || [])];
   const drawCats = () => { $('#eCats').innerHTML = cats.map((c, i) => `<button type="button" class="tchip on" data-i="${i}">${esc(c)} ✕</button>`).join(''); $('#eCats').querySelectorAll('button').forEach((x) => x.onclick = () => { cats.splice(+x.dataset.i, 1); drawCats(); }); };
   drawCats();
@@ -1244,7 +1250,7 @@ async function renderBizEdit(id) {
     const btn = $('#eSave'); btn.disabled = true;
     try {
       if (!cats.length) { btn.disabled = false; return toast('至少选择 1 个类别'); }
-      const row = { name, category: cats[0], categories: cats, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: $('#eHood').value.trim() || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
+      const row = { name, category: cats[0], categories: cats, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: areaValue('eHood') || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
       if (file) row.cover_url = await uploadImage(file, 1600);
       if (row.address && (row.address !== b.address || !hasPos(b))) { try { const g = (await lookupOnce(row.address, 1))[0]; if (g) { row.lat = +g.lat; row.lon = +g.lon; } } catch { /* 查不到就不更新地图位置 */ } }
       if (!row.address) { row.lat = null; row.lon = null; }
@@ -1273,7 +1279,7 @@ async function renderBiz(id) {
       <div class="bp-cover" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>
         <button class="rbtn sm" onclick="history.back()" aria-label="返回">${icon('left')}</button>
         <div class="bp-name"><span class="ba-logo">${icon('store', 's')}</span><h1>${esc(b.name)}</h1>
-          <div>${esc((b.categories?.length ? b.categories.slice(0, 3) : [b.category || '']).join(' · '))}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</div></div></div>
+          <div>${esc((b.categories?.length ? b.categories.slice(0, 3) : [b.category || '']).join(' · '))}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</div></div></div>
       <div class="ba-btns bp-btns">
         <button class="${faved ? 'on' : ''}" id="bpFave">${faved ? '已收藏' : '收藏'} ${icon('heart', 's')} <em>${faves}</em></button>
         <button id="bpMsg">私信 ${icon('chat', 's')}</button>
@@ -1379,7 +1385,7 @@ async function renderBizCampaign(id) {
 }
 function adTemplates(b) {
   const cat = (b.categories?.[0] || b.category || '本地服务');
-  const hood = b.neighborhood || '附近';
+  const hood = areaName(b.neighborhood) || '附近';
   return {
     h: [`${hood}邻居身边的${cat}`, `${b.name}：认真做好每一单`, `${hood}的老字号${cat}，欢迎邻居来坐坐`],
     d: [`我们是${hood}的${b.name}，专注${cat}。价格实在、服务贴心，邻居推荐的邻居优先安排。有问题可以直接私信或打电话问我们！`,
@@ -1465,7 +1471,7 @@ function marketCard(p) {
   return `<a class="mcard ${p.sold ? 'sold' : ''}" href="#/post/${p.id}"><div class="mimg">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span>${icon('photo')}</span>`}
       ${disc ? `<em class="moff">省 ${money(Number(p.orig_price) - Number(p.price))}</em>` : ''}${p.sold ? '<em class="msold">已售出</em>' : ''}</div>
     <div class="mprice"><b>${price}</b>${disc ? `<s>${money(p.orig_price)}</s>` : ''}</div>
-    <div class="mtitle">${esc(p.title)}</div><div class="mmeta">${timeAgo(p.created_at)} · ${esc(p.neighborhood || '')}</div></a>`;
+    <div class="mtitle">${esc(p.title)}</div><div class="mmeta">${timeAgo(p.created_at)} · ${esc(areaName(p.neighborhood))}</div></a>`;
 }
 async function renderMarket() {
   const v = $('#view');
@@ -1475,7 +1481,7 @@ async function renderMarket() {
     <div class="mfilters">
       ${sel('fCat', [['', '分类：全部'], ...MARKET_CATS.map((c) => [c, c])], mk.cat)}
       <button class="fchip ${mk.free ? 'on' : ''}" id="fFree">免费</button>
-      ${sel('fNear', [['', '范围：全部社区'], ['1', '范围：我的社区']], mk.near ? '1' : '')}
+      ${sel('fNear', [['', '范围：所有地区'], ['1', '范围：我的地区']], mk.near ? '1' : '')}
       ${sel('fSort', [['new', '排序：最新'], ['low', '价格从低到高'], ['high', '价格从高到低']], mk.sort)}
       ${sel('fMax', [['', '价格：不限'], ['20', '$20 以下'], ['50', '$50 以下'], ['100', '$100 以下'], ['500', '$500 以下']], mk.max)}
       <button class="fchip ${mk.disc ? 'on' : ''}" id="fDisc">打折</button></div>
@@ -1486,7 +1492,7 @@ async function renderMarket() {
     mk.tab = b.dataset.t; renderMarket(); });
   $('#fCat').onchange = (e) => { mk.cat = e.target.value; renderMarket(); };
   $('#fFree').onclick = () => { mk.free = !mk.free; renderMarket(); };
-  $('#fNear').onchange = (e) => { if (e.target.value && !state.profile) { toast('登录后才能按社区筛选'); e.target.value = ''; return; } mk.near = !!e.target.value; renderMarket(); };
+  $('#fNear').onchange = (e) => { if (e.target.value && !state.profile) { toast('登录后才能按地区筛选'); e.target.value = ''; return; } mk.near = !!e.target.value; renderMarket(); };
   $('#fSort').onchange = (e) => { mk.sort = e.target.value; renderMarket(); };
   $('#fMax').onchange = (e) => { mk.max = e.target.value; renderMarket(); };
   $('#fDisc').onclick = () => { mk.disc = !mk.disc; renderMarket(); };
@@ -1579,7 +1585,7 @@ async function renderFavesMap(all, byG) {
   let list = favesFilter === 'mine' ? all.filter((b) => b.linli_business_faves?.some((f) => f.user_id === meId())) : favesFilter ? (byG[favesFilter] || []) : all;
   const onMap = list.filter(hasPos), off = list.filter((b) => !hasPos(b));
   if (favesMe) onMap.sort((x, y) => distKm(favesMe, x) - distKm(favesMe, y));
-  const row = (b) => `<a class="bm-item" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.categories?.[0] || b.category || '')}${b.neighborhood ? ' · ' + esc(b.neighborhood) : ''}</span></div>
+  const row = (b) => `<a class="bm-item" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.categories?.[0] || b.category || '')}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</span></div>
     ${favesMe ? `<em>${fmtKm(distKm(favesMe, b))}</em>` : ''}</a>`;
   $('#fRows').innerHTML = `<div class="bm-wrap"><div id="fMap" class="bm-map"></div></div>
     <div class="card bm-list"><div class="bm-head">${favesMe ? '离你最近的商家' : '地图上的商家'} <span class="muted">${onMap.length}</span></div>
@@ -1605,7 +1611,7 @@ function evTime(iso) {
 function eventCard(e) {
   const going = e.linli_event_rsvps?.some((r) => r.user_id === meId());
   return `<div class="ecard"><a href="#/e/${e.id}" class="eimg">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : `<span>${icon('events')}</span>`}</a>
-    <a href="#/e/${e.id}"><b>${esc(e.title)}</b></a><div class="emeta">${evTime(e.starts_at)}${e.neighborhood ? ' · ' + esc(e.neighborhood) : ''}</div>
+    <a href="#/e/${e.id}"><b>${esc(e.title)}</b></a><div class="emeta">${evTime(e.starts_at)}${e.neighborhood ? ' · ' + esc(areaName(e.neighborhood)) : ''}</div>
     <button class="btn gray egoing ${going ? 'on' : ''}" data-id="${e.id}" data-g="${going ? 1 : 0}">${going ? '✓ 感兴趣' : '感兴趣？'}${e.linli_event_rsvps?.length ? ` · ${e.linli_event_rsvps.length}` : ''}</button></div>`;
 }
 function bindGoing(root, again) {
@@ -1656,10 +1662,11 @@ function renderEventNew() {
     <div class="field"><label>类型</label><select id="evType">${EVENT_TYPES.map((t) => `<option>${t}</option>`).join('')}</select></div>
     <div class="field"><label>开始时间</label><input type="datetime-local" id="evAt" value="${local}"></div>
     <div class="field"><label>地点</label><input id="evLoc" maxlength="200" placeholder="比如：Exhibition Park 野餐区"></div>
-    <div class="field"><label>社区</label><input id="evHood" maxlength="40" value="${esc(state.profile?.neighborhood || '')}"></div>
+    <div class="field"><label>城市 / 地区</label>${areaPicker('evHood', state.profile?.neighborhood === '未填写' ? '' : state.profile?.neighborhood || '')}</div>
     <div class="field"><label>活动介绍</label><textarea id="evD" maxlength="3000" placeholder="活动内容、要带什么、怎么报名……"></textarea></div>
     <div class="field"><label>活动海报（可选）</label><label class="bz-photo" id="evPh">${icon('photo')}<span>上传图片</span><input type="file" id="evImg" accept="image/*" hidden></label></div>
     <div class="row"><button class="btn" id="evSave">发布活动</button><a class="btn ghost" href="#/events">取消</a></div></div>`;
+  bindAreaPicker($('#view'));
   $('#evImg').onchange = (e) => { file = e.target.files[0] || null; if (file) $('#evPh').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; };
   $('#evSave').onclick = async () => {
     const title = $('#evT').value.trim(); if (!title) return toast('请填写活动名称');
@@ -1667,7 +1674,7 @@ function renderEventNew() {
     const btn = $('#evSave'); btn.disabled = true;
     try {
       const image_url = file ? await uploadImage(file, 1600) : null;
-      const { data, error } = await sb.from('linli_events').insert({ title, type: $('#evType').value, starts_at: new Date(at).toISOString(), location: $('#evLoc').value.trim() || null, neighborhood: $('#evHood').value.trim() || null, description: $('#evD').value.trim() || null, image_url }).select('id').single();
+      const { data, error } = await sb.from('linli_events').insert({ title, type: $('#evType').value, starts_at: new Date(at).toISOString(), location: $('#evLoc').value.trim() || null, neighborhood: areaValue('evHood') || null, description: $('#evD').value.trim() || null, image_url }).select('id').single();
       if (error) throw error;
       toast('活动已发布！'); location.hash = `#/e/${data.id}`;
     } catch (e) { toast(zhError(e)); btn.disabled = false; }
@@ -1681,7 +1688,7 @@ async function renderEvent(id) {
   v.innerHTML = `<p style="margin:0 0 10px;padding:0 4px"><a href="#/events" class="muted">← 所有活动</a></p>
     <div class="card bpage">${e.image_url ? `<img class="ev-hero" src="${esc(e.image_url)}" alt="">` : `<div class="ev-hero ph">${icon('events')}</div>`}
       <div class="bp-info"><span class="tag">${esc(e.type || '活动')}</span><h1 style="margin:4px 0">${esc(e.title)}</h1>
-        <div>${icon('events', 's')} ${evTime(e.starts_at)}</div>${e.location ? `<div>${icon('pin', 's')} ${esc(e.location)}${e.neighborhood ? ' · ' + esc(e.neighborhood) : ''}</div>` : ''}
+        <div>${icon('events', 's')} ${evTime(e.starts_at)}</div>${e.location ? `<div>${icon('pin', 's')} ${esc(e.location)}${e.neighborhood ? ' · ' + esc(areaName(e.neighborhood)) : ''}</div>` : ''}
         <div class="row" style="align-items:center">${avatar(e.linli_profiles, e.created_by, 'sm')}<span class="muted">发起人：${esc(e.linli_profiles?.nickname || '邻居')}</span></div>
         ${e.description ? `<p class="bp-desc">${esc(e.description)}</p>` : ''}
         <div class="row"><button class="btn egoing ${going ? 'on' : ''}" data-id="${e.id}" data-g="${going ? 1 : 0}">${going ? '✓ 我感兴趣' : '感兴趣？'}</button>
@@ -1776,7 +1783,7 @@ async function renderMessages(otherId) {
   if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(p.image_urls[0])}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${Number(p.price) === 0 ? '免费' : money(p.price)}</span>` : ''}</div></a>`; }
   if (ctx?.business_id) { const { data: b } = await sb.from('linli_businesses').select('id,name').eq('id', ctx.business_id).maybeSingle(); if (b) ctxHtml = `<a class="chat-ctx" href="#/b/${b.id}">${icon('store')}<div><span class="muted small">联系商家</span><b>${esc(b.name)}</b></div></a>`; }
   $('#chatMain').innerHTML = `<header class="chat-head"><a class="iconbtn back-btn" href="#/messages">${icon('left')}</a><a href="#/u/${otherId}">${avatar(other, otherId, 'sm')}</a>
-      <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(other.neighborhood || '')}</span></div></header>
+      <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(areaName(other.neighborhood))}</span></div></header>
     ${ctxHtml}<div class="chat-thread" id="thread"></div>
     <form class="chat-send" id="chatForm"><textarea id="chatText" rows="1" maxlength="2000" placeholder="写私信…"></textarea><button class="btn" id="chatBtn">发送</button></form>`;
   const drawThread = async () => {
@@ -1868,7 +1875,7 @@ async function renderCampBudget(id, cid) {
     <h2 class="page-title big">预算和投放范围</h2>
     <div class="card camp-card"><b class="camp-h">投放范围</b><p class="muted small" style="margin:2px 0 10px">你的广告会展示给商家周边这个范围内的邻居。</p>
       <div class="pills" id="cArea">${areas.map((k) => `<button type="button" data-v="${k}" class="${k === cur.area_km ? 'on' : ''}">${k} 公里</button>`).join('')}</div>
-      ${b.neighborhood ? `<p class="small muted" style="margin:10px 0 0">${icon('pin', 's')} 你的商家在 <b>${esc(b.neighborhood)}</b>，这个社区目前有 <b>${hoodN}</b> 位邻居在邻里圈。</p>` : ''}</div>
+      ${b.neighborhood ? `<p class="small muted" style="margin:10px 0 0">${icon('pin', 's')} 你的商家在 <b>${esc(areaName(b.neighborhood))}</b>，这个地区目前有 <b>${hoodN}</b> 位邻居在邻里圈。</p>` : ''}</div>
     <div class="card camp-card"><b class="camp-h">每日预算</b><p class="muted small" style="margin:2px 0 10px">每天最多花这么多钱，随时可以修改或暂停（加元）。</p>
       <div class="pills" id="cBud">${budgets.map((k) => `<button type="button" data-v="${k}" class="${k === +cur.daily_budget ? 'on' : ''}">${campMoney(k)} / 天</button>`).join('')}
         <label class="pill-in">自定义 $<input id="cBudIn" type="number" min="1" max="10000" step="1" value="${budgets.includes(+cur.daily_budget) ? '' : cur.daily_budget}" placeholder="金额"></label></div></div>
@@ -1974,7 +1981,7 @@ async function injectFeedAd(list) {
   const c = data[Math.floor(Math.random() * data.length)], b = c.linli_businesses; if (!b) return;
   const el = document.createElement('div');
   el.className = 'card feed-ad';
-  el.innerHTML = adPreview(b, c) + (exact(b) ? `<div class="ad-where">${icon('pin', 's')}<span>${esc(b.neighborhood || '查看位置')}</span><a href="#/b/${b.id}">看地图</a><a href="${navUrl(b)}" target="_blank" rel="noopener" class="ad-nav">导航 ${icon('locate', 's')}</a></div>` : '');
+  el.innerHTML = adPreview(b, c) + (exact(b) ? `<div class="ad-where">${icon('pin', 's')}<span>${esc(areaName(b.neighborhood) || '查看位置')}</span><a href="#/b/${b.id}">看地图</a><a href="${navUrl(b)}" target="_blank" rel="noopener" class="ad-nav">导航 ${icon('locate', 's')}</a></div>` : '');
   const after = list.children[1] || list.lastElementChild;
   after ? after.after(el) : list.append(el);
   const mine = c.owner_id === meId();
@@ -2058,7 +2065,7 @@ async function renderBlocked() {
   const { data } = ids.length ? await sb.from('linli_profiles').select('id,nickname,avatar_url,neighborhood').in('id', ids) : { data: [] };
   $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">屏蔽名单</h2>
     <p class="muted small">你看不到这些人的帖子和留言，他们也不能给你发私信。</p>
-    <div id="blkList">${data?.length ? data.map((p) => `<div class="blk-row">${avatar(p, p.id, 'sm')}<div style="flex:1"><b>${esc(p.nickname)}</b><br><span class="muted small">${esc(p.neighborhood || '')}</span></div><button class="btn small gray" data-u="${p.id}">取消屏蔽</button></div>`).join('')
+    <div id="blkList">${data?.length ? data.map((p) => `<div class="blk-row">${avatar(p, p.id, 'sm')}<div style="flex:1"><b>${esc(p.nickname)}</b><br><span class="muted small">${esc(areaName(p.neighborhood))}</span></div><button class="btn small gray" data-u="${p.id}">取消屏蔽</button></div>`).join('')
       : '<div class="empty">你还没有屏蔽任何人。</div>'}</div></div>`;
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
@@ -2192,7 +2199,7 @@ async function renderAdmin(tab = 'overview') {
     body.innerHTML = `<div class="ov-grid">${stat(users.length, '注册邻居', '#/admin/users')}${stat(newW, '最近 7 天新加入', '#/admin/users')}${stat(activeM, '30 天内登录过', '')}
       ${stat(bizUsers, '商家用户', '#/admin/users')}${stat(bizN, '商家页面', '#/admin/biz')}${stat(posts, '帖子', '#/admin/posts')}
       ${stat(events, '活动', '')}${stat(openN || 0, '待处理举报', '#/admin/reports')}${stat(adN || 0, '待审核广告', '#/admin/ads')}</div>
-      <div class="card ov-card"><b>各社区的邻居人数</b>${top.map(([r, n]) => `<a class="ov-bar" href="#/admin/users" data-r="${esc(r)}"><span>${esc(r)}</span><i style="width:${Math.max(4, n / max * 100)}%"></i><em>${n}</em></a>`).join('')}</div>`;
+      <div class="card ov-card"><b>各地区的邻居人数</b>${top.map(([r, n]) => `<a class="ov-bar" href="#/admin/users" data-r="${esc(r)}"><span>${esc(areaName(r))}</span><i style="width:${Math.max(4, n / max * 100)}%"></i><em>${n}</em></a>`).join('')}</div>`;
     body.querySelectorAll('.ov-bar').forEach((a) => a.onclick = () => sessionStorage.setItem('admRegion', a.dataset.r));
   }
   if (tab === 'users') {
@@ -2204,12 +2211,12 @@ async function renderAdmin(tab = 'overview') {
     body.innerHTML = `<div class="card adm-filters">
         <input id="auQ" placeholder="搜索昵称或邮箱">
         <select id="auType" class="fsel"><option value="">全部类别</option><option value="normal">普通用户</option><option value="biz">商家用户</option><option value="admin">管理员</option></select>
-        <select id="auRegion" class="fsel"><option value="">全部社区</option>${regions.map((r) => `<option ${r === f.region ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+        <select id="auRegion" class="fsel"><option value="">全部地区</option>${regions.map((r) => `<option value="${esc(r)}" ${r === f.region ? 'selected' : ''}>${esc(areaName(r))}</option>`).join('')}</select>
         <select id="auSt" class="fsel"><option value="">全部状态</option><option value="ok">正常</option><option value="banned">已封禁</option><option value="reported">被举报过</option></select>
       </div>
       <p class="muted small" id="auCount"></p>
-      <div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>邻居</th><th>邮箱</th><th>社区</th><th>类别</th><th>帖子</th><th>注册时间</th><th>最近登录</th><th>状态</th><th></th></tr></thead><tbody id="auBody"></tbody></table></div>
-      <p class="muted small">为了保护隐私，这里只显示邻居所在的社区，不显示具体门牌地址。</p>`;
+      <div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>邻居</th><th>邮箱</th><th>地区</th><th>类别</th><th>帖子</th><th>注册时间</th><th>最近登录</th><th>状态</th><th></th></tr></thead><tbody id="auBody"></tbody></table></div>
+      <p class="muted small">为了保护隐私，这里只显示邻居所在的城市 / 地区，不显示具体门牌地址。</p>`;
     const d = (t) => t ? new Date(t).toLocaleDateString('zh-CN') : '—';
     const draw = () => {
       const q = f.q.toLowerCase();
@@ -2220,7 +2227,7 @@ async function renderAdmin(tab = 'overview') {
       $('#auCount').textContent = T(`共 ${list.length} 位邻居`);
       $('#auBody').innerHTML = list.map((u) => `<tr data-id="${u.id}" class="${u.banned_at ? 'banned' : ''}">
         <td><a class="au-name" href="#/u/${u.id}">${avatar(u, u.id, 'sm')}<b>${esc(u.nickname)}</b></a></td>
-        <td class="small">${esc(u.email || '')}</td><td>${esc(u.neighborhood || '未填写')}</td>
+        <td class="small">${esc(u.email || '')}</td><td>${esc(areaName(u.neighborhood) || '未填写')}</td>
         <td>${u.is_admin ? '<em class="st">管理员</em> ' : ''}${u.businesses > 0 ? `<em class="st active" title="${esc(u.business_names || '')}">商家 ${u.businesses}</em>` : '<span class="muted small">普通用户</span>'}</td>
         <td>${u.posts}</td><td class="small">${d(u.created_at)}</td><td class="small">${u.last_sign_in_at ? timeAgo(u.last_sign_in_at) : '—'}</td>
         <td>${u.banned_at ? `<em class="st rejected" title="${esc(u.ban_reason || '')}">已封禁</em>` : u.reports ? `<em class="st pending">被举报 ${u.reports}</em>` : '<span class="muted small">正常</span>'}</td>
@@ -2243,9 +2250,9 @@ async function renderAdmin(tab = 'overview') {
   }
   if (tab === 'biz') {
     const { data } = await sb.from('linli_businesses').select('id,name,categories,category,neighborhood,phone,views,created_at,owner_id,linli_profiles!linli_businesses_owner_id_fkey(nickname),linli_business_faves(count)').order('created_at', { ascending: false }).limit(200);
-    body.innerHTML = `<div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>商家</th><th>类别</th><th>社区</th><th>店主</th><th>浏览</th><th>收藏</th><th>创建时间</th><th></th></tr></thead><tbody>
+    body.innerHTML = `<div class="card adm-table-wrap"><table class="adm-table"><thead><tr><th>商家</th><th>类别</th><th>地区</th><th>店主</th><th>浏览</th><th>收藏</th><th>创建时间</th><th></th></tr></thead><tbody>
       ${(data || []).map((b) => `<tr data-id="${b.id}"><td><a href="#/b/${b.id}"><b>${esc(b.name)}</b></a></td><td class="small">${esc((b.categories?.length ? b.categories.slice(0, 2) : [b.category || '']).join('、'))}</td>
-        <td>${esc(b.neighborhood || '')}</td><td><a href="#/u/${b.owner_id}">${esc(b.linli_profiles?.nickname || '')}</a></td><td>${b.views}</td><td>${b.linli_business_faves?.[0]?.count || 0}</td>
+        <td>${esc(areaName(b.neighborhood))}</td><td><a href="#/u/${b.owner_id}">${esc(b.linli_profiles?.nickname || '')}</a></td><td>${b.views}</td><td>${b.linli_business_faves?.[0]?.count || 0}</td>
         <td class="small">${new Date(b.created_at).toLocaleDateString('zh-CN')}</td><td><button class="btn small danger" data-del>删除</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">还没有商家</td></tr>'}</tbody></table></div>`;
     body.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
       if (!confirm(T('确定删除这个商家页面吗？删除后不能恢复。'))) return;

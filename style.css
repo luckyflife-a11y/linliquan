@@ -1115,3 +1115,7 @@ input:focus,textarea:focus,select:focus{outline-color:#d9ebe0}
 .bp-info a.bp-nav{color:#fff;align-self:flex-start;justify-content:center;padding:9px 18px;font-weight:700;text-decoration:none}
 .bp-info a.bp-nav .i{color:#fff;stroke:#fff}
 #ftKey{width:100%;max-width:440px;padding:8px 10px;border:1px solid var(--line2);border-radius:8px;font-size:14px}
+
+/* 城市 / 地区选择 (v66) */
+.area-pick select { width: 100%; }
+.area-pick .area-other { margin-top: 8px; width: 100%; }

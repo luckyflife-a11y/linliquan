@@ -390,6 +390,12 @@ v.querySelectorAll('[data-all]').forEach(el=>el.onclick=()=>showPosts(-1));
 async function renderOnboard(step = 1, found = null) {
   sessionStorage.removeItem('newUser');
   if (!state.session) { location.hash = '#/'; return; }
+  // 记住走到第几步：中途刷新或页面跳转时接着走，不会又从“选地址”重新开始
+  if (step === 1 && !found) {
+    try { const o = JSON.parse(sessionStorage.getItem('obState') || 'null'); if (o && o.uid === meId() && o.step > 1 && o.found) { step = o.step; found = o.found; } } catch {}
+  }
+  if (step > 1 && step < 8 && found) sessionStorage.setItem('obState', JSON.stringify({ uid: meId(), step, found }));
+  else if (step >= 8) sessionStorage.removeItem('obState');
   const v = $('#view');
   const head = `<div class="ob-head"><button class="iconbtn" id="obBack" aria-label="返回">${icon('back')}</button>
     <a class="brand" href="#/"><svg class="logo-svg" width="32" height="32" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#106348"/><g fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 21.5L24 9.5L38.5 21.5"/><circle cx="24" cy="29" r="9.5"/></g><circle cx="24" cy="29" r="3.8" fill="#fa914f"/></svg><span class="brand-name">邻里圈</span></a><span style="width:38px"></span></div>
@@ -535,6 +541,7 @@ async function renderOnboard(step = 1, found = null) {
     const pick = (data || []).sort((x, y) => (t.includes(y.topic) - t.includes(x.topic)) || ((y.linli_group_members?.[0]?.count || 0) - (x.linli_group_members?.[0]?.count || 0))).slice(0, 9);
     const box = $('#obG'); if (!box) return;
     box.innerHTML = pick.map((g) => groupCard(g, joined)).join('');
+    box.querySelectorAll('a[href^="#/g/"]').forEach((a) => { a.removeAttribute('href'); a.style.cursor = 'default'; });
     bindJoin(box, joined, pick);
   } else if (step === 6) {
     const p = state.profile || {};
@@ -544,13 +551,16 @@ async function renderOnboard(step = 1, found = null) {
       <p class="muted" style="margin-top:-8px">最后一步：告诉邻居们怎么称呼你。</p>
       <div class="row" style="margin:18px 0"><span id="avPrev">${avatar(p, meId(), 'lg')}</span><label class="upload-btn">${icon('photo', 's')}上传头像（可选）<input type="file" id="obAv" accept="image/*"></label></div>
       <div class="field"><label>昵称</label><input type="text" id="obNick" maxlength="20" placeholder="例如：王阿姨、Kevin、小李" value="${esc(p.nickname && p.nickname !== '新邻居' && !/^linli-test|@/.test(p.nickname) ? p.nickname : '')}"></div>
-      <div class="field"><label>你的城市 / 地区</label>${areaPicker('obHood', found.hood)}<div class="small muted" style="margin-top:4px">根据地址自动找到的，可以修改</div></div>
+      <div class="field"><label>你的城市 / 地区</label>
+        <div class="row" id="obHoodShow" style="align-items:center;gap:10px">${icon('pin', 's')}<b>${esc(areaName(found.hood))}</b><button type="button" class="plain small" id="obHoodEdit">修改</button></div>
+        <div id="obHoodBox" hidden>${areaPicker('obHood', found.hood)}</div></div>
       <div class="ob-actions"><button class="btn big-r" id="obDone">继续</button></div></div>`;
     $('#obBack').onclick = () => renderOnboard(5, found);
     bindAreaPicker($('#view'));
+    $('#obHoodEdit').onclick = () => { $('#obHoodShow').style.display = 'none'; $('#obHoodBox').hidden = false; };
     $('#obAv').onchange = (e) => { const f = e.target.files[0]; if (!f) return; newAvatar = f; $('#avPrev').innerHTML = `<img class="avatar lg" src="${URL.createObjectURL(f)}" alt="">`; };
     $('#obDone').onclick = async () => {
-      const nickname = $('#obNick').value.trim(), neighborhood = areaValue('obHood');
+      const nickname = $('#obNick').value.trim(), neighborhood = $('#obHoodBox').hidden ? found.hood : areaValue('obHood');
       if (!nickname) return toast('请填写昵称');
       if (!neighborhood) return toast('请选择你的城市 / 地区');
       const btn = $('#obDone'); btn.disabled = true;

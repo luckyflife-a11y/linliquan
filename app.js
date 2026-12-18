@@ -671,9 +671,14 @@ function groupCard(g, joinedOrSet) {
   const joined = joinedOrSet instanceof Set ? joinedOrSet : new Set(joinedOrSet ? [g.id] : []);
   const n = g.linli_group_members?.[0]?.count ?? 0;
   const [lab, cls] = joinLabel(g, joined);
-  return `<div class="gcard" data-gid="${g.id}"><a href="#/g/${g.id}">${groupAvatar(g, 'lg')}<div class="gname">${esc(g.name)}</div></a>
-    <div class="gmeta">${n ? n + ' 位成员' : '成为第一位成员'}${g.join_mode === 'approval' ? ' · 需审核' : ''}</div>
-    <button class="btn small ${cls}" data-join="${g.id}" data-mode="${g.join_mode || 'open'}" data-owner="${g.created_by || ''}">${lab}</button></div>`;
+  const short = lab.startsWith('已申请') ? '已申请' : lab;
+  const ic = g.icon ? esc(g.icon) : esc((g.name || '组').slice(0, 1));
+  const desc = (g.description || '').trim();
+  return `<div class="gcard" data-gid="${g.id}" style="--gc:${esc(g.color || '#8a94a3')}">
+    <a class="gc-main" href="#/g/${g.id}"><span class="gc-ic${g.icon ? '' : ' txt'}">${ic}</span>
+      <span class="gc-txt"><span class="gname">${esc(g.name)}</span>${desc ? `<span class="gc-desc">${esc(desc)}</span>` : ''}
+      <span class="gmeta">${n ? n + ' 位成员' : '成为第一位成员'}${g.join_mode === 'approval' ? ' · 需审核' : ''}</span></span></a>
+    <button class="gjoin ${cls}" data-join="${g.id}" data-mode="${g.join_mode || 'open'}" data-owner="${g.created_by || ''}">${short}</button></div>`;
 }
 function applyModal(g) {
   return new Promise((resolve) => {
@@ -723,9 +728,9 @@ function bindJoin(root, joinedSet, groups = []) {
     if (currentPath().startsWith('/g/') || currentPath() === '/groups') { if (!was && !pending && mode !== 'approval') toast('已加入小组'); return route(); }
     if (was) joinedSet.delete(id); else if (pending) joinedSet.pending.delete(id); else if (mode === 'approval') joinedSet.pending?.add(id); else joinedSet.add(id);
     const [lab, cls] = joinLabel(g, joinedSet);
-    b.textContent = T(lab); b.className = `btn small ${cls}`;
+    b.textContent = T(b.classList.contains('gjoin') && lab.startsWith('已申请') ? '已申请' : lab); b.className = `${b.classList.contains('gjoin') ? 'gjoin' : 'btn small'} ${cls}`;
     if (!was && mode === 'approval') return;
-    const meta = b.parentElement.querySelector('.gmeta');
+    const meta = (b.closest('.gcard') || b.parentElement).querySelector('.gmeta');
     const m = meta && meta.textContent.match(/\d+/); let n = m ? +m[0] : 0; n += was ? -1 : 1;
     if (meta) meta.textContent = T((n > 0 ? n + ' 位成员' : '成为第一位成员') + (mode === 'approval' ? ' · 需审核' : ''));
   });

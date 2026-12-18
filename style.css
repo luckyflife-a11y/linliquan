@@ -1193,3 +1193,28 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .bz-found b{display:block;margin-bottom:6px}
 .bz-found a{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid rgba(16,99,72,.15);color:var(--brand);font-weight:600}
 .bz-found a span{color:var(--muted);font-weight:400;font-size:13px;margin-left:auto}
+
+/* 小组卡片 v75：横排、浅色图标块、文字按钮（去掉大色块圆和千篇一律的胶囊按钮） */
+.ggrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.gcard{flex-direction:row;align-items:center;text-align:left;gap:14px;padding:14px 14px 14px 16px;border-radius:12px;transition:border-color .15s,background .15s}
+.gcard:hover{border-color:var(--line2);background:#fcfcfa}
+.gcard a.gc-main{flex:1;flex-direction:row;align-items:center;gap:14px;min-width:0}
+.gcard a:hover .gname{text-decoration:none}
+.gc-ic{flex:none;width:50px;height:50px;border-radius:13px;display:grid;place-items:center;font-size:25px;line-height:1;
+  background:color-mix(in srgb,var(--gc) 15%,#fff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gc) 22%,transparent)}
+.gc-ic.txt{font-size:20px;font-weight:700;color:color-mix(in srgb,var(--gc) 85%,#000)}
+.gc-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gcard .gname{font-size:15px;font-weight:600;line-height:1.35;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gc-desc{font-size:13px;color:var(--ink2);line-height:1.4;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.gcard .gmeta{font-size:12.5px;margin:0;color:var(--muted)}
+.gjoin{flex:none;border:none;background:var(--brand-soft);color:var(--brand);font:inherit;font-size:14px;font-weight:600;
+  padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.gjoin:not(.joined)::before{content:"+";margin-right:4px;font-weight:500}
+.gjoin:hover{background:var(--brand);color:#fff}
+.gjoin.joined{background:transparent;color:var(--muted);font-weight:500;padding:6px 6px}
+.gjoin.joined:hover{background:var(--hover);color:var(--ink)}
+.gjoin:disabled{opacity:.6;cursor:wait}
+@media (max-width:760px){.ggrid{grid-template-columns:1fr;padding:0}.gjoin.joined{max-width:96px;white-space:normal;text-align:right;line-height:1.3}}
+.gcard .gmeta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gjoin.joined::before{content:"✓";margin-right:4px}
+@media (max-width:760px){.gjoin.joined{max-width:none;white-space:nowrap}}

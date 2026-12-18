@@ -1,5 +1,5 @@
 // 邻里圈 AI 管理接口（MCP 连接器）
-// 让 Claude 等 AI 助手通过固定的几个“工具”管理网站：看数据、处理举报、删内容、封号、审核广告、管理小组。
+// 让 Claude 等 AI 助手通过固定的几个“工具”管理网站：看数据、处理举报、删内容、封号、审核广告、管理小组、写内容草稿。
 // 安全：需要钥匙（?key=... 或 Authorization: Bearer ...）；删除/封号/审核广告/改开关要两步确认；每一步都写日志 linli_ai_actions。
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -58,7 +58,7 @@ const textOf = (row: any) => short([row.title ?? row.name, row.content ?? row.de
 const TOOLS: Tool[] = [
   {
     name: "site_overview", title: "网站概况", readOnly: true,
-    description: "查看邻里圈的整体数据：用户数、新用户、帖子和评论数量、待处理举报、待审核广告、被封用户等。每次开始管理前先调用它。",
+    description: "查看邻里圈的整体数据：用户数、新用户、帖子和评论数量、待处理举报、待审核广告、待审核商家认领、被封用户等。每次开始管理前先调用它。",
     inputSchema: { type: "object", properties: { days: { type: "integer", description: "统计最近几天的新增数据，默认 7" } } },
     run: async (a) => {
       const d = clampN(a.days, 7, 365), s = since(d * 24);
@@ -508,7 +508,7 @@ async function handle(msg: any, label: string) {
     case "initialize": {
       const v = SUPPORTED.includes(params?.protocolVersion) ? params.protocolVersion : SUPPORTED[0];
       return reply({ protocolVersion: v, capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "linli-admin", title: "邻里圈管理", version: "1.0.0" }, instructions: INSTRUCTIONS });
+        serverInfo: { name: "linli-admin", title: "邻里圈管理", version: "1.1.0" }, instructions: INSTRUCTIONS });
     }
     case "ping": return reply({});
     case "tools/list":

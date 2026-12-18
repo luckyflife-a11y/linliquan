@@ -363,7 +363,7 @@ textarea{min-height:120px;resize:vertical}
 .me-btn .caret{position:absolute;right:-4px;bottom:-2px;background:#fff;border-radius:50%;width:18px;height:18px;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .me-btn .caret svg{width:12px;height:12px}
 .menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);min-width:180px;padding:6px;z-index:40}
-.menu[hidden]{display:none}
+.menu[hidden],.menu [hidden]{display:none}
 .menu a,.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:8px;background:none;border:none;font-size:15px;cursor:pointer;color:var(--ink);text-align:left}
 .menu a:hover,.menu button:hover{background:var(--hover)}
 /* 左侧菜单 */

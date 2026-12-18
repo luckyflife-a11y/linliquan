@@ -260,7 +260,7 @@ function renderChrome() {
           <a href="#/u/${meId()}">${icon('user', 's')}我的主页</a>
           ${state.watchOn ? `<a href="#/watch">${icon('shield', 's')}邻里守望 · 紧急帮助</a>` : ''}
           <a href="#/me">${icon('gear', 's')}设置</a><a href="#/blocked">${icon('x', 's')}屏蔽名单</a>
-          <a href="#/admin" id="admLink" ${state.isAdmin ? '' : 'hidden'}>${icon('shield', 's')}管理后台</a><div id="bizAccts"></div>
+          ${state.isAdmin ? `<a href="#/admin" id="admLink">${icon('shield', 's')}管理后台</a>` : ''}<div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
     $('#logout').onclick = async () => { await forgetPush(sb); await sb.auth.signOut(); toast('已退出'); location.hash = '#/'; };

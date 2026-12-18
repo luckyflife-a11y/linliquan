@@ -66,6 +66,7 @@ async function sendTo(userId: string, title: string, body: string, url: string) 
   const { count } = await sb.from('linli_notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null);
   const jwt = await apnsJwt();
   let sent = 0;
+  const errors: string[] = [];
   for (const { token } of tokens) {
     const res = await fetch(`https://api.push.apple.com/3/device/${token}`, {
       method: 'POST',
@@ -82,10 +83,14 @@ async function sendTo(userId: string, title: string, body: string, url: string) 
       const err = await res.text();
       // 手机卸载了 App 或令牌失效：删掉，下次不再发
       if (res.status === 410 || /BadDeviceToken|Unregistered|DeviceTokenNotForTopic/.test(err)) await sb.from('linli_push_tokens').delete().eq('token', token);
-      else console.error('apns', res.status, err);
+      else {
+        console.error('apns', res.status, err);
+        errors.push(`${res.status} ${err}`);
+        if (/InvalidProviderToken|ExpiredProviderToken/.test(err)) cachedJwt = { token: '', at: 0 }; // 下次重新签
+      }
     }
   }
-  return sent;
+  return { sent, errors };
 }
 
 let hookSecret = '';
@@ -105,8 +110,8 @@ Deno.serve(async (req) => {
     if (!record) return Response.json({ ok: true, skipped: 'no record' });
     const d = await describe(table, record);
     if (!d.to) return Response.json({ ok: true, skipped: 'no recipient' });
-    const sent = await sendTo(d.to, d.title, d.body, d.url);
-    return Response.json({ ok: true, sent });
+    const r = await sendTo(d.to, d.title, d.body, d.url);
+    return Response.json({ ok: true, ...(typeof r === 'number' ? { sent: r } : r) });
   } catch (e) {
     console.error(e);
     return Response.json({ ok: false, error: String(e) }, { status: 500 });

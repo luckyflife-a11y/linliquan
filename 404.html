@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="robots" content="noindex"><title>邻里圈</title>
+<script>
+// 帖子刚发出来、正式网页还没生成（每半小时生成一次）时，先带到网站里的帖子页面
+(function () {
+  var m = location.pathname.match(/^\/p\/(\d+)\/?$/);
+  location.replace(m ? '/#/post/' + m[1] : '/');
+})();
+</script></head><body><p style="text-align:center;margin-top:40px"><a href="/">回到邻里圈</a></p></body></html>

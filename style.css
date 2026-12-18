@@ -1218,3 +1218,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .gcard .gmeta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gjoin.joined::before{content:"✓";margin-right:4px}
 @media (max-width:760px){.gjoin.joined{max-width:none;white-space:nowrap}}
+
+/* 内容草稿（管理后台） */
+.dr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.dr-grid{grid-template-columns:1fr}}
+.dr-card textarea{width:100%;font:inherit;line-height:1.6}
+.dr-card select{width:100%}
+.dr-imgs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.dr-imgs img{width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#e6e3d6)}
+.ok-txt{color:#106348;align-self:center}

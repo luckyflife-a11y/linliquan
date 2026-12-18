@@ -1025,7 +1025,7 @@ function bindPosts(root, posts) {
     btn.addEventListener('touchstart', () => { holdT = setTimeout(() => picker.classList.add('show'), 450); }, { passive: true });
     btn.addEventListener('touchend', () => clearTimeout(holdT));
     picker.querySelectorAll('button').forEach((b) => b.onclick = (e) => { e.stopPropagation(); setReaction(b.dataset.e); });
-    const link = location.origin + location.pathname + '#/post/' + p.id;
+    const link = IS_PROD ? 'https://fongbee.com/p/' + p.id + '/' : location.origin + location.pathname + '#/post/' + p.id;
     const copy = async () => { try { await navigator.clipboard.writeText(link); toast('链接已复制，可以发给朋友'); } catch { prompt(T('复制这个链接：'), link); } };
     el.querySelector('.share').onclick = async () => { if (!(await shareLink(p.title || '邻里圈', link))) copy(); };
     const sm = el.querySelector('.seemore');
@@ -2427,7 +2427,7 @@ async function renderBlocked() {
   document.querySelectorAll('#blkList [data-u]').forEach((b) => b.onclick = async () => { await unblockUser(b.dataset.u); renderBlocked(); });
 }
 // ---------- 管理后台 ----------
-const ADMIN_TABS = [['overview', '概览'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['claims', '认领申请'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['ai', 'AI 操作记录'], ['watch', '守望审核']];
+const ADMIN_TABS = [['overview', '概览'], ['drafts', '内容草稿'], ['features', '功能开关'], ['users', '用户管理'], ['biz', '商家管理'], ['claims', '认领申请'], ['reports', '举报处理'], ['ads', '广告审核'], ['posts', '帖子管理'], ['ai', 'AI 操作记录'], ['watch', '守望审核']];
 const TARGET_NAME = { group: '小组', post: '帖子', comment: '留言', user: '用户', business: '商家', event: '活动', message: '私信' };
 function targetLink(r) {
   return { group: `#/g/${r.target_id}/manage`, post: `#/post/${r.target_id}`, user: `#/u/${r.target_id}`, business: `#/b/${r.target_id}`, event: `#/e/${r.target_id}` }[r.target_type] || (r.target_user ? `#/u/${r.target_user}` : '');
@@ -2437,6 +2437,86 @@ async function adminDelete(type, id) {
   if (!t) return { error: { message: '这种内容不能直接删除' } };
   return sb.from(t).delete().eq('id', +id);
 }
+// ===== 内容草稿：AI 在 Claude 里写好的帖子先放这里，管理员看、改，点「发布」才上网站 =====
+const postUrl = (id) => 'https://fongbee.com/p/' + id + '/';
+function wechatText(p, custom) {
+  const link = postUrl(p.id);
+  if (custom && custom.trim()) return custom.trim().replace(/\{链接\}/g, link) + (custom.includes('{链接}') ? '' : '\n👉 ' + link);
+  const plain = String(p.content || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/来源：[\s\S]*$/, '').replace(/\s+/g, ' ').trim();
+  const sum = plain.length > 70 ? plain.slice(0, 70) + '…' : plain;
+  const area = p.neighborhood ? areaName(p.neighborhood) : '';
+  return `【邻里圈${area ? ' · ' + area : ''}】${p.title}\n${sum}\n👉 全文：${link}`;
+}
+async function copyWechat(text) {
+  try { await navigator.clipboard.writeText(text); toast('微信文字已复制，去群里粘贴吧'); } catch { prompt(T('复制下面的文字，粘贴到微信群：'), text); }
+}
+async function renderDrafts(body, st = sessionStorage.getItem('drSt') || 'draft') {
+  const [{ data, error }, { data: bots }] = await Promise.all([
+    sb.from('linli_post_drafts').select('*').eq('status', st).order('created_at', { ascending: false }).limit(50),
+    sb.from('linli_bot_profiles').select('profile_id,label'),
+  ]);
+  if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+  const authors = [['', '我自己（' + (state.profile?.nickname || '管理员') + '）']].concat((bots || []).map((b) => [b.profile_id, b.label]));
+  const tabs = [['draft', '待发布'], ['published', '已发布'], ['discarded', '已放弃']];
+  const topicOpts = (cur) => ['<option value="">（不选话题）</option>'].concat(TOPICS.concat(['安全提醒', '本地新闻', '公共服务']).filter((v, i, a) => a.indexOf(v) === i).map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`)).join('');
+  const card = (d) => {
+    const ro = d.status !== 'draft';
+    return `<div class="card adm-card dr-card" data-id="${d.id}">
+      <div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="muted small">${d.source === 'ai' ? 'AI 写的' : '手动新建'} · ${timeAgo(d.created_at)}${d.published_at ? ' · 发布于 ' + timeAgo(d.published_at) : ''}</span>
+        ${d.post_id ? `<a class="small" href="#/post/${d.post_id}">查看帖子 ›</a>` : ''}</div>
+      ${d.note ? `<blockquote>${esc(d.note)}</blockquote>` : ''}
+      <div class="field"><label>标题</label><input type="text" data-f="title" maxlength="100" value="${esc(d.title)}" ${ro ? 'disabled' : ''}></div>
+      <div class="dr-grid">
+        <div class="field"><label>话题</label><select data-f="topic" ${ro ? 'disabled' : ''}>${topicOpts(d.topic)}</select></div>
+        <div class="field"><label>地区</label><input type="text" data-f="neighborhood" maxlength="40" value="${esc(d.neighborhood)}" ${ro ? 'disabled' : ''}></div>
+        <div class="field"><label>用哪个账号发</label><select data-f="author_id" ${ro ? 'disabled' : ''}>${authors.map(([v, l]) => `<option value="${esc(v)}" ${(d.author_id || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      </div>
+      <div class="field"><label>正文</label><textarea data-f="content" rows="9" maxlength="5000" ${ro ? 'disabled' : ''}>${esc(d.content)}</textarea></div>
+      ${(d.image_urls || []).length ? `<div class="dr-imgs">${d.image_urls.map((u) => `<img src="${esc(u)}" alt="">`).join('')}</div>` : ''}
+      <div class="field"><label>微信群文字 <span class="muted small">（不填就自动生成：标题 + 简介 + 链接）</span></label><textarea data-f="wechat_text" rows="3" maxlength="1000" placeholder="可以留空" ${ro ? 'disabled' : ''}>${esc(d.wechat_text || '')}</textarea></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">${ro
+        ? (d.post_id ? '<button class="btn small" data-a="wx">复制微信文字</button>' : '') + (d.status === 'discarded' ? '<button class="btn small ghost" data-a="back">放回待发布</button>' : '')
+        : '<button class="btn small" data-a="pub">发布到网站</button><button class="btn small ghost" data-a="save">保存修改</button><button class="btn small ghost" data-a="drop">放弃</button>'}</div>
+    </div>`;
+  };
+  body.innerHTML = `<div class="card adm-card"><b>怎么用</b><p class="muted small">在 Claude 里说"帮我写一篇……"（比如装修信息、本地生活指南），写好的稿子会出现在下面「待发布」。看一遍、改一改，点「发布到网站」才会让大家看到。发布后点「复制微信文字」，粘贴到微信群就行。</p>
+      <button class="btn small ghost" id="drNew">+ 自己新建一篇</button></div>
+    <div class="feed-chips">${tabs.map(([k, l]) => `<button class="chip ${k === st ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
+    <div id="drList">${(data || []).map(card).join('') || `<div class="card empty">${st === 'draft' ? '没有待发布的草稿' : '这里还是空的'}</div>`}</div>`;
+  body.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { sessionStorage.setItem('drSt', b.dataset.st); renderDrafts(body, b.dataset.st); });
+  $('#drNew').onclick = async () => {
+    const { error: e } = await sb.from('linli_post_drafts').insert({ title: '新草稿', content: '在这里写正文', source: 'manual', neighborhood: state.profile?.neighborhood || 'Guelph' });
+    if (e) return toast(zhError(e)); sessionStorage.setItem('drSt', 'draft'); renderDrafts(body, 'draft');
+  };
+  body.querySelectorAll('.dr-card').forEach((el) => {
+    const d = data.find((x) => String(x.id) === el.dataset.id);
+    const vals = () => { const o = {}; el.querySelectorAll('[data-f]').forEach((f) => { o[f.dataset.f] = f.value.trim() || null; }); o.title = o.title || ''; o.content = o.content || ''; return o; };
+    const save = async () => {
+      const v = vals();
+      if (!v.title || !v.content) { toast('标题和正文不能空'); return false; }
+      if (!v.neighborhood) { toast('请填地区'); return false; }
+      const { error: e } = await sb.from('linli_post_drafts').update({ ...v, updated_at: new Date().toISOString() }).eq('id', d.id);
+      if (e) { toast(zhError(e)); return false; } Object.assign(d, v); return true;
+    };
+    const act = (a) => el.querySelector(`[data-a="${a}"]`);
+    if (act('save')) act('save').onclick = async () => { if (await save()) toast('已保存'); };
+    if (act('drop')) act('drop').onclick = async () => { if (!confirm(T('放弃这篇草稿？以后还可以在「已放弃」里找回来。'))) return; await sb.from('linli_post_drafts').update({ status: 'discarded' }).eq('id', d.id); el.remove(); toast('已放弃'); };
+    if (act('back')) act('back').onclick = async () => { await sb.from('linli_post_drafts').update({ status: 'draft' }).eq('id', d.id); el.remove(); toast('已放回待发布'); };
+    if (act('wx')) act('wx').onclick = () => copyWechat(wechatText({ ...d, id: d.post_id }, d.wechat_text));
+    if (act('pub')) act('pub').onclick = async () => {
+      if (!(await save())) return;
+      if (!confirm(T('确定发布？发布后所有人都能看到这篇帖子。'))) return;
+      const { data: pid, error: e } = await sb.rpc('linli_publish_draft', { did: d.id });
+      if (e) return toast(zhError(e));
+      d.post_id = pid; d.status = 'published';
+      el.querySelector('.row:last-child').innerHTML = `<b class="ok-txt">✓ 已发布</b><button class="btn small" data-a="wx2">复制微信文字</button><a class="btn small ghost" href="#/post/${pid}">查看帖子</a>`;
+      el.querySelectorAll('[data-f]').forEach((f) => f.disabled = true);
+      el.querySelector('[data-a="wx2"]').onclick = () => copyWechat(wechatText({ ...d, id: pid }, d.wechat_text));
+      toast('已发布！点「复制微信文字」去群里分享');
+    };
+  });
+}
+
 async function renderAdmin(tab = 'overview') {
   if (!state.session) { location.hash = '#/login'; return; }
   if (!state.isAdmin) { $('#view').innerHTML = '<div class="card empty">只有管理员才能进入管理后台</div>'; return; }
@@ -2445,7 +2525,8 @@ async function renderAdmin(tab = 'overview') {
     sb.from('linli_campaigns').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     sb.from('linli_biz_claims').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
-  const badge = { reports: openN, ads: adN, claims: clN };
+  const { count: drN } = await sb.from('linli_post_drafts').select('id', { count: 'exact', head: true }).eq('status', 'draft');
+  const badge = { reports: openN, ads: adN, claims: clN, drafts: drN };
   $('#view').innerHTML = `<h2 class="page-title">管理后台</h2>
     <div class="adm-tabs">${ADMIN_TABS.filter(([k]) => k !== 'watch' || state.watchOn).map(([k, l]) => `<a class="${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}${badge[k] ? ` <i>${badge[k]}</i>` : ''}</a>`).join('')}</div>
     <div id="admBody"><p class="muted">加载中…</p></div>`;
@@ -2532,10 +2613,12 @@ async function renderAdmin(tab = 'overview') {
       <p class="muted small">${timeAgo(r.at)} · ${esc(r.summary || '')}</p></div></div>`).join('') || '<div class="empty">AI 还没有做过任何操作。</div>'}</div>`;
     return;
   }
+  if (tab === 'drafts') return renderDrafts(body);
   if (tab === 'posts') {
-    const { data } = await sb.from('linli_posts').select('id,title,content,created_at,user_id,category,linli_profiles!linli_posts_user_id_fkey(nickname)').order('created_at', { ascending: false }).limit(60);
+    const { data } = await sb.from('linli_posts').select('id,title,content,created_at,user_id,category,neighborhood,linli_profiles!linli_posts_user_id_fkey(nickname)').order('created_at', { ascending: false }).limit(60);
     body.innerHTML = `<div class="card">${(data || []).map((p) => `<div class="adm-row" data-id="${p.id}"><div style="flex:1;min-width:0"><a href="#/post/${p.id}"><b>${esc(p.title)}</b></a>
-      <p class="muted small">${esc(p.linli_profiles?.nickname || '邻居')} · ${esc(catLabel(p.category))} · ${timeAgo(p.created_at)}</p></div><button class="btn small danger" data-a="del">删除</button></div>`).join('') || '<div class="empty">还没有帖子</div>'}</div>`;
+      <p class="muted small">${esc(p.linli_profiles?.nickname || '邻居')} · ${esc(catLabel(p.category))} · ${timeAgo(p.created_at)}</p></div><button class="btn small ghost" data-wx>复制微信文字</button><button class="btn small danger" data-a="del">删除</button></div>`).join('') || '<div class="empty">还没有帖子</div>'}</div>`;
+    body.querySelectorAll('.adm-row').forEach((el) => { const p = data.find((x) => String(x.id) === el.dataset.id); el.querySelector('[data-wx]').onclick = () => copyWechat(wechatText(p)); });
     body.querySelectorAll('.adm-row').forEach((el) => el.querySelector('[data-a]').onclick = async () => {
       if (!confirm(T('确定删除这个帖子吗？'))) return;
       const { error } = await adminDelete('post', el.dataset.id); if (error) return toast(zhError(error)); toast('已删除'); el.remove();

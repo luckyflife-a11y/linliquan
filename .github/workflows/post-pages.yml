@@ -1,0 +1,28 @@
+# 每半小时把公开帖子生成正式网页（/p/<id>/）和网站地图，让 Google 能收录、微信转发能显示标题和图片。
+name: 生成帖子网页
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: post-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/build_pages.mjs
+      - name: 有变化才提交
+        run: |
+          git add -A p sitemap.xml robots.txt
+          if git diff --cached --quiet; then echo "没有变化"; exit 0; fi
+          git config user.name "linli-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "自动更新帖子网页和网站地图"
+          git push

@@ -1,12 +1,13 @@
 // 邻里圈：给 iPhone App 发推送通知（苹果 APNs）。
 // 数据库在 linli_notifications / linli_messages 新增一行时，由触发器（pg_net）调用这里。
 // 唯一需要的保密设置：Supabase → Edge Functions → Secrets 里的 APNS_KEY_P8（.p8 文件全文）。
-// Key ID / Team ID / Bundle ID 不是机密，写在下面（可用同名 Secret 覆盖）。
+// Key ID / Team ID / Bundle ID 不是机密，写在下面。
 // 触发器调用时带的暗号存在表 linli_private_config（k='push_hook_secret'），外人读不到。
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const DEFAULTS: Record<string, string> = { APNS_KEY_ID: 'LHFDXG25XR', APNS_TEAM_ID: '5H62FFH99G', APNS_BUNDLE_ID: 'com.fongbee.linliquan' };
-const env = (k: string) => Deno.env.get(k) || DEFAULTS[k] || '';
+// 注意：本项目已有游戏用的同名 Secret APNS_KEY_ID（另一把钥匙），所以这三项固定用上面的值，不读 Secret。
+const env = (k: string) => DEFAULTS[k] || Deno.env.get(k) || '';
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 
 function b64url(buf: ArrayBuffer | Uint8Array | string) {

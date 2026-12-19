@@ -136,8 +136,42 @@ for (const p of posts) {
 }
 
 const day = (iso) => iso.slice(0, 10);
-const urls = [`<url><loc>${SITE}/</loc><changefreq>daily</changefreq></url>`, `<url><loc>${SITE}/help.html</loc></url>`]
+const urls = [`<url><loc>${SITE}/</loc><changefreq>daily</changefreq></url>`, `<url><loc>${SITE}/help.html</loc></url>`, `<url><loc>${SITE}/privacy.html</loc></url>`, `<url><loc>${SITE}/support.html</loc></url>`]
   .concat(recentIdx.map((p) => `<url><loc>${SITE}/p/${p.id}/</loc><lastmod>${day(p.created_at)}</lastmod></url>`));
 await writeFile(ROOT + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
-await writeFile(ROOT + 'robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+// robots.txt：公开页面欢迎搜索引擎和 AI 搜索；后台、私信、个人页面这些都在 # 后面（爬虫本来就看不到），
+// 这里再把不该被收录的文件夹挡掉。
+const PRIVATE = ['/admin', '/messages', '/notifications', '/settings', '/mobile/', '/supabase/', '/tests/', '/tools/', '/docs/', '/404.html'];
+const BOTS = ['Googlebot', 'Bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot', 'Applebot-Extended', 'Baiduspider', 'DuckDuckBot'];
+const block = PRIVATE.map((x) => `Disallow: ${x}`).join('\n');
+const robots = ['# 邻里圈 fongbee.com — 公开帖子欢迎搜索引擎和 AI 搜索收录；后台和私人内容不收录。', '']
+  .concat(BOTS.map((b) => `User-agent: ${b}\nAllow: /\n${block}\n`))
+  .concat([`User-agent: *\nAllow: /\n${block}\n`, `Sitemap: ${SITE}/sitemap.xml`, '']).join('\n');
+await writeFile(ROOT + 'robots.txt', robots);
+
+// llms.txt：给 AI 助手看的网站简介（中英文）+ 主要页面 + 最新帖子
+const latest = recentIdx.slice(0, 30).map((p) => `- [${p.title.replace(/[\[\]]/g, '')}](${SITE}/p/${p.id}/): ${clip(plain(p.content), 80)}`).join('\n');
+const llms = `# 邻里圈 (Linliquan / fongbee.com)
+
+> 邻里圈是北美华人的本地生活与邻里互助平台：在美国和加拿大的华人邻居在这里交流本地新闻和安全提醒、二手与免费物品、本地好店（华人商家）、社区活动和兴趣小组。网站用简体中文（可切换繁体）。
+> Linliquan (邻里圈, "Neighbourhood Circle") at fongbee.com is a Chinese-language neighbourhood community for Chinese residents in Canada and the United States: local news and safety alerts, buy/sell/free items, local businesses, community events and interest groups. Started in Guelph, Ontario and expanding across North America.
+
+## 主要栏目 Main sections
+- [首页 Home](${SITE}/): 最新的邻居动态和本地资讯 / latest neighbourhood posts
+- [本地新闻 Local news](${SITE}/#/t/本地新闻): 用中文整理的本地新闻（市政府、警察局、本地媒体），每篇注明英文原文出处 / local news retold in Chinese with links to original English sources
+- [安全提醒 Safety alerts](${SITE}/#/t/安全提醒): 诈骗、盗窃、交通安全提醒 / scams, theft and traffic safety
+- [二手与免费 Marketplace](${SITE}/#/c/二手): 邻居之间买卖、送东西 / buy, sell, give away
+- [本地好店 Local businesses](${SITE}/#/c/商家推荐): 华人常去的本地商家，店主可以认领 / local businesses, claimable by owners
+- [活动 Events](${SITE}/#/events), [小组 Groups](${SITE}/#/groups)
+
+## 公开帖子 Public posts
+每条公开帖子都有独立网页 /p/<编号>/，完整列表见 [sitemap](${SITE}/sitemap.xml)。Each public post has its own page at /p/<id>/; full list in the sitemap.
+
+${latest}
+
+## 其他 Other
+- [隐私政策 Privacy](${SITE}/privacy.html) · [使用条款 Terms](${SITE}/terms.html) · [联系我们 Support](${SITE}/support.html)
+- 联系 Contact: hello@fongbee.ca
+`;
+await writeFile(ROOT + 'llms.txt', llms);
 console.log(`生成 ${posts.length} 个帖子网页，其中 ${recentIdx.length} 个放进网站地图`);

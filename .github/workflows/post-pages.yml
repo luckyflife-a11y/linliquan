@@ -20,7 +20,7 @@ jobs:
       - run: node tools/build_pages.mjs
       - name: 有变化才提交
         run: |
-          git add -A p sitemap.xml robots.txt
+          git add -A p sitemap.xml robots.txt llms.txt
           if git diff --cached --quiet; then echo "没有变化"; exit 0; fi
           git config user.name "linli-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

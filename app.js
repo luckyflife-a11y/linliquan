@@ -2,7 +2,7 @@ import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.j
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
-import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor } from './modules/areas.js?v=68';
+import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1058,6 +1058,64 @@ function bindPosts(root, posts) {
 }
 $('#lightbox').onclick = () => { $('#lightbox').hidden = true; };
 
+// ================= 正在看哪个城市（可以切换，不改自己的城市） =================
+const LOCAL_TOPICS = ['本地新闻', '安全提醒', '公共服务'];
+const homeArea = () => { const h = state.profile?.neighborhood; return h && h !== '未填写' ? h : ''; };
+// '' = 不限地区；'*' 存在本地表示用户主动选了"所有地区"
+function viewArea() { const v = localStorage.getItem('viewArea'); if (v === '*') return ''; return v || homeArea(); }
+function setViewArea(v) { if (!v || v === homeArea()) localStorage.removeItem('viewArea'); else localStorage.setItem('viewArea', v); }
+function areaBarHTML(hot) {
+  const va = viewArea(), h = homeArea();
+  const where = hot ? '热门不分地区，所有地方的都在这里' : va ? `正在看 <b>${esc(areaName(va))}</b>` : '正在看 <b>所有地区</b>';
+  return `<div class="areabar">${icon('pin', 's')}<span>${where}</span>${hot ? '' : '<button class="plain" id="abSwitch">切换城市</button>'}${h && va !== h && !hot ? `<button class="plain" id="abHome">回到${esc(areaName(h))}</button>` : ''}</div>`;
+}
+function bindAreaBar(rerender) {
+  const sw = $('#abSwitch'), hm = $('#abHome');
+  if (hm) hm.onclick = () => { setViewArea(''); rerender(); };
+  if (!sw) return;
+  sw.onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal show';
+    m.innerHTML = `<div class="modal-box"><h2>想看哪个城市？</h2><p class="muted small">只是换个地方看看，你自己的城市不会变。</p>
+      <div class="field">${areaPicker('vwArea', viewArea())}</div>
+      <button class="btn wide" id="vwOk">确定</button><button class="plain wide" id="vwAll">看所有地区</button>
+      ${homeArea() ? `<button class="plain wide" id="vwHome">回到我的城市（${esc(areaName(homeArea()))}）</button>` : ''}<button class="plain wide" id="vwX">取消</button></div>`;
+    document.body.appendChild(m); bindAreaPicker(m);
+    const close = () => m.remove();
+    m.querySelector('#vwX').onclick = close;
+    m.querySelector('#vwAll').onclick = () => { setViewArea('*'); close(); rerender(); };
+    m.querySelector('#vwHome')?.addEventListener('click', () => { setViewArea(''); close(); rerender(); });
+    m.querySelector('#vwOk').onclick = () => { const v = areaValue('vwArea'); if (!v) return toast('请选择城市 / 地区'); setViewArea(v); close(); rerender(); };
+  };
+}
+// 发现人在别的城市：先问，不自动换。只在用户以前已经允许过位置时才查（不会突然弹出权限请求），6 小时最多查一次。
+async function checkLocation(rerender) {
+  const box = $('#locAsk'), h = homeArea(); if (!box || !h) return;
+  const show = (a) => {
+    if (!a || a === h || a === viewArea() || localStorage.getItem('locSkip') === a) return;
+    box.innerHTML = `<div class="card locask">${icon('locate', 's')}<div><b>你现在好像在 ${esc(areaName(a))}</b><div class="small muted">要看看这里的内容吗？你自己的城市还是 ${esc(areaName(h))}。</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn small" id="laView">看看${esc(areaName(a))}</button><button class="btn small ghost" id="laMove">我搬家了，改成${esc(areaName(a))}</button><button class="plain" id="laNo">不用了</button></div></div></div>`;
+    $('#laView').onclick = () => { setViewArea(a); rerender(); };
+    $('#laNo').onclick = () => { localStorage.setItem('locSkip', a); box.innerHTML = ''; };
+    $('#laMove').onclick = async () => {
+      const { error } = await sb.from('linli_profiles').update({ neighborhood: a }).eq('id', meId());
+      if (error) return toast(zhError(error));
+      await loadProfile(); setViewArea(''); toast(T(`已把你的城市改成 ${areaName(a)}`)); rerender(); renderRightbar();
+    };
+  };
+  const cached = JSON.parse(sessionStorage.getItem('locArea') || 'null');
+  if (cached && Date.now() - cached.t < 6 * 3600e3) return show(cached.a);
+  if (Date.now() - (+localStorage.getItem('locChk') || 0) < 6 * 3600e3) return;
+  try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (!st || st.state !== 'granted') return; } catch { return; }
+  localStorage.setItem('locChk', Date.now());
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      const r = await reverseGeo(pos.coords.latitude, pos.coords.longitude);
+      const a = areaFrom(r.address || {}); sessionStorage.setItem('locArea', JSON.stringify({ a, t: Date.now() }));
+      show(a);
+    } catch { /* 查不到就算了 */ }
+  }, () => {}, { timeout: 10000, maximumAge: 3600e3 });
+}
+
 // ================= 首页 / 分类 / 搜索 =================
 async function renderFeed(cat, search, topic) {
   const v = $('#view');
@@ -1068,13 +1126,15 @@ async function renderFeed(cat, search, topic) {
       <a class="iconbtn round" href="#/new" title="添加图片">${icon('photo')}</a><a class="btn" href="#/new">发布</a></div>`;
   }
   const title = search ? `<h2 class="page-title">搜索 “${esc(search)}”</h2>` : cat ? `<h2 class="page-title">${esc(catLabel(cat))}</h2>` : topic ? `<h2 class="page-title">${esc(topic)}</h2>` : '';
-  const mode = state.feedMode || 'foryou';
-  const chips = !search && !cat && !topic ? `<div class="fchips">${[['foryou', '为你推荐'], ['recent', '最新'], ['nearby', state.profile?.neighborhood && state.profile.neighborhood !== '未填写' ? '只看' + areaName(state.profile.neighborhood) : '本地'], ['hot', '热门']]
+  let mode = state.feedMode || 'foryou'; if (mode === 'nearby') mode = 'recent';
+  const home = !search && !cat && !topic, localTopic = LOCAL_TOPICS.includes(topic);
+  const va = viewArea(), useArea = va && ((home && mode !== 'hot') || localTopic);
+  const chips = home ? `<div class="fchips">${[['foryou', '为你推荐'], ['recent', '最新'], ['hot', '热门']]
     .map(([k, l]) => `<button class="fchip ${mode === k ? 'on' : ''}" data-m="${k}">${l}</button>`).join('')}</div>` : '';
-  v.innerHTML = top + title + chips + (cat === '商家推荐' ? '<div id="bizStrip"></div>' : '') + `<div id="list"><p class="muted" style="padding:0 14px">加载中…</p></div>`;
+  const areaBar = (home || localTopic) ? areaBarHTML(home && mode === 'hot') : '';
+  v.innerHTML = top + title + areaBar + `<div id="locAsk"></div>` + chips + (cat === '商家推荐' ? '<div id="bizStrip"></div>' : '') + `<div id="list"><p class="muted" style="padding:0 14px">加载中…</p></div>`;
   v.querySelectorAll('.composer2 a').forEach((a) => a.onclick = () => sessionStorage.setItem('lastCat', cat || '动态'));
   v.querySelectorAll('.fchip').forEach((b) => b.onclick = () => {
-    if (b.dataset.m === 'nearby' && !state.profile) { toast('登录后才能看本地的帖子'); return; }
     state.feedMode = b.dataset.m; renderFeed(cat, search, topic);
   });
 
@@ -1083,17 +1143,23 @@ async function renderFeed(cat, search, topic) {
   if (cat) q = q.eq('category', cat);
   if (topic) q = q.eq('topic', topic);
   if (search) { const s = search.replace(/[%,()]/g, ' '); q = q.or(`title.ilike.%${s}%,content.ilike.%${s}%`); }
-  if (!cat && !search && !topic && mode === 'nearby' && state.profile) q = q.eq('neighborhood', state.profile.neighborhood);
+  if (useArea) {
+    const m = metroOf(va), lst = (a) => a.map((x) => `"${x.replace(/"/g, '')}"`).join(',');
+    q = localTopic ? q.in('neighborhood', m) : q.or(`neighborhood.eq."${va.replace(/"/g, '')}",and(neighborhood.in.(${lst(m)}),topic.in.(${LOCAL_TOPICS.join(',')}))`);
+  }
+  bindAreaBar(() => renderFeed(cat, search, topic));
+  if (home && state.session) checkLocation(() => renderFeed(cat, search, topic));
   const { data, error } = await q;
   const list = $('#list'); if (!list) return;
   if (error) { list.innerHTML = `<div class="empty">${esc(zhError(error))}</div>`; return; }
+  if (!data.length && useArea) { list.innerHTML = `<div class="empty">${esc(areaName(va))}这里还没有内容。<br><button class="btn small ghost" id="seeAll" style="margin-top:10px">看所有地区</button></div>`; $('#seeAll').onclick = () => { setViewArea('*'); renderFeed(cat, search, topic); }; return; }
   if (!data.length) { list.innerHTML = `<div class="empty">${search ? '没有找到相关内容' : '这里还没有内容。'}${state.session && !search ? ' <a href="#/new" style="color:var(--brand);font-weight:600">来发第一帖吧！</a>' : ''}</div>`; return; }
   if (!cat && !search && !topic) {
     const score = (p) => (p.linli_reactions?.length || 0) + 2 * (p.linli_comments?.[0]?.count || 0);
     if (mode === 'hot') data.sort((x, y) => score(y) - score(x) || (new Date(y.created_at) - new Date(x.created_at)));
     if (mode === 'foryou') {
       const mine = state.profile?.topics || [], hood = state.profile?.neighborhood, week = Date.now() - 7 * 86400e3;
-      const w = (p) => new Date(p.created_at).getTime() > week ? ((mine.includes(p.topic) || mine.some((t) => TOPIC_CAT[t] === p.category)) ? 2 : 0) + (p.neighborhood === hood ? 1 : 0) : 0;
+      const w = (p) => new Date(p.created_at).getTime() > week ? ((mine.includes(p.topic) || mine.some((t) => TOPIC_CAT[t] === p.category)) ? 2 : 0) + (p.neighborhood === (va || hood) ? 1 : 0) : 0;
       data.sort((x, y) => (w(y) - w(x)) || (new Date(y.created_at) - new Date(x.created_at)));
     }
   }

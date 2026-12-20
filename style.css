@@ -1226,3 +1226,9 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .dr-card select{width:100%}
 .dr-imgs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.dr-imgs img{width:110px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#e6e3d6)}
 .ok-txt{color:#106348;align-self:center}
+
+/* 正在看哪个城市 + 位置提示 (v79) */
+.areabar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 2px 10px;font-size:14px;color:var(--muted,#5b625e)}
+.areabar b{color:var(--ink)}
+.areabar .plain{color:var(--brand);font-weight:600;padding:2px 4px}
+.locask{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin-bottom:10px;border-color:#f1c9a9;background:#fff8f1}

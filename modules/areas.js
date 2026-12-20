@@ -147,6 +147,13 @@ function areaValue(id) {
   return s.value;
 }
 // 发帖等用：根据我的地区决定能选的范围。已知地区 → 锁在本省；自己填的城市 → 只能是自己的城市；没填 → 不限
+// 同一个大城市圈（大多伦多、滑铁卢地区等）里的所有地区；小城市就是它自己
+const METRO = ['大多伦多', '滑铁卢地区', '大温哥华', '纽约市', '旧金山湾区', '洛杉矶地区', '西雅图地区'];
+function metroOf(v) {
+  const g = AREA_GROUPS.find((x) => METRO.includes(x.g) && x.items.some(([a]) => a === v));
+  return g ? g.items.map(([a]) => a) : (v ? [v] : []);
+}
+const metroName = (v) => (AREA_GROUPS.find((x) => METRO.includes(x.g) && x.items.some(([a]) => a === v)) || {}).g || '';
 const lockFor = (home) => (!home || home === '未填写') ? '' : (isArea(home) ? provOf(home) : null);
 
-export { AREA_GROUPS, areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, provOf, lockFor };
+export { AREA_GROUPS, areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, provOf, lockFor, metroOf, metroName };

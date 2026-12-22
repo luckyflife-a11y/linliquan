@@ -491,3 +491,4 @@ body.wide{padding:0;width:auto}
 .fold summary::-webkit-details-marker{display:none}
 .fold summary .ic,.fold summary svg{transition:transform .15s}
 .fold[open] summary svg{transform:rotate(180deg)}
+.fold .plain{display:block;width:100%;margin-top:10px}

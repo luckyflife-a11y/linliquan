@@ -17,13 +17,15 @@ const api = async (who, method, path, body, pre = 'return=representation') => { 
   const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch { /* 空 */ } return { s: r.status, j, n: Array.isArray(j) ? j.length : 0 };
 };
 const toastText = (p) => p.evaluate(() => document.querySelector('.toast,#toast')?.textContent || '');
+// 点地图上看得见的一个圈或一家店（地图外面也有标记，不能随便点第一个）
+const tapMap = async (p, s) => { const [x, y] = await p.evaluate((q) => { document.querySelector('.bm-wrap').scrollIntoView({ block: 'center' }); for (const e of document.querySelectorAll(q)) { const r = e.getBoundingClientRect(), a = r.left + r.width / 2, b = r.top + r.height / 2; if (e.contains(document.elementFromPoint(a, b))) return [a, b]; } return [0, 0]; }, s); await p.touchscreen.tap(x, y); await p.waitForTimeout(900); return x > 0; };
 const clean = (p, n) => ok(!p.errors.length, `${n}：页面没有报错 ${p.errors.join('｜')}`);
 const dbl = (p, s) => p.evaluate((x) => { const b = document.querySelector(x); b.click(); b.click(); b.click(); }, s); // 手快连点三下
 
 const T = {
   async '首页：排序、换城市'() {
     const p = await phone(); const first = () => p.locator('#list article.post').first().getAttribute('data-id');
-    for (const k of ['recent', 'hot', 'foryou']) { await p.click(`.sn-scroll [data-k=${k}]`); await p.waitForTimeout(500); ok(await first(), '首页 ' + k + ' 有内容'); }
+    for (const k of ['recent', 'hot', 'foryou']) { await p.click('#feedSort'); await p.waitForTimeout(350); await p.click(`.sheet [data-k=${k}]`); await p.waitForTimeout(700); ok(await first(), '首页 ' + k + ' 有内容'); }
     await p.click('#tbCity'); await p.waitForTimeout(400); await p.evaluate(() => { document.querySelector('#vwMore').open = true; });
     await p.selectOption('.area-prov', 'NY'); const f = await p.evaluate(() => [...document.querySelector('#vwArea').options].find((o) => /Flushing/.test(o.value))?.value); ok(f, '能选到法拉盛');
     await p.selectOption('#vwArea', f); await p.click('#vwOk'); await p.waitForTimeout(700); ok(/法拉盛/.test(await text(p, '#tbCity')), '换到法拉盛'); ok(await p.locator('.empty').count() === 1, '没有内容的城市显示空状态');
@@ -78,10 +80,10 @@ const T = {
     const p = await on(b); await go(p, '#/c/二手', 900); ok(/台灯/.test(await text(p, '#list')) && !/已卖/.test(await text(p, '#list')), '列表有在卖的，没有已售出的');
     await p.click('#mkF'); await p.waitForTimeout(350); await p.locator('.pill', { hasText: '$20 以下' }).click(); await p.click('#mkOk'); await p.waitForTimeout(700); ok(/台灯/.test(await text(p, '#list')) && !/书架/.test(await text(p, '#list')), '按价格筛选');
     await p.click('#mkF'); await p.waitForTimeout(350); await p.click('#mkR'); await p.waitForTimeout(500); await p.click('.sn-scroll [data-k=free]'); await p.waitForTimeout(700); ok(/旧书/.test(await text(p, '#list')) && !/台灯/.test(await text(p, '#list')), '只看免费'); await p.click('.sn-scroll [data-k=""]'); await p.waitForTimeout(500);
-    await p.locator('.mcard', { hasText: '台灯' }).locator('.save').click(); await p.waitForTimeout(500); await p.click('[data-t=saved]'); await p.waitForTimeout(700); ok(await p.locator('.mcard').count() === 1, '已收藏里有它');
+    await p.locator('.mcard', { hasText: '台灯' }).locator('.save').click(); await p.waitForTimeout(500); await p.click('.sn-scroll [data-k=saved]'); await p.waitForTimeout(700); ok(await p.locator('.mcard').count() === 1, '已收藏里有它');
     await p.locator('.mcard a').first().click(); await p.waitForTimeout(700); await p.click('#dmBtn'); await p.waitForTimeout(900); ok(await at(p) === '#/messages/' + s.id && /台灯/.test(await text(p, '.chat-ctx')), '私信卖家，带上商品');
     await p.fill('#chatText', '（测试）还在吗'); await p.press('#chatText', 'Enter'); await p.waitForTimeout(700); ok(one(`select count(*)||','||count(post_id) from linli_messages where sender_id='${b.id}'`) === '1,1', '私信发出并记下是哪件商品');
-    await p.click('#tbBack').catch(() => p.click('.back-btn')); await p.waitForTimeout(700); ok(/^#\/post\//.test(await at(p)), '从私信返回到商品 ' + await at(p)); await p.click('#tbBack'); await p.waitForTimeout(700); ok(await at(p) === '#/c/二手' && await p.locator('[data-t=saved].on').count() === 1, '再返回，仍在“已收藏”'); clean(p, '二手');
+    await p.click('#tbBack').catch(() => p.click('.back-btn')); await p.waitForTimeout(700); ok(/^#\/post\//.test(await at(p)), '从私信返回到商品 ' + await at(p)); await p.click('#tbBack'); await p.waitForTimeout(700); ok(await at(p) === '#/c/二手' && await p.locator('.sn-scroll [data-k=saved].on').count() === 1, '再返回，仍在“已收藏”'); clean(p, '二手');
   },
   async '本地好店：列表、地图、收藏、推荐、认领'() {
     const a = await make('cus', '顾客'); const p = await on(a); await go(p, '#/c/商家推荐', 1100); ok(/1,0\d\d 家店/.test(await text(p, '#fN')), '显示总数 ' + await text(p, '#fN')); ok(await p.locator('.shop').count() > 10, '列表有店');
@@ -152,6 +154,37 @@ const T = {
     for (const t of ['linli_messages', 'linli_notifications', 'linli_reports', 'linli_biz_claims', 'linli_saved_posts', 'linli_admins', 'linli_blocks', 'linli_ai_actions', 'linli_post_drafts']) { ok((await api(b, 'GET', t)).n === 0, '乙看不到别人的 ' + t); ok((await api(null, 'GET', t)).n === 0, '没登录看不到 ' + t); }
     ok((await api(b, 'POST', 'rpc/linli_admin_users', {})).s >= 400, '不能调用户名单'); ok((await api(b, 'POST', 'rpc/linli_admin_set_ban', { target: a.id, banned: true })).s >= 400, '不能封禁别人'); ok((await api(b, 'PATCH', 'linli_profiles?id=eq.' + b.id, { banned_at: null, ban_reason: 'x' })).s >= 400, '不能改封禁状态'); ok((await api(null, 'POST', 'linli_posts', { category: '动态', title: 'x', content: 'x', neighborhood: 'Guelph' })).s >= 400, '没登录不能发帖'); ok((await api(b, 'GET', 'linli_businesses?select=address&id=eq.' + biz)).s >= 400, '接口也拿不到隐藏地址');
   },
+  async '界面：首页高度、分类、多图、评论预览'() {
+    const w = one("select id from linli_profiles where nickname='测试用户王阿姨'"), l = one("select id from linli_profiles where nickname='测试用户小林'");
+    const id = one(`insert into linli_posts(user_id,category,title,content,neighborhood,image_urls) values ('${w}','动态','（测试）五张图${tag}','（测试）五张图${tag}','Guelph','{${Array(5).fill('/street-s.webp').join(',')}}') returning id`); sql(`insert into linli_comments(post_id,user_id,content) values (${id},'${l}','嗯嗯'),(${id},'${l}','（测试）停车场在图书馆后面，周末免费')`);
+    for (const [width, height] of [[375, 812], [390, 844], [430, 932]]) {
+      const p = await phone({ width, height }), top = () => p.evaluate(() => { scrollTo(0, 0); return Math.round(document.querySelector('#list article').getBoundingClientRect().top); }); await p.waitForSelector('#list article');
+      const a1 = await top(); await p.click('#introX'); const a2 = await top(); await p.reload(); await p.waitForSelector('#list article'); const a3 = await top(); ok(a1 <= 180 && a2 <= 120 && a3 === a2, `${width}：第一条帖子的位置 第一次 ${a1}，关掉提示后 ${a2}，刷新后 ${a3}`);
+      const cut = await p.evaluate(() => { const r = document.querySelector('.cat-row').getBoundingClientRect(); return [...document.querySelectorAll('.cat-row a')].filter((e) => { const x = document.createRange(); x.selectNodeContents(e); const b = x.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).map((e) => e.textContent); }); ok(!cut.length, `${width}：六个分类完整显示 ${cut}`);
+      if (width !== 390) { await p.click('.tb-pub'); await p.waitForTimeout(400); const wrap = await p.evaluate(() => [...document.querySelectorAll('.pub-grid small,.pub-grid b')].filter((e) => e.getBoundingClientRect().height > 32).map((e) => e.textContent)); ok(!wrap.length, `${width}：发布菜单文字不折行 ${wrap}`); clean(p, '首页'); continue; }
+      const b = await p.locator('.tb-pub').boundingBox(); ok(b.width >= 44 && b.height >= 44, `发布按钮 ${b.width}×${b.height}`);
+      const c = p.locator(`article[data-id="${id}"]`); await c.scrollIntoViewIfNeeded(); ok(await c.locator('.strip-n').innerText() === '1/5', '多图显示 1/5'); await c.locator('.strip').evaluate((e) => { e.scrollLeft = e.scrollWidth; }); await p.waitForTimeout(400); ok(await c.locator('.strip-n').innerText() === '5/5', '滑到最后显示 5/5');
+      ok(/停车场/.test(await c.locator('.c-top').innerText()), '显示一条有内容的评论'); await c.locator('.strip .pic').nth(4).click(); await p.waitForTimeout(400); ok(await p.locator('.viewer').count() === 1 && /5/.test(await text(p, '.vw-n')), '点图全屏看'); await p.goBack(); await p.waitForTimeout(400);
+      await p.evaluate(() => scrollTo(0, 900)); await p.waitForTimeout(200); await p.mouse.wheel(0, 400); await p.waitForTimeout(500); ok(await p.evaluate(() => document.querySelector('.topbar').getBoundingClientRect().bottom <= 0), '往下滑收起顶栏'); await p.mouse.wheel(0, -200); await p.waitForTimeout(500); ok(await p.evaluate(() => document.querySelector('.topbar').getBoundingClientRect().top === 0), '往上滑顶栏回来');
+      await go(p, '#/post/' + id, 900); await p.evaluate(() => scrollTo(0, 1e6)); await p.waitForTimeout(300); ok(await p.evaluate(() => [...document.querySelectorAll('.cmt')].pop().getBoundingClientRect().bottom <= document.querySelector('.replybar').getBoundingClientRect().top), '评论输入栏不挡最后一条'); clean(p, '首页');
+    }
+  },
+  async '界面：好店地图、我附近、二手筛选'() {
+    const p = await phone(); await p.context().grantPermissions(['geolocation']); await p.context().setGeolocation({ latitude: 43.5448, longitude: -80.2482 }); await go(p, '#/c/商家推荐', 1200);
+    const pos = +one('select count(*) from linli_businesses where lat is not null'), sum = () => p.evaluate(() => [...document.querySelectorAll('.bm-cl b')].reduce((n, e) => n + +e.textContent.replace(/,/g, ''), 0) + document.querySelectorAll('.bm-map .bm-dot,.bm-map .bm-pin').length), num = async () => (await text(p, '#bmN')).replace(/,/g, '').match(/\d+/g).map(Number);
+    await p.click('.fseg [data-v=map]'); await p.waitForSelector('.bm-cl', { timeout: 15000 }); await p.waitForTimeout(900); const [all, now] = await num(), s = await sum(); ok(all === pos && now === pos && s === pos, `全部 ${pos} 家都在地图上：总数 ${all}，当前范围 ${now}，圈里加起来 ${s}`);
+    for (let i = 0; i < 3 && await p.locator('.bm-cl').count(); i++) { await tapMap(p, '.bm-map .bm-cl'); } const [, less] = await num(); ok(less < now, `放大后当前范围变成 ${less}`); const rows = await p.locator('#bmL .bm-item').count(); ok(rows === Math.min(40, less) && rows > 0, '下面的名单跟着地图变');
+    await p.evaluate(() => { localStorage.setItem('viewArea', 'Guelph'); }); await go(p, '#/', 500); await go(p, '#/c/商家推荐', 1800); const [g, v] = await num(); ok(g > 1000 && g < 1200 && v / g > 0.9, `选了城市就对准那个城市：共 ${g}，看得见 ${v}`);
+    await p.click('#fNear'); await p.waitForTimeout(2200); ok(await p.locator('.bm-item em').count() > 3, '地图上“我附近”显示距离'); await tapMap(p, '.bm-map .bm-dot'); ok(await p.locator('.bm-pop a.go').count() === 1, '点店铺出现小卡片');
+    await p.click('.fseg [data-v=list]'); await p.waitForTimeout(1200); const d = await p.evaluate(() => [...document.querySelectorAll('.shop .away')].map((e) => { const t = e.textContent; return parseFloat(t.replace(/[^\d.]/g, '')) * (/公里/.test(t) ? 1000 : 1); })); ok(d.length >= 30 && d.every((x, i) => !i || x >= d[i - 1] - 60), `列表里从近到远 ${d.length} 家，最近 ${d[0]} 米`);
+    await p.locator('.shop:not(.pic) a').first().click(); await p.waitForTimeout(1300); const h = Math.round((await p.locator('.bp-cover').boundingBox()).height); ok(h >= 100 && h <= 150, `没有照片的店，顶部高 ${h}`); ok(await p.locator('.bpage a[href*="google.com/maps/dir"]').count() === 1, '只有一个导航按钮'); ok((await p.locator('.bp-btns').boundingBox()).y < 420, '电话和导航在第一屏');
+    await go(p, '#/c/二手', 900); await p.click('#mkF'); await p.waitForTimeout(350); await p.locator('.sheet .pill', { hasText: /^家具$/ }).click(); await p.click('#mkOk'); await p.waitForTimeout(700); const n1 = await p.locator('.mcard').count(); ok(/家具/.test(await text(p, '.chips')) && n1 > 0, '按分类筛选，条件显示成小标签'); await p.click('.chips [data-x=cat]'); await p.waitForTimeout(700); ok(await p.locator('.chips').count() === 0 && await p.locator('.mcard').count() > n1, '点小标签取消'); clean(p, '好店和二手');
+  },
+  async '界面：空状态、后台手机版'() {
+    const p = await phone(), pics = new Set(); await p.evaluate(() => localStorage.setItem('viewArea', 'Banff')); for (const h of ['#/c/求助', '#/', '#/c/二手', '#/c/商家推荐', '#/events', '#/messages']) { await go(p, h, 900); const s = await p.locator('.empty.art svg').first().innerHTML().catch(() => ''); ok(s, h + ' 有插画'); pics.add(s); } ok(pics.size === 6, `六种空状态各不相同 ${pics.size}`); clean(p, '空状态');
+    const a = await on('admin'); for (const t of ['overview', 'users', 'biz', 'reports', 'posts', 'ads', 'claims', 'drafts', 'features', 'ai']) { await go(a, '#/admin/' + t, 900); const o = await a.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('#admBody *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && !e.closest('.pillrow'); }).length; }); ok(!o, `后台 ${t}：手机上不用左右拖 ${o}`); }
+    await go(a, '#/admin/posts', 900); await a.fill('#apQ', '沙发'); await a.waitForTimeout(900); const t = await text(a, '#apL'); ok(/沙发/.test(t) && !/台灯/.test(t), '后台搜索帖子'); clean(a, '后台');
+  },
   async '没登录时点按钮'() {
     const p = await phone(); await p.locator('article.post .react').first().click(); await p.waitForTimeout(500); ok(await p.locator('.sheet #jgo, .jm #jgo, #jgo').count() === 1, '点赞提示登录'); await p.goBack(); await p.waitForTimeout(500); ok(await at(p) === '#/' && await p.locator('#jgo').count() === 0, '返回关掉登录窗口');
     for (const h of ['#/messages', '#/notifications', '#/me', '#/settings', '#/blocked', '#/g/new', '#/biz/claim', '#/admin', '#/new/sell', '#/c/二手']) { await go(p, h, 700); ok((await text(p, '#view')).length > 10, h + ' 不是空白 ' + await at(p)); } clean(p, '没登录');
@@ -160,5 +193,5 @@ const T = {
     const p = await phone(); for (const [h, re] of [['#/events', /linli_events/], ['#/c/二手', /linli_posts/], ['#/c/商家推荐', /linli_businesses/], ['#/groups', /linli_groups/], ['#/b/5', /linli_businesses/], ['#/e/1', /linli_events/], ['#/u/' + sql("select id from linli_profiles where nickname='测试用户小林'"), /linli_profiles/]]) { net.fail = re; await go(p, h, 800); await p.waitForFunction(() => /再试/.test(document.querySelector('#view').innerText), null, { timeout: 12000 }).catch(() => {}); net.fail = null; const b = p.locator('#view button', { hasText: '再试' }); ok(await b.count() > 0, h.slice(0, 12) + ' 加载失败有“再试一次” ' + (await text(p, '#view')).slice(0, 40).replace(/\n/g, ' ')); if (await b.count()) { await b.first().click(); await p.waitForTimeout(1200); ok(!/再试/.test(await text(p, '#view')), h.slice(0, 12) + ' 重试成功'); } }
   },
 };
-const code = await run(T, { alone: /断网/, first: /管理员|六种|商家|好店|小组/, n: 6 });
+const code = await run(T, { alone: /断网/, first: /界面|管理员|六种|商家|好店|小组/, n: 6 });
 await close(); process.exit(code);

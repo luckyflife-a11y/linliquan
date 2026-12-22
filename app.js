@@ -3,8 +3,8 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=80';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=80';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=81';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=81';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1809,7 +1809,7 @@ async function renderBizClaimForm(id) {
     <div class="ob-field bz-in"><input id="clPhone" type="tel" maxlength="40" placeholder=" "><label for="clPhone">联系你的电话</label></div>
     <div class="ob-field bz-in"><select id="clRole"><option value="店主">我是店主</option><option value="经理">我是经理 / 负责人</option><option value="其他">其他（请在备注里说明）</option></select></div>
     <div class="ob-field bz-in"><textarea id="clNote" maxlength="500" placeholder=" " rows="3"></textarea><label for="clNote">备注（选填，例如方便接电话的时间）</label></div>
-    <label class="bz-photo" id="clProofBox">${icon('photo')}<span>上传证明照片（选填：名片、营业执照或店内照片，审核更快）</span><input type="file" id="clProof" accept="image/*" hidden></label>
+    <label class="bz-photo" id="clProofBox">${icon('photo')}<span>上传证明照片（选填，不上传也能提交：名片、营业执照或店内照片都可以，有的话审核更快）</span><input type="file" id="clProof" accept="image/*" hidden></label>
     <p class="bz-terms">提交即表示你确认自己是这家店的店主或已获授权管理，冒认他人商家会被封号。</p>
     <button class="btn bz-go small-go" id="clGo" disabled>提交认领申请</button>`, { back: () => { location.hash = `#/b/${b.id}`; } });
   const go = $('#clGo');

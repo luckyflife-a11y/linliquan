@@ -288,7 +288,7 @@ function barOf(h) {
   if (h === '/messages' || h.startsWith('/notifications')) return ['消息', null];
   if (h === me || (h === '/login' && !state.session)) return ['我的', null];
   const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings', '设置', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
-    ['/e/', '活动详情', '/events'], ['/ba/', '商家后台', '/settings'], ['/b/', '商家', '/c/商家推荐'], ['/admin', '管理后台', '/settings'], ['/watch', '邻里守望', '/'], ['/t/', h.slice(3), '/'], ['/c/', catLabel(h.slice(3)), '/'],
+    ['/e/', '活动详情', '/events'], ['/ba/', '商家后台', '/settings'], ['/b/', '商家', '/c/商家推荐'], ['/admin', '管理后台', '/settings'], ['/watch/', '邻里守望', '/watch'], ['/watch', '邻里守望', '/'], ['/t/', h.slice(3), '/'], ['/c/', catLabel(h.slice(3)), '/'],
     ['/rules', '社区守则', '/'], ['/signup', '注册', '/login'], ['/forgot', '忘记密码', '/login'], ['/reset', '设置新密码', '/login']].find(([p]) => h.startsWith(p));
   return hit ? hit.slice(1) : ['邻里圈', '/'];
 }
@@ -297,6 +297,7 @@ function renderChrome() {
   b.dataset.bar = sub ? (bar[1] ? 'sub' : 'title') : bar;
   b.classList.remove('bar-up');
   b.classList.toggle('is-chat', path.startsWith('/messages/'));
+  b.classList.toggle('is-desk', /^\/(admin|ba)(\/|$)/.test(path)); // 管理类页面：保留内边距和分块
   b.classList.toggle('no-tabs', /^\/(post|messages|new|e|search|s|g\/new|admin|ba)(\/|$)/.test(path));
   $('#tbTitle').textContent = sub ? T(bar[0]) : '';
   $('#tbBack').onclick = () => goBack(sub ? bar[1] : '/');
@@ -327,7 +328,7 @@ function renderChrome() {
     $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').hidden = !$('#meMenu').hidden; };
     document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.hidden = true; }, { once: true });
   } else {
-    $('#usernav').innerHTML = `<button class="btn small gray" id="langBtn" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><button class="btn small" id="tbLogin">登录 / 注册</button>`;
+    $('#usernav').innerHTML = `<button class="btn small gray" id="langBtn" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><button class="btn small" id="tbLogin">登录<span class="w-only"> / 注册</span></button>`;
     $('#tbLogin').onclick = () => askLogin(); $('#tbLogin').hidden = path === '/login';
   }
   $('#langBtn').onclick = toggleLang;
@@ -1172,7 +1173,7 @@ const PAGE = 20;
 const pageOf = (q, n, size = PAGE) => q.range(n * size, n * size + size - 1);
 async function take(q, size = PAGE) { const { data, error } = await q; if (error) throw error; return { items: data || [], done: (data || []).length < size }; }
 // 没有内容时：用首页那张街角插画，说清楚能做什么
-function emptyHTML(title, text, acts = '') { return `<div class="empty art"><img src="street.webp" width="1536" height="1024" alt="" loading="lazy"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${acts ? `<div class="e-acts">${acts}</div>` : ''}</div>`; }
+function emptyHTML(title, text, acts = '') { return `<div class="empty art"><img src="street-s.webp" width="720" height="480" alt="" loading="lazy"><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${acts ? `<div class="e-acts">${acts}</div>` : ''}</div>`; }
 const metroList = (va) => metroOf(va);
 // 按城市看时没有内容：可以看所有地区，或来发第一条
 function emptyArea(root, { title, text = '', type, label }) {
@@ -1241,7 +1242,7 @@ const notNews = (q) => q.or(`topic.is.null,topic.not.in.(${LOCAL_TOPICS.join(','
 const composerHTML = (ph, type) => `<div class="composer2">${avatar(state.profile, meId())}<a class="fake" href="#/new/${type}">${ph}</a><a class="btn small" href="#/new/${type}">发布</a></div>`;
 function guestStrip() {
   if (state.session || localStorage.getItem('introSeen')) return '';
-  return `<section class="intro-strip" id="introStrip"><img src="street.webp" width="1536" height="1024" alt=""><div><b>住得近，也能走得近</b><p>先随便逛逛，想说话时再加入。</p><a href="#/about">了解邻里圈</a></div><button class="iconbtn" id="introX" aria-label="不再显示">${icon('x', 's')}</button></section>`;
+  return `<section class="intro-strip" id="introStrip"><img src="street-s.webp" width="720" height="480" alt=""><div><b>住得近，也能走得近</b><p>先随便逛逛，想说话时再加入。</p><a href="#/about">了解邻里圈</a></div><button class="iconbtn" id="introX" aria-label="不再显示">${icon('x', 's')}</button></section>`;
 }
 async function renderHome() {
   const v = $('#view'), va = viewArea(); let mode = state.feedMode || 'foryou'; if (mode === 'nearby') mode = 'recent';
@@ -1657,7 +1658,7 @@ async function doTodo(t) {
   lists.clear();
 }
 function renderLogin() {
-  $('#view').innerHTML = `<div class="login-page"><img class="lp-art" src="street.webp" width="1536" height="1024" alt="街角，两位邻居牵着狗、推着自行车打招呼">
+  $('#view').innerHTML = `<div class="login-page"><img class="lp-art" src="street-s.webp" width="720" height="480" alt="街角，两位邻居牵着狗、推着自行车打招呼">
     ${joinHTML('加入邻里圈', '不登录也可以看所有公开内容。登录后可以发帖、留言、收藏和私信。')}
     <nav class="rows">${[['about', 'home', '关于邻里圈'], ['rules', 'shield', '社区守则与隐私'], ['business', 'store', '商家中心']].map(([p, i, l]) => `<a href="#/${p}">${icon(i)}<span>${l}</span>${icon('right', 's')}</a>`).join('')}
       ${state.watchOn ? `<a href="#/watch">${icon('warn')}<span>邻里守望 · 紧急帮助</span>${icon('right', 's')}</a>` : ''}

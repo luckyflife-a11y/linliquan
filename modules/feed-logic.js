@@ -1,0 +1,76 @@
+// 信息流、评论、发帖用到的纯计算（不碰页面和数据库，方便测试）。
+export const LOCAL_TOPICS = ['本地新闻', '安全提醒', '公共服务'];
+export const isNews = (p) => LOCAL_TOPICS.includes(p?.topic);
+const DAY = 864e5;
+const at = (p) => new Date(p.created_at).getTime();
+
+// 首页“推荐”：邻居自己发的内容排在新闻前面，每 3 条邻居内容穿插 1 条新闻。
+// 超过 30 天的旧内容不再优先，和剩下的新闻一起按时间排。
+export function blendHome(posts, { now = Date.now(), topics = [], topicCat = {} } = {}) {
+  const liked = (p) => topics.includes(p.topic) || topics.some((t) => topicCat[t] === p.category);
+  const weight = (p) => at(p) + (liked(p) ? DAY : 0);
+  const byTime = (a, b) => at(b) - at(a);
+  const fresh = posts.filter((p) => !isNews(p) && now - at(p) <= 30 * DAY).sort((a, b) => weight(b) - weight(a));
+  const rest = posts.filter((p) => !fresh.includes(p)).sort(byTime);
+  const news = rest.filter((p) => isNews(p) && now - at(p) <= 7 * DAY);
+  const out = [];
+  fresh.forEach((p, i) => { out.push(p); if (i % 3 === 2 && news.length) out.push(news.shift()); });
+  return out.concat(rest.filter((p) => !out.includes(p)));
+}
+
+// 热门：回应 1 分、评论 2 分，同分看时间
+export const hotScore = (p) => (p.linli_reactions?.length || 0) + 2 * (p.linli_comments?.[0]?.count || 0);
+export const byHot = (a, b) => hotScore(b) - hotScore(a) || at(b) - at(a);
+
+// 数据库还没有“回复哪条评论”的字段，所以用文字开头的“回复 @昵称：”来表示
+const REPLY = /^(?:回复|回覆)\s?@([^：:\n]{1,20})[：:]\s*/;
+export function parseReply(content) {
+  const m = String(content || '').match(REPLY);
+  return m ? { to: m[1].trim(), text: content.slice(m[0].length) } : { to: '', text: String(content || '') };
+}
+export const replyPrefix = (nickname) => `回复 @${String(nickname || '邻居').replace(/[：:\n]/g, ' ').slice(0, 20)}：`;
+// list 按时间从早到晚。回复放到“这个昵称最近一条评论”所在的那一串下面；找不到就当普通评论显示
+export function threadComments(list, nameOf = (c) => c.linli_profiles?.nickname || '邻居') {
+  const roots = [], lastRoot = new Map();
+  for (const c of list) {
+    const { to, text } = parseReply(c.content), root = to && lastRoot.get(to);
+    const node = { c, to, text };
+    if (root) root.replies.push(node); else roots.push(Object.assign(node, { replies: [] }));
+    lastRoot.set(nameOf(c), root || node);
+  }
+  return roots;
+}
+
+// 标题没填时，从正文第一句取一个（数据库要求帖子必须有标题）
+export function deriveTitle(content, max = 40) {
+  const line = String(content || '').trim().split('\n')[0].trim();
+  const m = line.match(/^.{4,}?[。！？!?；;]/), s = (m ? m[0].replace(/[。；;]$/, '') : line).trim();
+  const ch = [...s];
+  return ch.length > max ? ch.slice(0, max - 1).join('') + '…' : s;
+}
+// 标题只是正文开头的重复时，页面上不再显示一遍
+export function titleRepeats(title, content) {
+  const t = String(title || '').replace(/…$/, '').trim();
+  return !!t && String(content || '').trim().startsWith(t);
+}
+
+// 新上传的图片把宽高写在文件名里（…_1200x900.jpg），页面能提前留好位置，不会跳动
+export function imgRatio(url, fallback = 0) {
+  const m = String(url || '').match(/_(\d{2,5})x(\d{2,5})\.(?:jpe?g|gif|png|webp)(?:$|[?#])/i);
+  return m && +m[2] ? +m[1] / +m[2] : fallback;
+}
+export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+// 瀑布流：下一张卡片放进目前最矮的一列。heights 会被更新，方便继续加载时接着排
+export function placeInColumns(items, heights, heightOf) {
+  return items.map((it) => { const i = heights.indexOf(Math.min(...heights)); heights[i] += heightOf(it); return i; });
+}
+
+// 登录前想做的事：半小时内登录就接着做，超时作废
+export const PENDING_MS = 30 * 6e4;
+export function readPending(raw, now = Date.now()) {
+  try {
+    const p = JSON.parse(raw || 'null');
+    return p && typeof p.path === 'string' && p.path.startsWith('/') && now - p.t < PENDING_MS && now >= p.t - 6e4 ? p : null;
+  } catch { return null; }
+}

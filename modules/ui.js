@@ -1,0 +1,88 @@
+// 通用界面零件：底部弹层、看大图、顶栏随滚动收起、占位骨架。不依赖业务数据。
+const ICON_X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+// ---------- 底部弹层（手机从下面滑出，电脑居中） ----------
+const open = [];
+export function openSheet(html, { label = '', cls = '', onClose } = {}) {
+  const opener = document.activeElement;
+  const m = document.createElement('div');
+  m.className = `sheet-bg ${cls}`;
+  m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${label}" tabindex="-1">
+    <div class="sheet-grip" aria-hidden="true"></div><button class="sheet-x" type="button" aria-label="关闭">${ICON_X}</button>
+    <div class="sheet-in">${html}</div></div>`;
+  document.body.append(m);
+  document.documentElement.classList.add('sheet-open');
+  const box = m.firstElementChild;
+  let done = false;
+  const close = (reason) => {
+    if (done) return; done = true;
+    open.splice(open.indexOf(close), 1);
+    if (!open.length) document.documentElement.classList.remove('sheet-open');
+    m.classList.remove('in');
+    setTimeout(() => m.remove(), 220);
+    onClose?.(reason);
+    if (reason !== 'route' && opener?.isConnected) opener.focus({ preventScroll: true });
+  };
+  open.push(close);
+  m.querySelector('.sheet-x').onclick = () => close('x');
+  m.addEventListener('click', (e) => { if (e.target === m) close('x'); });
+  m.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close('x'); }
+    if (e.key !== 'Tab') return;
+    const f = [...box.querySelectorAll('a[href],button,input,select,textarea')].filter((x) => !x.disabled && x.offsetParent);
+    if (!f.length) return;
+    const last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === box)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); f[0].focus(); }
+  });
+  // 按住顶部往下拖可以关掉
+  let y0 = null, dy = 0;
+  box.addEventListener('touchstart', (e) => { y0 = box.scrollTop <= 0 && e.target.closest('.sheet-grip,h2') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  box.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); box.style.transition = 'none'; box.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  box.addEventListener('touchend', () => { if (y0 == null) return; box.style.transition = ''; box.style.transform = ''; if (dy > 90) close('x'); y0 = null; });
+  requestAnimationFrame(() => m.classList.add('in'));
+  box.focus({ preventScroll: true });
+  return { el: box, close };
+}
+export const closeSheets = () => [...open].forEach((c) => c('route'));
+
+// ---------- 全屏看图：左右滑动，点一下或按 Esc 关闭 ----------
+export function openViewer(urls, start = 0) {
+  const opener = document.activeElement;
+  const v = document.createElement('div');
+  v.className = 'viewer'; v.tabIndex = -1;
+  v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', '查看图片');
+  const track = document.createElement('div'); track.className = 'vw-track';
+  urls.forEach((u) => { const d = document.createElement('div'), i = new Image(); i.src = u; i.alt = ''; d.append(i); track.append(d); });
+  v.innerHTML = `<button class="vw-x" type="button" aria-label="关闭">${ICON_X}</button><span class="vw-n"></span>`;
+  v.prepend(track); document.body.append(v);
+  document.documentElement.classList.add('sheet-open');
+  const n = v.querySelector('.vw-n'), at = () => Math.round(track.scrollLeft / track.clientWidth);
+  const count = () => { n.textContent = urls.length > 1 ? `${at() + 1} / ${urls.length}` : ''; };
+  const close = () => { if (!v.isConnected) return; open.splice(open.indexOf(close), 1); v.remove(); if (!open.length) document.documentElement.classList.remove('sheet-open'); opener?.focus?.({ preventScroll: true }); };
+  open.push(close);
+  track.scrollLeft = start * track.clientWidth; count();
+  track.addEventListener('scroll', count, { passive: true });
+  v.onclick = close;
+  v.onkeydown = (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.clientWidth, behavior: 'smooth' });
+  };
+  v.focus({ preventScroll: true });
+}
+
+// ---------- 往下滑收起顶栏，往上滑马上回来 ----------
+export function bindHideOnScroll(body = document.body) {
+  let last = 0, acc = 0, tick = false;
+  const run = () => {
+    tick = false;
+    const y = Math.max(0, window.scrollY), d = y - last; last = y;
+    if (document.documentElement.classList.contains('sheet-open')) return;
+    if (y < 80) { acc = 0; body.classList.remove('bar-up'); return; }
+    acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+    if (acc > 24) body.classList.add('bar-up'); else if (acc < -16) body.classList.remove('bar-up');
+  };
+  window.addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(run); } }, { passive: true });
+}
+
+export const skeleton = (kind = 'post', n = 5) => `<div class="sk sk-${kind}" aria-hidden="true">${'<div class="sk-i"><i></i><div><b></b><b></b><b></b></div></div>'.repeat(n)}</div><p class="sr" role="status">加载中…</p>`;

@@ -4,11 +4,12 @@ import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=86';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=87';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, skeleton } from './modules/ui.js?v=88';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath } from './modules/nav.js?v=88';
+import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -16,6 +17,9 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const AUTH_URL = location.hash + location.search;
 const RECOVERY = /type=recovery/.test(AUTH_URL);
 const AUTH_ERR = (AUTH_URL.match(/error_code=([^&]+)/) || [])[1] || '';
+// 我们自己发出的邮件链接带 flow（confirm = 确认注册，reset = 重设密码）和 next（完成后回到哪一页）
+const MAIL = new URLSearchParams(location.search), FLOW = MAIL.get('flow') || '', NEXT = MAIL.get('next') || '';
+const mailUrl = (flow, next) => `${location.origin}${location.pathname}?flow=${flow}${next && next !== '/' ? '&next=' + encodeURIComponent(next) : ''}`;
 const BUCKET = 'linli-images';
 // 第三方快速登录回来时，地址里带 access_token（或 code）；处理完要把地址清干净
 const OAUTH_BACK = /access_token=|[?&]code=/.test(AUTH_URL) && !RECOVERY;
@@ -24,8 +28,8 @@ const OAUTH_BACK = /access_token=|[?&]code=/.test(AUTH_URL) && !RECOVERY;
 // 只显示 Supabase 后台已经开通的方式；正式网站上没开通的按钮不出现，预览网址上全部显示方便看样子
 const IS_PROD = location.hostname.endsWith('github.io') || /(^|\.)fongbee\.com$/.test(location.hostname);
 const SOCIAL = [
-  { id: 'google', label: '用谷歌账号继续', svg: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>' },
-  { id: 'apple', label: '用苹果账号继续', svg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>' },
+  { id: 'google', label: '谷歌登录', svg: '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.1 6.9-17.5z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>' },
+  { id: 'apple', label: '苹果登录', svg: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>' },
 ];
 let socialOn = null; // { google: true, apple: false }
 async function loadSocial() {
@@ -37,18 +41,18 @@ async function loadSocial() {
   return socialOn;
 }
 function socialBlock() { return '<div class="social-box" hidden></div>'; }
-async function fillSocial(root) {
+async function fillSocial(root, before = () => {}) {
   const box = root && root.querySelector('.social-box'); if (!box) return;
   const on = await loadSocial();
   // App 里只用邮箱登录：谷歌不允许在 App 内置浏览器登录，苹果登录在 App 里也走网页跳转，容易出问题
   const list = isApp() ? [] : SOCIAL.filter((x) => on[x.id] || !IS_PROD);
   if (!list.length) return;
-  box.innerHTML = list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('') + `<div class="social-or"><span>${T('或者用邮箱')}</span></div>`;
+  box.innerHTML = `<div class="social-or"><span>${T('或者')}</span></div><div class="social-row">${list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('')}</div>`;
   box.hidden = false;
   box.querySelectorAll('[data-sso]').forEach((b) => b.onclick = async () => {
     const id = b.dataset.sso;
     if (!on[id]) return toast(id === 'google' ? '谷歌登录还在开通中，请先用邮箱注册' : '苹果登录还在开通中，请先用邮箱注册');
-    b.disabled = true;
+    b.disabled = true; before();
     const { error } = await sb.auth.signInWithOAuth({ provider: id, options: { redirectTo: location.origin + location.pathname } });
     if (error) { b.disabled = false; toast(zhError(error)); }
   });
@@ -79,12 +83,12 @@ async function setupLang() {
   conv = null;
   try {
     if (state.lang === 'zh-TW') {
-      if (!window.OpenCC || !window.OpenCC.__full) { await loadScript('https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js'); window.OpenCC.__full = true; }
+      if (!window.OpenCC || !window.OpenCC.__full) { await loadScript('vendor/opencc-1.4.2-full.js'); window.OpenCC.__full = true; }
       const base = window.OpenCC.Converter({ from: 'cn', to: 'tw' });
       const fixes = [['鄰裡', '鄰里'], ['👍 贊', '👍 讚']];
       conv = (s) => { let r = base(s); for (const [a, b] of fixes) r = r.split(a).join(b); return r; };
     } else {
-      if (!window.OpenCC) await loadScript('https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/t2cn.js');
+      if (!window.OpenCC) await loadScript('vendor/opencc-1.4.2-t2cn.js');
       conv = window.OpenCC.Converter({ from: 'tw', to: 'cn' });
     }
   } catch (e) { console.warn('语言转换加载失败', e); }
@@ -179,7 +183,8 @@ async function loadProfile() {
   if (!state.session) return;
 
   const u = state.session.user;
-  let { data } = await sb.from('linli_profiles').select('*').eq('id', u.id).maybeSingle();
+  let { data, error } = await sb.from('linli_profiles').select('*').eq('id', u.id).maybeSingle();
+  if (error) return console.warn('资料读取失败', error.message); // 网络问题：不能当成新用户
   if (!data) {
     const meta = u.user_metadata || {};
     const res = await sb.from('linli_profiles').insert({
@@ -265,17 +270,6 @@ const NAV = [
 const navBy = (k) => NAV.find((n) => n.key === k);
 
 // ================= 页面框架 =================
-function currentPath() { return decodeURIComponent(location.hash.replace(/^#/, '') || '/'); }
-// 走过的页面：用来判断是不是“返回”，返回时接着看原来的位置，不重新加载
-const nav = { stack: [], back: false, y: new Map() };
-function trackNav(h) {
-  const s = nav.stack, prev = s[s.length - 1];
-  if (prev === h) { nav.back = false; return; }
-  if (prev) nav.y.set(prev, window.scrollY);
-  if (s[s.length - 2] === h) { s.pop(); nav.back = true; } else { s.push(h); nav.back = false; }
-}
-function goBack(fallback = '/') { if (nav.stack.length > 1) history.back(); else location.hash = '#' + fallback; }
-
 // 首页顶部的分类（手机和平板；电脑上用左边的菜单）
 const TABS = [['附近', '/'], ['邻里互助', '/c/求助'], ['二手与免费', '/c/二手'], ['本地好店', '/c/商家推荐'], ['新闻公告', '/news'], ['小组', '/groups']];
 const newsPath = (h) => h === '/news' || (h.startsWith('/t/') && LOCAL_TOPICS.includes(h.slice(3)));
@@ -286,7 +280,8 @@ function barOf(h) {
   if (/^\/(new|e\/new)(\/|$)/.test(h) || h === '/search' || h.startsWith('/s/')) return 'none';
   if (h === '/events') return ['活动', null];
   if (h === '/messages' || h.startsWith('/notifications')) return ['消息', null];
-  if (h === me || (h === '/login' && !state.session)) return ['我的', null];
+  if (h === me) return ['我的', null];
+  if (h === '/login') return ['登录', '/'];
   const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings', '设置', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
     ['/e/', '活动详情', '/events'], ['/ba/', '商家后台', '/settings'], ['/b/', '商家', '/c/商家推荐'], ['/admin', '管理后台', '/settings'], ['/watch/', '邻里守望', '/watch'], ['/watch', '邻里守望', '/'], ['/t/', h.slice(3), '/'], ['/c/', catLabel(h.slice(3)), '/'],
     ['/rules', '社区守则', '/'], ['/signup', '注册', '/login'], ['/forgot', '忘记密码', '/login'], ['/reset', '设置新密码', '/login']].find(([p]) => h.startsWith(p));
@@ -298,7 +293,7 @@ function renderChrome() {
   b.classList.remove('bar-up');
   b.classList.toggle('is-chat', path.startsWith('/messages/'));
   b.classList.toggle('is-desk', /^\/(admin|ba)(\/|$)/.test(path)); // 管理类页面：保留内边距和分块
-  b.classList.toggle('no-tabs', /^\/(post|messages(?=\/)|new|e|search|s|g\/new|admin|ba)(\/|$)/.test(path));
+  b.classList.toggle('no-tabs', /^\/(post|messages(?=\/)|new|e|search|s|g\/new|admin|ba|login|signup|forgot|reset)(\/|$)/.test(path));
   $('#tbTitle').textContent = sub ? T(bar[0]) : '';
   $('#tbBack').onclick = () => goBack(sub ? bar[1] : '/');
   const va = viewArea();
@@ -322,14 +317,14 @@ function renderChrome() {
           ${state.isAdmin ? `<a href="#/admin" id="admLink">${icon('shield', 's')}管理后台</a>` : ''}<div id="bizAccts"></div>
           <button id="langBtn" data-noconv>${icon('globe', 's')}${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</button>
           <button id="logout">${icon('logout', 's')}退出登录</button></div></div>`;
-    $('#logout').onclick = logout;
+    $('#logout').onclick = () => logout();
     myBusinesses().then((l) => { const el = $('#bizAccts'); if (el) el.innerHTML = (l.length ? '<div class="menu-sep">切换到商家账号</div>' + l.map((x) => `<a href="#/ba/${x.id}">${icon('store', 's')}${esc(x.name)}</a>`).join('') : '') + `<a href="#/biz/claim">${icon('plus', 's')}创建商家页面</a>`; });
     refreshBadges();
     $('#meBtn').onclick = (e) => { e.stopPropagation(); $('#meMenu').hidden = !$('#meMenu').hidden; };
     document.addEventListener('click', () => { const m = $('#meMenu'); if (m) m.hidden = true; }, { once: true });
   } else {
-    $('#usernav').innerHTML = `<button class="btn small gray" id="langBtn" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><button class="btn small" id="tbLogin">登录<span class="w-only"> / 注册</span></button>`;
-    $('#tbLogin').onclick = () => askLogin(); $('#tbLogin').hidden = path === '/login';
+    $('#usernav').innerHTML = `<button class="btn small gray" id="langBtn" data-noconv>${state.lang === 'zh-TW' ? '简体' : '繁體'}</button><button class="btn small" id="tbLogin" ${state.restoring ? 'disabled' : ''}>${state.restoring ? '正在登录…' : '登录<span class="w-only"> / 注册</span>'}</button>`;
+    $('#tbLogin').onclick = () => askLogin(); $('#tbLogin').hidden = ['/login', '/signup'].includes(path);
   }
   $('#langBtn').onclick = toggleLang;
   { const sl = $('#sosLink'); if (sl) { sl.href = '#/watch'; sl.hidden = !state.watchOn; } }
@@ -351,10 +346,14 @@ function renderChrome() {
   $('#tabbar').firstElementChild.onclick = (e) => { if (path !== '/') return; e.preventDefault(); if (window.scrollY > 300) window.scrollTo({ top: 0, behavior: 'smooth' }); else { lists.clear(); route(); } };
   if (window.innerWidth > 1000) renderRightbar(); else $('#rightbar').innerHTML = '';
 }
-async function logout() {
-  await forgetPush(sb); await sb.auth.signOut();
+// 平时只退出这台设备；all = 所有设备都退出（手机丢了、在别人电脑上登录过）
+async function logout(all) {
+  if (all === true && !confirm(T('所有手机和电脑上的邻里圈都会退出登录，确定吗？'))) return;
+  await forgetPush(sb); state.leaving = true;
+  const { error } = await sb.auth.signOut({ scope: all === true ? 'global' : 'local' });
+  if (error && all === true) { state.leaving = false; return toast(zhError(error)); }
   Object.keys(localStorage).filter((k) => k.startsWith('draft.')).forEach((k) => localStorage.removeItem(k));
-  toast('已退出'); location.hash = '#/';
+  localStorage.removeItem('pending'); toast(all === true ? '所有设备都已退出' : '已退出'); location.hash = '#/';
 }
 async function inviteNeighbor() {
   const url = location.origin + location.pathname;
@@ -712,7 +711,7 @@ function applyModal(g) {
       ${g.rules ? `<div class="grules small"><b>小组规则</b><div>${esc(g.rules).replace(/\n/g, '<br>')}</div></div>` : ''}
       <textarea id="gaMsg" maxlength="300" placeholder="简单介绍一下自己，比如住在哪一带、为什么想加入（可选）" style="margin-top:10px;min-height:70px"></textarea>
       <div class="row" style="justify-content:flex-end;margin-top:12px;gap:8px"><button class="btn gray" data-x>取消</button><button class="btn" id="gaGo">同意规则并申请</button></div></div>`;
-    document.body.append(m);
+    document.body.append(m); m.stop = () => close(null);
     const close = (v) => { m.remove(); resolve(v); };
     m.querySelectorAll('[data-x]').forEach((b) => b.onclick = () => close(null));
     m.onclick = (e) => { if (e.target === m) close(null); };
@@ -772,7 +771,7 @@ async function renderGroups() {
 }
 // ---------- 创建 / 修改小组 ----------
 async function renderGroupForm(id) {
-  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.session) return needLogin();
   const v = $('#view');
   let g = { name: '', description: '', topic: '', icon: GROUP_ICONS[0], color: GROUP_COLORS[0], join_mode: 'open', rules: GROUP_RULES_DEFAULT };
   if (id) {
@@ -900,7 +899,7 @@ async function renderGroup(id, tab) {
 // ---------- 小组管理 ----------
 const GLOG_NAME = { create: '创建了小组', approve: '批准加入', reject: '拒绝申请', remove: '移出小组', ban: '禁止加入', unban: '解除禁止', make_admin: '设为管理员', remove_admin: '取消管理员', transfer: '转让组长给', delete_post: '删除帖子' };
 async function renderGroupManage(id) {
-  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.session) return needLogin();
   const v = $('#view');
   v.innerHTML = '<p class="muted">加载中…</p>';
   const [{ data: g }, { data: role }] = await Promise.all([sb.from('linli_groups').select(GROUP_FIELDS).eq('id', id).maybeSingle(), sb.rpc('linli_group_role', { gid: id })]);
@@ -1066,7 +1065,7 @@ function postMenu(p, el) {
 async function markSold(p) {
   const { error } = await sb.from('linli_posts').update({ sold: !p.sold }).eq('id', p.id);
   if (error) return toast(zhError(error));
-  toast(p.sold ? '已重新上架' : '已标记为售出'); lists.clear(); route();
+  toast(p.sold ? '已重新上架' : '已标记为售出'); lists.clear(); route({ keep: true });
 }
 function bindPosts(root, posts) {
   const byId = Object.fromEntries(posts.map((p) => [p.id, p]));
@@ -1133,9 +1132,9 @@ function bindSave(btn, p) {
 const lists = new Map();
 // load(第几批) → { items, done }；draw(容器, 这一批, 列表状态)；empty() → 没有内容时显示什么
 function pagedList(root, key, { load, draw, empty, sk = 'post' }) {
-  const old = nav.back && lists.get(key), keep = old && Date.now() - old.t < 10 * 6e4 && old.page > 0;
+  const spot = nav.restore, old = nav.back && lists.get(key), keep = old && Date.now() - old.t < 10 * 6e4 && old.page > 0;
   const st = keep ? old : { items: [], page: 0, done: false, t: Date.now() };
-  lists.set(key, st);
+  lists.set(key, st); lists.now = st;
   root.innerHTML = '<div class="list-body"></div><div class="list-tail"></div>';
   const [body, tail] = root.children; let busy = false;
   const foot = () => { tail.innerHTML = st.done && st.items.length > 6 ? '<p class="list-end">已经看完了</p>' : ''; };
@@ -1161,10 +1160,11 @@ function pagedList(root, key, { load, draw, empty, sk = 'post' }) {
   const watch = () => { io.unobserve(tail); io.observe(tail); }; // 重新观察一次：一屏没放满时会接着加载
   if (keep) {
     draw(body, st.items, st); foot();
-    if (!st.items.length) empty(root); else { window.scrollTo(0, nav.y.get(currentPath()) || 0); if (!st.done) watch(); }
+    if (!st.items.length) empty(root); else if (!st.done) watch();
     return Promise.resolve(st);
   }
-  return more().then(() => st);
+  // 刷新过、或内容重新加载：先把看过的那几批都取回来，才能回到原位置
+  return more().then(async () => { for (let i = 1; spot && i < Math.min(spot.page || 0, 15) && !st.done && st.page === i && root.isConnected; i++) await more(); return st; });
 }
 const drawPosts = (body, items) => {
   const d = document.createElement('div'); d.className = 'feed'; d.innerHTML = items.map((p) => postCard(p, false)).join('');
@@ -1336,7 +1336,7 @@ function renderSearch(q) {
     <div class="sb-in">${icon('search', 's')}<input type="search" id="sbQ" placeholder="搜帖子、好店、活动" aria-label="搜索" value="${esc(q || '')}" enterkeyhint="search"></div><button class="plain">搜索</button></form>`;
   $('#searchInput').value = q || '';
   if (q) localStorage.setItem('recentQ', JSON.stringify([q, ...recentQ().filter((x) => x !== q)].slice(0, 8)));
-  const go = (x) => { const h = '#/s/' + encodeURIComponent(x); if (currentPath().startsWith('/s/')) location.replace(h); else location.hash = h; };
+  const go = (x) => { const h = '/s/' + encodeURIComponent(x); if (currentPath().startsWith('/s/')) redirect(h); else location.hash = '#' + h; };
   const bind = () => { $('#sbBack').onclick = () => goBack(); $('#sbForm').onsubmit = (e) => { e.preventDefault(); const x = $('#sbQ').value.trim(); if (x) { $('#sbQ').blur(); go(x); } }; };
   if (!s) {
     const rec = recentQ();
@@ -1372,7 +1372,8 @@ async function renderPost(id) {
   let p = known;
   if (!p) {
     const r = await get(); p = r.data; if (currentPath() !== '/post/' + id) return;
-    if (r.error || !p) { v.innerHTML = emptyHTML('找不到这个帖子', '可能已经被删除了，或者只有小组成员能看。', '<a class="btn small" href="#/">回到首页</a>'); return; }
+    if (r.error) return loadFailed(r.error);
+    if (!p) { v.innerHTML = emptyHTML('找不到这个帖子', '可能已经被删除了，或者只有小组成员能看。', '<a class="btn small" href="#/">回到首页</a>'); return; }
   }
   const mine = meId() === p.user_id, trade = p.category === '二手';
   v.innerHTML = postCard(p, true)
@@ -1410,7 +1411,7 @@ const KEEP_REPLIES = 3;
 async function loadComments(p, toEnd) {
   const { data, error } = await sb.from('linli_comments').select('id,content,created_at,user_id,linli_profiles(nickname,avatar_url)').eq('post_id', p.id).order('created_at');
   const box = $('#clist'); if (!box || currentPath() !== '/post/' + p.id) return;
-  if (error) { box.innerHTML = `<p class="muted">${esc(zhError(error))}</p>`; return; }
+  if (error) { box.innerHTML = `<p class="muted">评论没有加载出来。<button class="plain">再试一次</button></p>`; box.querySelector('button').onclick = () => loadComments(p); return; }
   p.linli_comments = [{ count: data.length }]; patchPost(p.id, { linli_comments: p.linli_comments });
   document.querySelectorAll('#cN,article.full .cm .n').forEach((e) => { e.textContent = data.length || ''; });
   const shown = data.filter((c) => !isBlocked(c.user_id)), hiddenN = data.length - shown.length;
@@ -1492,7 +1493,7 @@ async function renderCompose(type) {
     const k = b.dataset.k; if (k === type) return; const x = read(), n = draftOf(k);
     if (!hasText(n) && hasText(x)) { localStorage.setItem('draft.' + k, JSON.stringify(x)); localStorage.removeItem('draft.' + type); }
     if (files.length && !composeFiles[k]?.length) { composeFiles[k] = files.slice(0, k === 'event' ? 1 : 6); composeFiles[type] = []; }
-    location.replace('#/new/' + k);
+    redirect('/new/' + k);
   });
   $('#cpX').onclick = () => { if (!ctx && hasText(read())) toast('草稿已保存，下次可以接着写'); else files.length = 0; goBack(); };
   const pics = () => {
@@ -1526,7 +1527,7 @@ async function renderCompose(type) {
           price: type === 'free' ? 0 : type === 'sell' ? num(x.price) : null, orig_price: type === 'sell' ? num(x.orig) : null, market_cat: trade ? x.mcat : null }).select('id').single();
       if (error) throw error;
       ['postGroup', 'recBiz'].forEach((k) => sessionStorage.removeItem(k)); localStorage.removeItem('draft.' + type); files.length = 0; lists.clear();
-      state.publishing = false; toast(isEv ? '活动已发布！' : '发布成功！'); location.replace(isEv ? '#/e/' + data.id : '#/post/' + data.id);
+      state.publishing = false; toast(isEv ? '活动已发布！' : '发布成功！'); redirect((isEv ? '/e/' : '/post/') + data.id);
     } catch (err) { state.publishing = false; toast(zhError(err)); go.disabled = false; go.textContent = T('发布'); }
   };
   if (window.innerWidth > 760 || !hasText(d)) ($('#cpT') || $('#cpC')).focus({ preventScroll: true });
@@ -1593,12 +1594,12 @@ function renderSettings() {
     <h2 class="sec-t">商家</h2><nav class="rows"><span id="stBiz"></span>${row(on ? '#/biz/claim' : '#/business', 'store', on ? '创建商家页面' : '商家中心')}</nav>
     ${state.isAdmin ? `<h2 class="sec-t">网站管理</h2><nav class="rows">${row('#/admin', 'shield', '管理后台')}</nav>` : ''}
     <h2 class="sec-t">关于</h2><nav class="rows">${state.watchOn ? row('#/watch', 'warn', '邻里守望 · 紧急帮助') : ''}${row('#/about', 'home', '关于邻里圈')}${row('#/rules', 'check', '社区守则')}${row('privacy.html', 'shield', '隐私政策')}${row('support.html', 'help', '帮助与联系')}<button id="stInv">${icon('share')}<span>邀请邻居</span></button></nav>
-    ${on ? `<nav class="rows"><button id="stOut" class="danger">${icon('logout')}<span>退出登录</span></button></nav><p class="p-meta set-mail">登录邮箱：${esc(state.session.user.email || '')}</p>` : '<button class="btn big" id="stIn">登录 / 注册</button>'}</div>`;
+    ${on ? `<nav class="rows"><button id="stOut" class="danger">${icon('logout')}<span>退出登录</span></button><button id="stOutAll">${icon('phone')}<span>退出所有设备<small>手机丢了，或在别人的电脑上登录过时用</small></span></button></nav><p class="p-meta set-mail">登录邮箱：${esc(state.session.user.email || '')}</p>` : '<button class="btn big" id="stIn">登录 / 注册</button>'}</div>`;
   $('#stLang').onclick = toggleLang; $('#stInv').onclick = inviteNeighbor; $('#stCity').onclick = () => openCity(() => { lists.clear(); route(); });
-  if (on) { $('#stOut').onclick = logout; myBusinesses().then((l) => { const e = $('#stBiz'); if (e) e.outerHTML = l.map((x) => row('#/ba/' + x.id, 'store', esc(x.name))).join(''); }); } else $('#stIn').onclick = () => askLogin('', null, '/');
+  if (on) { $('#stOut').onclick = () => logout(); $('#stOutAll').onclick = () => logout(true); myBusinesses().then((l) => { const e = $('#stBiz'); if (e) e.outerHTML = l.map((x) => row('#/ba/' + x.id, 'store', esc(x.name))).join(''); }); } else $('#stIn').onclick = () => askLogin('', null, '/');
 }
 function renderEditProfile() {
-  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.session) return needLogin();
   const p = state.profile || {};
   let newAvatar = null;
   $('#view').innerHTML = `<div class="card panel"><h2 class="page-title desk">编辑资料</h2>
@@ -1645,51 +1646,95 @@ function renderEditProfile() {
 
 // ================= 登录 / 注册 =================
 // 登录表单只有一份：弹层、登录页、介绍页都用它。老用户直接登录，新邮箱自动注册。
-function joinHTML(why, lead) {
-  return `<div class="join"><h2>${esc(why || '加入邻里圈')}</h2><p class="muted">${esc(lead || '登录后会回到你刚才看的地方。')}</p>${socialBlock()}
+// 登录和注册是两件事：登录失败绝不会自动注册，注册也不会顺便登录别人的账号
+function joinHTML(why, mode = 'login') {
+  return `<div class="join"><h2>${esc(why || '欢迎来到邻里圈')}</h2>
+    <div class="jm-tabs" role="tablist">${[['login', '登录'], ['signup', '注册']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${k === mode}">${l}</button>`).join('')}</div>
     <form id="joinForm" novalidate>
       <label class="jm-l" for="jemail">邮箱</label>
-      <input type="email" id="jemail" placeholder="name@example.com" autocomplete="email" inputmode="email" required>
-      <label class="jm-l" for="jpass">密码</label>
-      <div class="pw"><input type="password" id="jpass" placeholder="至少 6 位" autocomplete="current-password" minlength="6" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
-      <p class="jm-err" role="alert" id="jerr" hidden></p>
-      <button class="btn big" id="jgo">登录 / 注册</button>
-      <p class="small muted jm-hint">第一次来？直接填邮箱和密码，就会帮你注册。<a href="#/forgot">忘记密码？</a></p>
-      <p class="terms">继续即表示你同意<a href="terms.html">使用条款</a>、<a href="#/rules">社区守则</a>和<a href="privacy.html">隐私政策</a>。我们不会公开你的邮箱。</p>
-    </form></div>`;
+      <input type="email" id="jemail" placeholder="name@example.com" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" required>
+      <div class="jm-row"><label class="jm-l" for="jpass">密码</label><a href="#/forgot" id="jforgot">忘记密码？</a></div>
+      <div class="pw"><input type="password" id="jpass" minlength="6" enterkeyhint="go" required><button type="button" id="pwEye" aria-label="显示密码">${icon('eye')}</button></div>
+      <div class="jm-err" role="alert" id="jerr" hidden></div>
+      <button class="btn big" id="jgo"></button>
+    </form>${socialBlock()}
+    <p class="terms">登录或注册即表示你同意<a href="terms.html">使用条款</a>、<a href="#/rules">社区守则</a>和<a href="privacy.html">隐私政策</a>。我们不会公开你的邮箱。</p></div>`;
 }
-function bindJoinForm(root) {
-  const q = (s) => root.querySelector(s); fillSocial(root);
-  const showErr = (m) => { const e = q('#jerr'); if (!e) return; e.textContent = T(m); e.hidden = !m; };
+const readyPath = (p) => (['/login', '/signup', '/forgot', '/reset'].includes(p) ? '/' : p);
+// back = 登录后回到哪一页（弹窗里登录时已经记好了，不用再传）
+function bindJoinForm(root, back) {
+  const q = (s) => root.querySelector(s); let mode;
+  const showErr = (html) => { const e = q('#jerr'); if (!e) return; e.innerHTML = html; e.hidden = !html; if (html) e.scrollIntoView({ block: 'nearest' }); };
+  const setMode = (m) => {
+    mode = m; showErr('');
+    root.querySelectorAll('[data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m); });
+    q('#jgo').textContent = m === 'login' ? '登录' : '注册'; q('#jforgot').hidden = m !== 'login';
+    q('#jpass').placeholder = m === 'login' ? '你的密码' : '自己设一个，至少 6 位'; q('#jpass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  };
+  root.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+  setMode(q('[data-mode][aria-selected=true]').dataset.mode);
+  const pend = () => readPending(localStorage.getItem('pending'));
+  const keepPath = () => { if (back && back !== '/' && !pend()) localStorage.setItem('pending', JSON.stringify({ path: back, act: null, t: Date.now() })); };
+  fillSocial(root, keepPath);
   q('#pwEye').onclick = () => { const p = q('#jpass'); p.type = p.type === 'password' ? 'text' : 'password'; q('#pwEye').setAttribute('aria-label', p.type === 'password' ? '显示密码' : '隐藏密码'); };
+  const confirmUrl = () => mailUrl('confirm', pend()?.path || back || '');
+  const resend = async (email, btn, say) => {
+    btn.disabled = true;
+    const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: confirmUrl() } });
+    btn.disabled = false;
+    say(error ? (/security purposes|rate limit/i.test(error.message) ? '刚刚发过了，请等一分钟再试' : zhError(error)) : '已经重新发送，请看看收件箱和垃圾邮件');
+  };
+  const mailSent = (email) => {
+    state.mailSent = true; const box = q('.join'), old = [...box.childNodes], v = document.createElement('div'); v.className = 'jm-mail';
+    v.innerHTML = `${icon('mail', 'big')}<h2>请查收邮件</h2><p>确认邮件已经发到 <b data-noconv>${esc(email)}</b>。点邮件里的链接，就完成注册了，用哪个手机或浏览器打开都可以。</p>
+      <p class="muted small" id="jmsg" role="status">没收到的话，看看垃圾邮件文件夹。</p><button type="button" class="btn big" id="jback">我点过链接了，去登录</button><button type="button" class="plain wide" id="jagain">重新发送邮件</button>`;
+    box.replaceChildren(v);
+    v.querySelector('#jagain').onclick = (e) => resend(email, e.currentTarget, (m) => { v.querySelector('#jmsg').textContent = T(m); });
+    v.querySelector('#jback').onclick = () => { state.mailSent = false; box.replaceChildren(...old); setMode('login'); q('#jpass').value = ''; q('#jpass').focus(); };
+  };
   q('#joinForm').onsubmit = async (e) => {
     e.preventDefault();
-    const email = q('#jemail').value.trim(), password = q('#jpass').value;
-    if (!/^\S+@\S+\.\S+$/.test(email)) return showErr('请填写正确的邮箱地址');
-    if (password.length < 6) return showErr('密码至少需要 6 位');
-    const btn = q('#jgo'); if (btn.disabled) return; btn.disabled = true; showErr('');
-    const oldText = btn.textContent; btn.textContent = T('请稍候…');
-    let { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error && /Invalid login credentials/i.test(error.message)) {
-      sessionStorage.setItem('newUser', '1');
-      const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
-      if (r.error || !r.data.session) sessionStorage.removeItem('newUser');
-      if (r.error && /already registered/i.test(r.error.message)) error = { message: '这个邮箱已注册，但密码不对。可以点下面的"忘记密码"重新设置' };
-      else if (r.error) error = r.error;
-      else if (!r.data.session) { state.mailSent = true; q('.join').innerHTML = `${icon('mail', 'big')}<h2>请查收邮件</h2><p>点击邮件里的确认链接就能完成注册。没收到的话，看看垃圾邮件文件夹。</p>`; return; }
-      else error = null;
-    }
-    btn.disabled = false; btn.textContent = oldText;
-    if (error) showErr(error.message.startsWith('这个') ? error.message : zhError(error));
+    const email = q('#jemail').value.trim(), password = q('#jpass').value, btn = q('#jgo'); if (btn.disabled) return;
+    if (!/^\S+@\S+\.\S+$/.test(email)) { q('#jemail').focus(); return showErr('请填写正确的邮箱地址'); }
+    if (password.length < 6) { q('#jpass').focus(); return showErr('密码至少需要 6 位'); }
+    btn.disabled = true; showErr(''); btn.textContent = T(mode === 'login' ? '正在登录…' : '正在注册…');
+    keepPath(); const m = mode; let html = '';
+    try {
+      if (m === 'login') {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error && /Email not confirmed/i.test(error.message)) html = '这个邮箱还没有验证。请点确认邮件里的链接。<br><button type="button" class="plain" id="jresend">重新发送确认邮件</button>';
+        else if (error && /Invalid login credentials/i.test(error.message)) html = `邮箱或密码不对。${q('.social-box')?.hidden === false ? '<br>以前用谷歌或苹果登录的，请点下面的谷歌或苹果按钮。' : ''}<br>忘了密码可以<a href="#/forgot">重新设置</a>；还没有账号请先<button type="button" class="plain" id="jto">注册</button>`;
+        else if (error) html = esc(zhError(error));
+      } else {
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: confirmUrl() } });
+        // 已经注册过的邮箱：服务器不报错，只是不给登录、也不发邮件（identities 是空的）
+        const taken = error ? /already registered/i.test(error.message) : !data.session && data.user && !data.user.identities?.length;
+        if (taken) html = '这个邮箱已经注册过了，请<button type="button" class="plain" id="jto">直接登录</button>。<br>以前用谷歌或苹果登录的，点下面的按钮；忘了密码可以<a href="#/forgot">重新设置</a>。';
+        else if (error) html = esc(zhError(error));
+        else if (data.session) sessionStorage.setItem('newUser', '1');
+        else mailSent(email);
+      }
+    } catch (err) { html = esc(zhError(err)); }
+    if (!btn.isConnected && !state.mailSent) return;
+    btn.disabled = false; btn.textContent = T(m === 'login' ? '登录' : '注册');
+    if (!html) return;
+    showErr(html);
+    const to = q('#jto'); if (to) to.onclick = () => setMode(m === 'login' ? 'signup' : 'login');
+    const re = q('#jresend'); if (re) re.onclick = () => resend(email, re, (x) => showErr(esc(T(x))));
   };
 }
 // 需要登录时弹出来。todo = 登录后接着做的事，例如 { act:'like', id }；path = 登录后回到哪一页
 function askLogin(why, todo, path) {
   state.mailSent = false;
-  localStorage.setItem('pending', JSON.stringify({ path: path || (currentPath() === '/login' ? '/' : currentPath()), act: todo || null, t: Date.now() }));
+  localStorage.setItem('pending', JSON.stringify({ path: path || readyPath(currentPath()), act: todo || null, t: Date.now() }));
   const s = openSheet(joinHTML(why), { label: '登录或注册', cls: 'sheet-join', onClose: (r) => { if (r === 'x' && !state.mailSent && !state.session) localStorage.removeItem('pending'); } });
   bindJoinForm(s.el);
   return false;
+}
+// 这一页必须登录才能看：先去登录，登录后自动回到这里
+function needLogin(path = currentPath()) {
+  localStorage.setItem('pending', JSON.stringify({ path, act: null, t: Date.now() }));
+  redirect('/login');
 }
 // 登录成功后，把登录前点的那一下补上
 async function doTodo(t) {
@@ -1703,13 +1748,15 @@ async function doTodo(t) {
   if (r.error) toast(zhError(r.error)); else if (ok) toast(ok);
   lists.clear();
 }
-function renderLogin() {
-  $('#view').innerHTML = `<div class="login-page"><img class="lp-art" src="street-s.webp" width="720" height="480" alt="街角，两位邻居牵着狗、推着自行车打招呼">
-    ${joinHTML('加入邻里圈', '不登录也可以看所有公开内容。登录后可以发帖、留言、收藏和私信。')}
+function renderLogin(mode = 'login') {
+  const old = state.linkOld; state.linkOld = false;
+  $('#view').innerHTML = `<div class="login-page"><img class="lp-art" src="street-s.webp" width="720" height="480" alt="">
+    ${joinHTML('', mode)}
     <nav class="rows">${[['about', 'home', '关于邻里圈'], ['rules', 'shield', '社区守则与隐私'], ['business', 'store', '商家中心']].map(([p, i, l]) => `<a href="#/${p}">${icon(i)}<span>${l}</span>${icon('right', 's')}</a>`).join('')}
       ${state.watchOn ? `<a href="#/watch">${icon('warn')}<span>邻里守望 · 紧急帮助</span>${icon('right', 's')}</a>` : ''}
       <button id="lpLang" data-noconv>${icon('globe')}<span>${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</span></button></nav></div>`;
-  bindJoinForm($('#view')); $('#lpLang').onclick = toggleLang;
+  bindJoinForm($('#view'), readyPath(prevPath())); $('#lpLang').onclick = toggleLang;
+  if (old) { const e = $('#jerr'); e.textContent = '这个邮件链接已经用过或过期了。如果之前点过确认，直接登录就可以；还没确认的，登录时可以重新发送。'; e.hidden = false; }
 }
 // 新用户登录前正要做一件事（点赞、发帖…）：只问城市和昵称，马上接着做；完整的欢迎引导可以以后再看
 function renderQuickStart() {
@@ -1740,7 +1787,7 @@ function renderForgot() {
     const email = $('#femail').value.trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) return toast('请填写正确的邮箱');
     $('#fgo').disabled = true;
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: mailUrl('reset') });
     $('#fgo').disabled = false;
     if (error) return toast(/rate limit|security purposes/i.test(error.message) ? '发送太频繁了，请过一会儿再试' : zhError(error));
     $('#fdone').innerHTML = `<div class="okbox">邮件已发出，请打开 <b>${esc(email)}</b> 的邮箱查收（几分钟内到达，也看看垃圾邮件）。点邮件里的链接，就会回到这里设置新密码。</div>`;
@@ -1767,29 +1814,6 @@ function renderReset() {
     if (error) return toast(/different from the old/i.test(error.message) ? '新密码不能和旧密码一样' : zhError(error));
     sessionStorage.removeItem('pwReset');
     toast('新密码已保存，以后用新密码登录'); location.hash = '#/';
-  };
-}
-function renderSignup() {
-  $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">加入邻里圈</h2>${socialBlock()}
-    <div class="field"><label>昵称</label><input type="text" id="snick" maxlength="20" placeholder="邻居们怎么称呼你"></div>
-    <div class="field"><label>所在城市 / 地区</label>${areaPicker('shood', sessionStorage.getItem('hood') || '')}</div>
-    <div class="field"><label>邮箱</label><input type="email" id="semail" autocomplete="email"></div>
-    <div class="field"><label>密码（至少 6 位）</label><input type="password" id="spass" autocomplete="new-password"></div>
-    <div class="row"><button class="btn" id="sgo">注册</button><span class="muted">已有账号？<a href="#/login">登录</a></span></div></div>`;
-  fillSocial($('#view')); bindAreaPicker($('#view'));
-  $('#sgo').onclick = async () => {
-    const nickname = $('#snick').value.trim(), neighborhood = areaValue('shood');
-    if (!nickname) return toast('请填写昵称');
-    if (!neighborhood) return toast('请选择所在城市 / 地区');
-    $('#sgo').disabled = true;
-    const { data, error } = await sb.auth.signUp({
-      email: $('#semail').value.trim(), password: $('#spass').value,
-      options: { data: { nickname, neighborhood }, emailRedirectTo: location.origin + location.pathname },
-    });
-    $('#sgo').disabled = false;
-    if (error) return toast(zhError(error));
-    if (data.session) { toast('注册成功！'); location.hash = '#/'; }
-    else $('#view').innerHTML = `<div class="card panel"><h2>快完成了！</h2><p>我们给你的邮箱发了一封确认邮件，点击邮件里的链接就能完成注册。</p><p class="muted">没收到的话，看看垃圾邮件文件夹。</p></div>`;
   };
 }
 
@@ -1820,7 +1844,7 @@ function bizArt() {
       <div class="ba-btns"><span class="on">收藏 ${icon('heart', 's')}</span><span>私信 ${icon('chat', 's')}</span><span>电话 ${icon('phone', 's')}</span></div></div></div>`;
 }
 function renderBizClaim() {
-  if (!state.session) { location.replace('#/business'); return askLogin('先登录，再创建商家页面', null, '/biz/claim'); }
+  if (!state.session) { redirect('/business'); return askLogin('先登录，再创建商家页面', null, '/biz/claim'); }
   const d = JSON.parse(sessionStorage.getItem('bizDraft') || '{}');
   bizShell(`<h1>认领你的邻里圈商家页面</h1>
     <p class="bz-sub">商家主页、数据面板和各种商家工具，全都在一个地方。</p>
@@ -1844,7 +1868,7 @@ function renderBizClaim() {
 }
 // 认领已有（导入的）商家：留下联系方式，管理员打店里公开电话核实后通过
 async function renderBizClaimForm(id) {
-  if (!state.session) { location.replace('#/b/' + id); return askLogin('先登录，再认领这家店', null, `/b/${id}/claim`); }
+  if (!state.session) { redirect('/b/' + id); return askLogin('先登录，再认领这家店', null, `/b/${id}/claim`); }
   const { data: b } = await sb.from('linli_businesses').select('id,name,owner_id,category,phone').eq('id', id).maybeSingle();
   if (!b) { $('#view').innerHTML = '<div class="card empty">找不到这个商家</div>'; return; }
   if (b.owner_id) { $('#view').innerHTML = `<div class="card empty">这家店已经有店主了。<a href="#/b/${b.id}" style="color:var(--brand)">回到商家页面</a></div>`; return; }
@@ -2031,7 +2055,7 @@ async function renderBiz(id) {
       <p class="muted small" style="margin:8px 0 0">把这个页面分享给老顾客，请他们在邻里圈推荐你，口碑会越来越好。</p></div>` : ''}
     <div class="card bpage">
       <div class="bp-cover" ${b.cover_url ? `style="background-image:url('${esc(b.cover_url)}')"` : ''}>
-        <button class="rbtn sm" onclick="history.back()" aria-label="返回">${icon('left')}</button>
+        <button class="rbtn sm" data-back aria-label="返回">${icon('left')}</button>
         ${unclaimed ? '<span class="bp-unclaimed">待认领</span>' : ''}<div class="bp-name"><span class="ba-logo">${icon('store', 's')}</span><h1>${esc(b.name)}</h1>
           <div>${esc((b.categories?.length ? b.categories.slice(0, 3) : [b.category || '']).join(' · '))}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</div></div></div>
       <div class="ba-btns bp-btns">
@@ -2845,7 +2869,7 @@ async function unblockUser(uid) {
   state.blocked.delete(uid); toast('已取消屏蔽');
 }
 async function renderBlocked() {
-  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.session) return needLogin();
   const ids = [...state.blocked];
   const { data } = ids.length ? await sb.from('linli_profiles').select('id,nickname,avatar_url,neighborhood').in('id', ids) : { data: [] };
   $('#view').innerHTML = `<div class="card panel"><h2 class="page-title">屏蔽名单</h2>
@@ -2946,7 +2970,7 @@ async function renderDrafts(body, st = sessionStorage.getItem('drSt') || 'draft'
 }
 
 async function renderAdmin(tab = 'overview') {
-  if (!state.session) { location.hash = '#/login'; return; }
+  if (!state.session) return needLogin();
   if (!state.isAdmin) { $('#view').innerHTML = '<div class="card empty">只有管理员才能进入管理后台</div>'; return; }
   const [{ count: openN }, { count: adN }, { count: clN }] = await Promise.all([
     sb.from('linli_reports').select('id', { count: 'exact', head: true }).eq('status', 'open'),
@@ -3158,15 +3182,24 @@ function renderWatchPage(h) {
   $('#rightbar').innerHTML = watchRightbar(deps);
   return showWatch(h, deps).catch((e) => { console.warn('守望页面加载失败', e); $('#view').innerHTML = '<div class="card empty">页面加载失败。紧急情况请拨打 911，或打开 <a href="help.html">简易求助页</a>。</div>'; });
 }
-function route() {
-  const h = currentPath();
-  closeSheets(); document.querySelector('.popmenu')?.remove();
-  trackNav(h); window.scrollTo(0, 0);
-  // 守望公开页优先：不进选区引导，也不消费登录后跳转（afterLogin）
-  if (!state.watchOn && !state.isAdmin && (h === '/watch' || h.startsWith('/watch/') || h === '/admin/watch')) { location.replace('#/'); return; }
+// 页面没有加载出来：说清楚，给一个重试按钮，不留空白也不卡住
+function loadFailed(e) {
+  console.warn('页面加载失败', e);
+  $('#view').innerHTML = `<div class="empty"><h3>没有加载出来</h3><p>${/fetch|network|load failed|timeout/i.test(e?.message || '') ? '网络好像不太稳定，请再试一次。' : '请再试一次。如果一直这样，过一会儿再来。'}</p><div class="e-acts"><button class="btn small" id="again">再试一次</button><a class="btn small ghost" href="#/">回到首页</a></div></div>`;
+  $('#again').onclick = () => route();
+}
+function route(o) {
+  const at = currentPath();
+  try { const r = paint(at, o?.keep === true); if (r?.catch) r.catch((e) => { if (currentPath() === at) loadFailed(e); }); } catch (e) { loadFailed(e); }
+}
+function paint(h, keep) {
+  closeSheets(); document.querySelectorAll('.popmenu').forEach((m) => m.remove()); document.querySelectorAll('.modal-bg').forEach((m) => (m.stop ? m.stop() : m.remove()));
+  trackNav(h, keep); if (!nav.restore?.y) window.scrollTo(0, 0);
+  // 守望公开页优先：不进选区引导，也不消费登录后跳转
+  if (!state.watchOn && !state.isAdmin && (h === '/watch' || h.startsWith('/watch/') || h === '/admin/watch')) { redirect('/'); return; }
   const wg = watchGuard(h, { signedIn: watchSignedIn(state) });
   document.body.classList.toggle('is-watch', wg.action === 'watch' || h === '/admin/watch');
-  if (wg.action === 'login') { sessionStorage.setItem('afterLogin', wg.target); location.hash = '#/login'; return; }
+  if (wg.action === 'login') return needLogin(wg.target);
   if (wg.action === 'watch') {
     ['is-landing', 'is-onboard', 'wide', 'is-bizland'].forEach((c) => document.body.classList.remove(c));
     renderChrome();
@@ -3184,10 +3217,9 @@ function route() {
   if (onboard) return pend && h !== '/welcome' ? renderQuickStart() : renderOnboard(1);
   if (pend) { // 登录前正要做的事：先补上，再回到原来的页面
     localStorage.removeItem('pending');
-    doTodo(pend.act).catch(() => {}).then(() => { if (currentPath() === pend.path) route(); else location.replace('#' + pend.path); }); return;
+    doTodo(pend.act).catch(() => {}).then(() => { if (currentPath() === pend.path) route(); else redirect(pend.path); }); return;
   }
-  if (state.session && ['/login', '/signup'].includes(h)) { location.replace('#/'); return; }
-  if (state.session && sessionStorage.getItem('afterLogin')) { const t = sessionStorage.getItem('afterLogin'); sessionStorage.removeItem('afterLogin'); location.hash = '#' + t; return; }
+  if (state.session && ['/login', '/signup'].includes(h)) { redirect('/'); return; }
   if (h === '/business') return renderBizLanding();
   renderChrome();
   if (landing) return renderLanding();
@@ -3230,7 +3262,7 @@ function route() {
   if (h === '/me') return renderEditProfile();
   if (h === '/rules') return renderRules();
   if (h === '/login') return renderLogin();
-  if (h === '/signup') return renderSignup();
+  if (h === '/signup') return renderLogin('signup');
   sessionStorage.setItem('lastCat', '动态');
   if (state.session && sessionStorage.getItem('newUser')) { sessionStorage.removeItem('newUser'); location.hash = '#/welcome'; return; }
   return renderHome();
@@ -3243,17 +3275,29 @@ $('#searchForm').onsubmit = (e) => {
 };
 
 history.scrollRestoration = 'manual';
-window.addEventListener('hashchange', route);
-bindHideOnScroll();
-await setupLang();
+bindNav(route, () => (lists.now ? lists.now.page : 0));
+window.addEventListener('hashchange', () => route());
+document.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) goBack(); });
+bindHideOnScroll(); bindKeyboard();
+// 简繁转换、登录状态、网站设置同时准备；哪一样慢都不能让页面一直空着
+const hasSaved = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k));
+const [, { data: { session } }] = await Promise.all([
+  Promise.race([setupLang(), sleep(3000)]),
+  Promise.race([sb.auth.getSession(), sleep(5000).then(() => ({ data: { session: null }, late: true }))]).then((r) => { state.restoring = !!r.late && hasSaved; return r; }).catch(() => ({ data: { session: null } })),
+  Promise.race([loadSettings(), sleep(5000)]),
+]);
 convertTree(document.body); document.title = T(document.title);
-// 认证服务超时不能挡住页面（尤其是守望求助页）：最多等 5 秒，之后由 onAuthStateChange 补上
-const { data: { session } } = await Promise.race([sb.auth.getSession(), sleep(5000).then(() => ({ data: { session: null } }))]);
 state.session = session;
-await Promise.all([Promise.race([loadProfile(), sleep(5000)]), loadSettings()]);
-if (OAUTH_BACK && !AUTH_ERR) history.replaceState(null, '', location.pathname + '#/');
-else if (AUTH_ERR && !RECOVERY && /access_denied|provider|oauth/i.test(AUTH_URL)) { history.replaceState(null, '', location.pathname + '#/'); setTimeout(() => toast('快速登录没有完成，可以再试一次，或用邮箱登录'), 300); }
-else if (RECOVERY || AUTH_ERR) history.replaceState(null, '', location.pathname + '#/reset');
+await Promise.race([loadProfile(), sleep(5000)]);
+const land = (path) => history.replaceState(null, '', location.pathname + '#' + path);
+if (AUTH_ERR && FLOW !== 'reset' && !RECOVERY && (FLOW === 'confirm' || AUTH_ERR === 'otp_expired')) { land(state.session ? '/' : '/login'); state.linkOld = !state.session; }
+else if (RECOVERY || (AUTH_ERR && FLOW === 'reset')) land('/reset');
+else if (AUTH_ERR) { land('/'); setTimeout(() => toast('快速登录没有完成，可以再试一次，或用邮箱登录'), 300); }
+else if (OAUTH_BACK || FLOW) {
+  // 换了一个浏览器点确认邮件时，这里没有记录，按邮件里带的页面回去
+  if (/^\/[^/\\]/.test(NEXT) && !readPending(localStorage.getItem('pending'))) localStorage.setItem('pending', JSON.stringify({ path: NEXT, act: null, t: Date.now() }));
+  land('/');
+}
 route();
 // 手机 App：标记一下（样式用），登录后开启推送通知
 if (isApp()) document.body.classList.add('is-app');
@@ -3262,10 +3306,15 @@ if (state.session && isApp()) initPush(sb, goHash);
 // 网页版：注册离线支持（“添加到主屏幕”后更像 App）
 if (!isApp() && 'serviceWorker' in navigator && IS_PROD) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-sb.auth.onAuthStateChange(async (_evt, s) => {
-  if (_evt === 'PASSWORD_RECOVERY' && currentPath() !== '/reset') { state.session = s; location.hash = '#/reset'; return; }
-  state.myBiz = null;
-  const changed = (s?.user?.id || null) !== (state.session?.user?.id || null);
-  state.session = s;
-  if (changed) { await loadProfile(); lists.clear(); route(); if (s && isApp()) initPush(sb, goHash); }
-});
+// 登录状态变化。这里不能直接等数据库：登录库在通知时还锁着，等它会互相卡住，所以先放手再处理
+sb.auth.onAuthStateChange((evt, s) => { setTimeout(() => onAuth(evt, s).catch((e) => console.warn('登录状态处理失败', e))); });
+async function onAuth(evt, s) {
+  const was = state.session?.user?.id || null, now = s?.user?.id || null, waiting = state.restoring; state.restoring = false;
+  if (evt === 'PASSWORD_RECOVERY' && currentPath() !== '/reset') { state.session = s; location.hash = '#/reset'; return; }
+  state.myBiz = null; state.session = s;
+  if (was === now) { if (waiting) renderChrome(); return; }
+  if (was && !now && !state.leaving) toast('登录已过期，请重新登录');
+  state.leaving = false;
+  await loadProfile(); lists.clear(); route({ keep: true });
+  if (s && isApp()) initPush(sb, goHash);
+}

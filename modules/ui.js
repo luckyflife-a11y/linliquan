@@ -85,4 +85,16 @@ export function bindHideOnScroll(body = document.body) {
   window.addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(run); } }, { passive: true });
 }
 
+// ---------- 手机键盘：弹出时把底部的输入栏抬到键盘上面，收起后放回去 ----------
+export function bindKeyboard(root = document.documentElement) {
+  const vv = window.visualViewport; if (!vv) return;
+  const typing = () => document.activeElement?.matches?.('input,textarea,select');
+  const run = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), on = typing() && vv.scale < 1.05 && kb > 120;
+    root.style.setProperty('--kb', on ? kb + 'px' : '0px'); root.classList.toggle('kb', on);
+  };
+  vv.addEventListener('resize', run); vv.addEventListener('scroll', run);
+  document.addEventListener('focusout', () => setTimeout(run, 60)); document.addEventListener('focusin', () => setTimeout(run, 300));
+}
+
 export const skeleton = (kind = 'post', n = 5) => `<div class="sk sk-${kind}" aria-hidden="true">${'<div class="sk-i"><i></i><div><b></b><b></b><b></b></div></div>'.repeat(n)}</div><p class="sr" role="status">加载中…</p>`;

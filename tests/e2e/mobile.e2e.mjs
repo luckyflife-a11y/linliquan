@@ -95,6 +95,30 @@ const T = {
     await go(p, '#/new/life'); await p.fill('#cpC', '（测试）要删的'); await p.click('#cpGo'); await p.waitForTimeout(700); await p.locator('article.full .more').click(); await p.waitForTimeout(250); await p.locator('.sheet-menu button', { hasText: '删除' }).click(); await p.waitForTimeout(600); await go(p, '#/'); ok(!(await txt(p, '#view')).includes('要删的'), '已删除');
     await go(p, '#/settings'); await p.click('#stLang'); await p.waitForTimeout(1500); ok(/設定|設置|鄰里/.test(await p.locator('body').innerText()), '繁体'); ok(!p.errors.length, '没有报错：' + p.errors);
   },
+  async '换城市：用位置、先问再换、回家提醒、30 天后再问'() {
+    // 假的定位：LOC 是人所在的城市；PERM 是浏览器有没有记住允许
+    const D = 864e5, start = async (loc, { perm = 'granted', uid = U, store = {} } = {}) => {
+      const { page: p } = await open({ base, db: testDB(), uid, store, init: `Object.defineProperty(navigator,'permissions',{value:{query:async()=>({state:'${perm}'})}});Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(ok,no){window.__ASKED=(window.__ASKED||0)+1;${loc ? "setTimeout(()=>ok({coords:{latitude:43,longitude:-80}}),30)" : "no({code:1})"}}}});` });
+      return p;
+    };
+    const at = (p, city) => p.route('**/photon.komoot.io/reverse**', (r) => r.fulfill({ json: { features: [{ geometry: { coordinates: [-80, 43] }, properties: { name: city, type: 'city', city, state: 'Ontario', countrycode: 'CA' } }] }, headers: { 'access-control-allow-origin': '*' } }));
+    const reload = async (p) => { await p.reload(); await p.waitForTimeout(700); }, ls = (p, k) => p.evaluate((x) => localStorage.getItem(x), k), btn = (p, t) => p.locator('#locAsk button', { hasText: t }), asked = (p) => p.evaluate(() => window.__ASKED || 0);
+    const fresh = (p) => p.evaluate(() => { sessionStorage.removeItem('locArea'); localStorage.removeItem('locChk'); });
+    // 登录、到了外地 → 问 → 看看 → 回家 → 问换回来
+    let p = await start(true); await at(p, 'Waterloo'); await fresh(p); await reload(p);
+    ok(/你现在好像在/.test(await txt(p, '#locAsk')) && !await ls(p, 'viewArea'), '到外地先问，不自动换'); await btn(p, '看看').click(); await p.waitForTimeout(400); ok(await ls(p, 'viewArea') === 'Waterloo' && !await p.locator('.locask').count(), '点了才换');
+    await p.unroute('**/photon.komoot.io/reverse**'); await at(p, 'Guelph'); await fresh(p); await reload(p); ok(/换回来吗/.test(await txt(p, '#locAsk')), '回家问换回来'); await btn(p, '换回').click(); await p.waitForTimeout(400); ok(!await ls(p, 'viewArea') && !await p.locator('.locask').count(), '换回自己的城市');
+    // 自己挑的城市，在家看也不追问
+    await p.evaluate(() => localStorage.setItem('viewArea', 'Waterloo')); await fresh(p); await reload(p); ok(!await p.locator('.locask').count(), '自己选的城市不追问'); ok(!p.errors.length, '没有报错：' + p.errors);
+    // 不用了：30 天内不问，过了再问；旧格式也能读
+    p = await start(true, { store: { locSkip: 'Waterloo' } }); await at(p, 'Waterloo'); await fresh(p); await reload(p); ok(!await p.locator('.locask').count(), '旧版的“不用了”仍然有效');
+    await p.evaluate((t) => localStorage.setItem('locSkip', JSON.stringify({ Waterloo: t })), Date.now() - 31 * D); await reload(p); ok(await btn(p, '不用了').count() === 1, '30 天后再问'); await btn(p, '不用了').click(); await reload(p); ok(!await p.locator('.locask').count(), '刚点过不用了，不再问'); ok(!p.errors.length, '没有报错：' + p.errors);
+    // 浏览器没记住允许：不弹权限，过一天问还在不在
+    p = await start(true, { perm: 'prompt', store: { viewArea: 'Waterloo', viewLoc: String(Date.now() - 2 * D) } }); await p.waitForTimeout(300); ok(/还在/.test(await txt(p, '#locAsk')) && !await asked(p), '查不到位置时一天后问，不弹权限'); await btn(p, '继续看').click(); await reload(p); ok(!await p.locator('.locask').count(), '继续看以后不马上再问');
+    // 没登录：按钮可以用；不允许时说清楚
+    p = await start(true, { perm: 'prompt', uid: null }); await at(p, 'Waterloo'); ok(!await asked(p), '打开网站不会自己要位置'); await p.click('#tbCity'); await p.waitForTimeout(300); await p.click('#vwLoc'); await p.waitForTimeout(700); ok(await ls(p, 'viewArea') === 'Waterloo' && !await p.locator('.sheet-bg').count(), '游客用位置换城市'); ok(!p.errors.length, '没有报错：' + p.errors);
+    p = await start(false, { perm: 'prompt', uid: null }); await p.click('#tbCity'); await p.waitForTimeout(300); await p.click('#vwLoc'); await p.waitForTimeout(200); ok(/自己选/.test(await txt(p, '#vwLocMsg')) && !await p.locator('#vwLoc').isDisabled(), '不允许位置时有说明'); ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async '五种宽度：不左右晃动、按钮够大'() {
     const pages = ['#/', '#/c/求助', '#/c/二手', '#/c/商家推荐', '#/news', '#/groups', '#/events', '#/post/901', '#/post/902', '#/e/71', '#/messages', '#/messages/t1', '#/notifications', '#/new/sell', '#/new/event', '#/settings', '#/search', '#/s/测试', '#/u/t1', '#/me', '#/blocked', '#/about', '#/business', '#/biz/claim', '#/login', '#/signup'];
     await Promise.all([[375, 667], [390, 844], [430, 932], [768, 1024], [1440, 900]].flatMap(([width, height]) => [null, U].map(async (uid) => {

@@ -4,7 +4,7 @@ import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=86';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=86';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=87';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1187,16 +1187,46 @@ function emptyArea(root, { title, text = '', type, label }) {
 const homeArea = () => { const h = state.profile?.neighborhood; return h && h !== '未填写' ? h : ''; };
 // '' = 不限地区；'*' 存在本地表示用户主动选了"所有地区"
 function viewArea() { const v = localStorage.getItem('viewArea'); if (v === '*') return ''; return v || homeArea(); }
-function setViewArea(v) { if (!v || v === homeArea()) localStorage.removeItem('viewArea'); else localStorage.setItem('viewArea', v); }
+function setViewArea(v, byLoc = false) {
+  // viewLoc = 因为“人到了那里”才换过去的时间；自己挑的城市不记，也就不会去问要不要换回来
+  if (byLoc && v && v !== homeArea()) localStorage.setItem('viewLoc', Date.now()); else localStorage.removeItem('viewLoc');
+  if (!v || v === homeArea()) localStorage.removeItem('viewArea'); else localStorage.setItem('viewArea', v);
+}
+const DAY = 864e5;
+// 点过“不用了”的城市：30 天内不再问。旧版只存了一个城市名，从现在开始算
+function locSkips() {
+  const raw = localStorage.getItem('locSkip'); if (!raw) return {};
+  let m; try { m = JSON.parse(raw); } catch { /* 旧版格式 */ }
+  if (!m || typeof m !== 'object') { m = { [raw]: Date.now() }; localStorage.setItem('locSkip', JSON.stringify(m)); }
+  return m;
+}
+const locSkipped = (a) => Date.now() - (locSkips()[a] || 0) < 30 * DAY;
+const skipLoc = (a) => localStorage.setItem('locSkip', JSON.stringify({ ...locSkips(), [a]: Date.now() }));
+async function areaAt(pos) {
+  const r = await reverseGeo(pos.coords.latitude, pos.coords.longitude), a = areaFrom(r.address || {});
+  if (a) sessionStorage.setItem('locArea', JSON.stringify({ a, t: Date.now() }));
+  return a;
+}
 async function openCity(rerender) {
   const h = homeArea(), va = viewArea();
   const s = openSheet(`<h2>想看哪个城市？</h2>${h ? '<p class="muted small">只是换个地方看看，你自己的城市不会变。</p>' : ''}
-    <div class="rows city-rows">${h ? `<button data-c="" class="${va === h ? 'on' : ''}">${icon('home')}<span>${esc(areaName(h))}<small>我的城市</small></span></button>` : ''}
+    <div class="rows city-rows"><button id="vwLoc">${icon('locate')}<span>用我现在的位置<small id="vwLocMsg" role="status">看看你现在所在城市的内容</small></span></button>${h ? `<button data-c="" class="${va === h ? 'on' : ''}">${icon('home')}<span>${esc(areaName(h))}<small>我的城市</small></span></button>` : ''}
       <button data-c="*" class="${va ? '' : 'on'}">${icon('globe')}<span>所有地区</span></button></div>
     <h3 class="sh-sub">已经有内容的城市</h3><div class="pillrow" id="cityHot"><span class="muted small">加载中…</span></div>
     <h3 class="sh-sub">选其他城市</h3>${areaPicker('vwArea', va)}<button class="btn big" id="vwOk">确定</button>`, { label: '切换城市' });
   bindAreaPicker(s.el);
-  const go = (v) => { setViewArea(v); s.close('ok'); rerender(); };
+  const go = (v, byLoc) => { setViewArea(v, byLoc); s.close('ok'); rerender(); };
+  const lb = s.el.querySelector('#vwLoc'), say = (m, busy = false) => { s.el.querySelector('#vwLocMsg').textContent = T(m); lb.disabled = busy; };
+  lb.onclick = () => {
+    if (!navigator.geolocation) return say('这个浏览器不能定位，请在下面自己选');
+    say('正在找你的位置…', true);
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      let a = ''; try { a = await areaAt(pos); } catch { /* 下面会提示 */ }
+      if (!s.el.isConnected) return; // 等的时候已经关掉了，就不换
+      if (!a) return say('没查到你在哪个城市，请在下面自己选');
+      go(a, true); toast(T(`现在看的是 ${areaName(a)}`));
+    }, (e) => say(e.code === 1 ? '没有得到位置允许，请在下面自己选' : '没有拿到位置，请再试一次，或在下面自己选'), { timeout: 12000, maximumAge: 6e5 });
+  };
   s.el.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => go(b.dataset.c));
   s.el.querySelector('#vwOk').onclick = () => { const v = areaValue('vwArea'); if (!v) return toast('请选择城市 / 地区'); go(v); };
   const { data } = await sb.from('linli_posts').select('neighborhood').order('created_at', { ascending: false }).limit(500);
@@ -1205,33 +1235,47 @@ async function openCity(rerender) {
   box.innerHTML = cities.map((c) => `<button class="pill ${c === va ? 'on' : ''}" data-v="${esc(c)}">${esc(areaName(c))}</button>`).join('') || '<span class="muted small">暂时没有</span>';
   box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => go(b.dataset.v));
 }
-// 发现人在别的城市：先问，不自动换。只在用户以前已经允许过位置时才查（不会突然弹出权限请求），6 小时最多查一次。
+// 发现人在别的城市：先问，不自动换。只在用户以前已经允许过位置时才查（不会突然弹出权限请求），平时 6 小时最多查一次。
+// 因为位置换过去的，回到自己的城市时问要不要换回来；查不到位置时，过一天问一次还在不在那里。
 async function checkLocation(rerender) {
   const box = $('#locAsk'), h = homeArea(); if (!box || !h) return;
-  const show = (a) => {
-    if (!a || a === h || a === viewArea() || localStorage.getItem('locSkip') === a) return;
-    box.innerHTML = `<div class="card locask">${icon('locate', 's')}<div><b>你现在好像在 ${esc(areaName(a))}</b><div class="small muted">要看看这里的内容吗？你自己的城市还是 ${esc(areaName(h))}。</div>
-      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="btn small" id="laView">看看${esc(areaName(a))}</button><button class="btn small ghost" id="laMove">我搬家了，改成${esc(areaName(a))}</button><button class="plain" id="laNo">不用了</button></div></div></div>`;
-    $('#laView').onclick = () => { setViewArea(a); rerender(); };
-    $('#laNo').onclick = () => { localStorage.setItem('locSkip', a); box.innerHTML = ''; };
-    $('#laMove').onclick = async () => {
-      const { error } = await sb.from('linli_profiles').update({ neighborhood: a }).eq('id', meId());
-      if (error) return toast(zhError(error));
-      await loadProfile(); setViewArea(''); toast(T(`已把你的城市改成 ${areaName(a)}`)); rerender();
-    };
+  const va = viewArea(), away = !!va && va !== h && +localStorage.getItem('viewLoc');
+  const ask = (title, sub, btns) => {
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="card locask">${icon('locate', 's')}<div><b>${title}</b><div class="small muted">${sub}</div>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">${btns.map(([t, c], i) => `<button class="${c}" data-i="${i}">${t}</button>`).join('')}</div></div></div>`;
+    box.querySelectorAll('[data-i]').forEach((b) => b.onclick = btns[+b.dataset.i][2]);
   };
+  const back = [`换回${esc(areaName(h))}`, 'btn small', () => { setViewArea(''); rerender(); }];
+  const stay = (fn) => [`继续看${esc(areaName(va))}`, 'plain', () => { fn(); box.innerHTML = ''; }];
+  const askStill = () => {
+    if (away && Date.now() - away > DAY) ask(`你还在${esc(areaName(va))}吗？`, `你现在看的是${esc(areaName(va))}的内容，你自己的城市是${esc(areaName(h))}。`, [back, stay(() => localStorage.setItem('viewLoc', Date.now()))]);
+  };
+  const show = (a) => {
+    if (!a) return askStill();
+    if (a === va) { if (away) localStorage.setItem('viewLoc', Date.now()); return; }
+    const m = metroOf(h);
+    if (a === h || (away && m.includes(a) && !m.includes(va))) {
+      if (away) ask(`你好像回到${esc(areaName(h))}了`, `现在看的还是${esc(areaName(va))}的内容，要换回来吗？`, [back, stay(() => localStorage.removeItem('viewLoc'))]);
+      return;
+    }
+    if (locSkipped(a)) return;
+    ask(`你现在好像在 ${esc(areaName(a))}`, `要看看这里的内容吗？你自己的城市还是 ${esc(areaName(h))}。`, [
+      [`看看${esc(areaName(a))}`, 'btn small', () => { setViewArea(a, true); rerender(); }],
+      [`我搬家了，改成${esc(areaName(a))}`, 'btn small ghost', async () => {
+        const { error } = await sb.from('linli_profiles').update({ neighborhood: a }).eq('id', meId());
+        if (error) return toast(zhError(error));
+        await loadProfile(); setViewArea(''); toast(T(`已把你的城市改成 ${areaName(a)}`)); rerender();
+      }],
+      ['不用了', 'plain', () => { skipLoc(a); box.innerHTML = ''; }]]);
+  };
+  const gap = (away ? 1 : 6) * 3600e3; // 正在看外地时查得勤一点，回家后能早点问
   const cached = JSON.parse(sessionStorage.getItem('locArea') || 'null');
-  if (cached && Date.now() - cached.t < 6 * 3600e3) return show(cached.a);
-  if (Date.now() - (+localStorage.getItem('locChk') || 0) < 6 * 3600e3) return;
-  try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (!st || st.state !== 'granted') return; } catch { return; }
+  if (cached && Date.now() - cached.t < gap) return show(cached.a);
+  if (Date.now() - (+localStorage.getItem('locChk') || 0) < gap) return askStill();
+  try { const st = await navigator.permissions?.query({ name: 'geolocation' }); if (!st || st.state !== 'granted') return askStill(); } catch { return askStill(); }
   localStorage.setItem('locChk', Date.now());
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    try {
-      const r = await reverseGeo(pos.coords.latitude, pos.coords.longitude);
-      const a = areaFrom(r.address || {}); sessionStorage.setItem('locArea', JSON.stringify({ a, t: Date.now() }));
-      show(a);
-    } catch { /* 查不到就算了 */ }
-  }, () => {}, { timeout: 10000, maximumAge: 3600e3 });
+  navigator.geolocation.getCurrentPosition(async (pos) => { try { show(await areaAt(pos)); } catch { askStill(); } }, askStill, { timeout: 10000, maximumAge: 6e5 });
 }
 
 // ================= 首页 / 分类 / 新闻 =================

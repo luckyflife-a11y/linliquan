@@ -410,7 +410,7 @@ body.wide{padding:0;width:auto}
   .center>#gl{padding:0 var(--side) 16px}
   .toast{bottom:calc(var(--tab-h) + var(--safe-b) + 14px)}
   /* 聊天：占满屏幕 */
-  .chat{display:block;height:auto}
+  .chat{display:block;height:auto;min-height:0}.chat-list{border-right:0}.chat:not(.open) .chat-main{display:none}
   .is-chat .topbar,.is-chat .inbox-tabs,.is-chat .chat-list{display:none}
   .is-chat .chat{height:100vh;height:100dvh;padding:0;margin:0;border:0}.is-chat .chat-main{display:flex;height:100%}
   .chat:not(.open) .chat-main{display:none}

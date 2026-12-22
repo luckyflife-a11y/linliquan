@@ -3,8 +3,8 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=82';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=82';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=83';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=83';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -298,7 +298,7 @@ function renderChrome() {
   b.classList.remove('bar-up');
   b.classList.toggle('is-chat', path.startsWith('/messages/'));
   b.classList.toggle('is-desk', /^\/(admin|ba)(\/|$)/.test(path)); // 管理类页面：保留内边距和分块
-  b.classList.toggle('no-tabs', /^\/(post|messages|new|e|search|s|g\/new|admin|ba)(\/|$)/.test(path));
+  b.classList.toggle('no-tabs', /^\/(post|messages(?=\/)|new|e|search|s|g\/new|admin|ba)(\/|$)/.test(path));
   $('#tbTitle').textContent = sub ? T(bar[0]) : '';
   $('#tbBack').onclick = () => goBack(sub ? bar[1] : '/');
   const va = viewArea();

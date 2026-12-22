@@ -83,6 +83,7 @@ const T = {
   },
   async '消息分类、未读、私信、我的'() {
     const { page: p } = await open({ base, db: testDB(), uid: U }); ok(await txt(p, '#tBadge') === '3', '未读 3'); await go(p, '#/messages'); const tabs = await txt(p, '.inbox-tabs'); for (const x of ['私信', '评论与回复', '赞和收藏', '活动', '系统']) ok(tabs.includes(x), '分类 ' + x);
+    for (const h of ['#/', '#/news', '#/events', '#/messages', '#/notifications', '#/u/' + U, '#/settings']) { await go(p, h); ok(await p.locator('#tabbar').isVisible(), '底部菜单在：' + h); }
     await go(p, '#/messages/t1', 600); await p.locator('.chat-send textarea').fill('（测试）还在'); await p.locator('.chat-send button').last().click(); await p.waitForTimeout(500); ok((await writes(p)).some(([t, , r]) => t === 'linli_messages' && r.recipient_id === 't1'), '私信发出');
     await go(p, '#/notifications', 900); ok(await p.locator('.notif').count() === 4, '通知 4 条'); await go(p, '#/u/' + U); const me = await txt(p, '#view'); for (const x of ['帖子', '回复', '收藏', '活动', '编辑资料', '设置']) ok(me.includes(x), '我的：' + x); ok(!p.errors.length, '没有报错：' + p.errors);
   },

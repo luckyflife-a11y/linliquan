@@ -467,3 +467,10 @@ body.wide{padding:0;width:auto}
   .strip-box .strip .pic{width:100%;height:auto;aspect-ratio:var(--r)!important;scroll-snap-stop:always}
   .strip-n{display:block;position:absolute;right:10px;top:10px;z-index:1;padding:2px 10px;border-radius:999px;background:#000a;color:#fff;font-size:15px;font-weight:600;line-height:1.5;pointer-events:none}
 }
+/* 帖子：头像和名字一行，下面的文字、照片、按钮都从左边距开始，左右留白一样宽 */
+@media(max-width:1000px){
+  .post:not(.news) .p-main{display:contents}
+  .post:not(.news) .p-main>:not(.p-head){grid-column:1/-1}
+  .post:not(.news):not(.full) .p-head{grid-column:2;min-height:40px;align-content:center;margin-bottom:6px}
+  .post:not(.news):not(.full) .p-head .more{top:-2px}
+}

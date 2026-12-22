@@ -2981,7 +2981,7 @@ async function renderFollowing(kind = 'following') {
   if (!state.session) return needLogin();
   if (!state.social) return redirect('/u/' + meId());
   const v = $('#view'), here = currentPath(), mine = kind === 'following';
-  v.innerHTML = `<div class="tabs" role="tablist">${[['following', '我关注的'], ['followers', '关注我的']].map(([k, l]) => `<a role="tab" href="#/${k}" data-k="${k}" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}">${l}</a>`).join('')}</div><div id="ppl">${skeleton('row', 5)}</div>`;
+  v.innerHTML = `<div class="tabs ppl-tabs" role="tablist">${[['following', '我关注的'], ['followers', '关注我的']].map(([k, l]) => `<a role="tab" href="#/${k}" data-k="${k}" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}">${l}</a>`).join('')}</div><div id="ppl">${skeleton('row', 5)}</div>`;
   v.querySelectorAll('.tabs a').forEach((a) => a.onclick = (e) => { e.preventDefault(); redirect('/' + a.dataset.k); });
   const who = mine ? 'followed' : 'follower';
   const { data, error } = await sb.from('linli_follows').select(`id,who:linli_profiles!linli_follows_${who}_id_fkey(id,nickname,avatar_url,neighborhood)`).eq(mine ? 'follower_id' : 'followed_id', meId()).order('id', { ascending: false }).limit(500);

@@ -594,3 +594,5 @@ body.wide{padding:0;width:auto}
 .bp-pics .strip{margin:12px 0 4px;padding:0 var(--side);scroll-padding:0 var(--side)}
 .bp-pics .pic{position:relative;height:170px}
 .bp-pics .pic span{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 6px;font-size:14px;color:#fff;text-align:left;background:linear-gradient(#0000,#000a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bp-cover:not(.plain-bg)::before{background:linear-gradient(transparent 20%,rgba(0,0,0,.78))}
+.ppl-tabs{padding:0 calc(var(--side) - 12px)}

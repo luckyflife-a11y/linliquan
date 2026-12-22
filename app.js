@@ -4,7 +4,7 @@ import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=86';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=87';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=88';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1207,13 +1207,11 @@ async function areaAt(pos) {
   if (a) sessionStorage.setItem('locArea', JSON.stringify({ a, t: Date.now() }));
   return a;
 }
-async function openCity(rerender) {
+function openCity(rerender) {
   const h = homeArea(), va = viewArea();
   const s = openSheet(`<h2>想看哪个城市？</h2>${h ? '<p class="muted small">只是换个地方看看，你自己的城市不会变。</p>' : ''}
-    <div class="rows city-rows"><button id="vwLoc">${icon('locate')}<span>用我现在的位置<small id="vwLocMsg" role="status">看看你现在所在城市的内容</small></span></button>${h ? `<button data-c="" class="${va === h ? 'on' : ''}">${icon('home')}<span>${esc(areaName(h))}<small>我的城市</small></span></button>` : ''}
-      <button data-c="*" class="${va ? '' : 'on'}">${icon('globe')}<span>所有地区</span></button></div>
-    <h3 class="sh-sub">已经有内容的城市</h3><div class="pillrow" id="cityHot"><span class="muted small">加载中…</span></div>
-    <details class="fold" id="vwMore"><summary>选其他城市${icon('down')}</summary>${areaPicker('vwArea', va)}<button class="btn big" id="vwOk">确定</button></details>`, { label: '切换城市' });
+    <div class="rows city-rows"><button id="vwLoc">${icon('locate')}<span>用我现在的位置<small id="vwLocMsg" role="status">看看你现在所在城市的内容</small></span></button>${h ? `<button data-c="" class="${va === h ? 'on' : ''}">${icon('home')}<span>${esc(areaName(h))}<small>我的城市</small></span></button>` : ''}</div>
+    <details class="fold" id="vwMore"><summary>选其他城市${icon('down')}</summary>${areaPicker('vwArea', va)}<button class="btn big" id="vwOk">确定</button>${va ? '<button class="plain wide" data-c="*">不限城市，看所有地区</button>' : ''}</details>`, { label: '切换城市' });
   bindAreaPicker(s.el);
   const go = (v, byLoc) => { setViewArea(v, byLoc); s.close('ok'); rerender(); };
   const more = s.el.querySelector('#vwMore'); more.ontoggle = () => { if (more.open) more.scrollIntoView({ block: 'end' }); };
@@ -1230,11 +1228,6 @@ async function openCity(rerender) {
   };
   s.el.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => go(b.dataset.c));
   s.el.querySelector('#vwOk').onclick = () => { const v = areaValue('vwArea'); if (!v) return toast('请选择城市 / 地区'); go(v); };
-  const { data } = await sb.from('linli_posts').select('neighborhood').order('created_at', { ascending: false }).limit(500);
-  const box = s.el.querySelector('#cityHot'); if (!box) return;
-  const cities = [...new Set((data || []).map((x) => x.neighborhood).filter((x) => x && x !== '未填写'))].slice(0, 16);
-  box.innerHTML = cities.map((c) => `<button class="pill ${c === va ? 'on' : ''}" data-v="${esc(c)}">${esc(areaName(c))}</button>`).join('') || '<span class="muted small">暂时没有</span>';
-  box.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => go(b.dataset.v));
 }
 // 发现人在别的城市：先问，不自动换。只在用户以前已经允许过位置时才查（不会突然弹出权限请求），平时 6 小时最多查一次。
 // 因为位置换过去的，回到自己的城市时问要不要换回来；查不到位置时，过一天问一次还在不在那里。

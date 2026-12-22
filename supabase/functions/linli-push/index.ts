@@ -49,6 +49,9 @@ async function describe(table: string, r: Record<string, any>) {
   const map: Record<string, [string, string]> = {
     comment: ['评论了你的帖子', `#/post/${r.post_id}`],
     reaction: ['回应了你的帖子', `#/post/${r.post_id}`],
+    reply: ['回复了你的评论', `#/post/${r.post_id}`],
+    comment_like: ['赞了你的评论', `#/post/${r.post_id}`],
+    follow: ['关注了你', `#/u/${r.actor_id}`],
     fave: ['收藏了你的商家', `#/b/${r.business_id}`],
     rsvp: ['报名了你的活动', `#/e/${r.event_id}`],
     group_request: ['申请加入你的小组', `#/g/${r.group_id}/manage`],

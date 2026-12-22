@@ -3,9 +3,9 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=86';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb } from './modules/feed-logic.js?v=90';
 import { art, artFor } from './modules/art.js?v=89';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, onOverlay, skeleton } from './modules/ui.js?v=89';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, onOverlay, skeleton } from './modules/ui.js?v=90';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -159,7 +159,8 @@ function timeAgo(iso) {
 const meId = () => state.session?.user?.id;
 
 // 图片压缩后上传，返回公开网址
-async function shrink(file, max = 1600) {
+const SMALL = 900;
+async function shrink(file, max = 1600, q = 0.85) {
   if (file.type === 'image/gif') return file;
   const img = await createImageBitmap(file).catch(() => null);
   if (!img) return file;
@@ -167,13 +168,19 @@ async function shrink(file, max = 1600) {
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return await new Promise((r) => c.toBlob((b) => { if (b) b.size2 = `_${c.width}x${c.height}`; r(b || file); }, 'image/jpeg', 0.85));
+  return await new Promise((r) => c.toBlob((b) => { if (b) b.size2 = `_${c.width}x${c.height}`; r(b || file); }, 'image/jpeg', q));
 }
 async function uploadImage(file, max) {
-  const blob = await shrink(file, max);
-  const ext = blob.type === 'image/gif' ? 'gif' : 'jpg';
-  const path = `${meId()}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${blob.size2 || ''}.${ext}`; // 宽高写进文件名，显示时能提前留位置
-  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+  const blob = await shrink(file, max), dim = blob.size2 || ''; // 宽高写进文件名，显示时能提前留位置
+  const base = `${meId()}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${dim}`;
+  const put = (path, b) => sb.storage.from(BUCKET).upload(path, b, { contentType: b.type || 'image/jpeg', cacheControl: '31536000', upsert: false });
+  // 大照片另外存一张小图，列表里只加载小图。小图没存成功也不影响发布，照常用大图
+  let tag = '';
+  if (Math.max(...(dim.match(/\d+/g) || [0])) > SMALL * 1.2) {
+    const small = await shrink(blob, SMALL, 0.8);
+    if (small !== blob && small.size < blob.size * 0.7 && !(await put(`${base}_s.sm.jpg`, small).catch((error) => ({ error }))).error) tag = '_s';
+  }
+  const path = `${base}${tag}.${blob.type === 'image/gif' ? 'gif' : 'jpg'}`, { error } = await put(path, blob);
   if (error) throw error;
   return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
@@ -275,7 +282,9 @@ const navBy = (k) => NAV.find((n) => n.key === k);
 const TABS = [['附近', '/', '附近的邻居'], ['互助', '/c/求助', '邻里互助'], ['二手', '/c/二手', '二手与免费'], ['好店', '/c/商家推荐', '本地好店'], ['资讯', '/news', '新闻公告'], ['小组', '/groups', '小组']];
 // 首页怎么排：放在分类栏右边的一个小按钮里
 const SORTS = [['foryou', '推荐', '邻居的帖子和本地消息搭配着看'], ['recent', '最新', '刚发的排在最前面'], ['hot', '热门', '大家赞和评论最多的，不分地区']];
-const feedMode = () => (SORTS.some(([k]) => k === state.feedMode) ? state.feedMode : 'foryou');
+const FOLLOW_SORT = ['follow', '关注', '只看你关注的邻居，不分地区'];
+const sorts = () => (state.session && state.social ? [...SORTS, FOLLOW_SORT] : SORTS);
+const feedMode = () => (sorts().some(([k]) => k === state.feedMode) ? state.feedMode : 'foryou');
 const newsPath = (h) => h === '/news' || (h.startsWith('/t/') && LOCAL_TOPICS.includes(h.slice(3)));
 // 每个页面顶栏显示什么：root = 分类首页；[标题, 返回到哪] = 普通页面；'none' = 页面自己画
 function barOf(h) {
@@ -286,7 +295,7 @@ function barOf(h) {
   if (h === '/messages' || h.startsWith('/notifications')) return ['消息', null];
   if (h === me) return ['我的', null];
   if (h === '/login') return ['登录', '/'];
-  const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings', '设置', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
+  const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings', '设置', me], ['/following', '关注', me], ['/followers', '关注', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
     ['/e/', '活动详情', '/events'], ['/ba/', '商家后台', '/settings'], ['/b/', '商家', '/c/商家推荐'], ['/admin', '管理后台', '/settings'], ['/watch/', '邻里守望', '/watch'], ['/watch', '邻里守望', '/'], ['/t/', h.slice(3), '/'], ['/c/', catLabel(h.slice(3)), '/'],
     ['/rules', '社区守则', '/'], ['/signup', '注册', '/login'], ['/forgot', '忘记密码', '/login'], ['/reset', '设置新密码', '/login']].find(([p]) => h.startsWith(p));
   return hit ? hit.slice(1) : ['邻里圈', '/'];
@@ -305,7 +314,7 @@ function renderChrome() {
   $('#tbCity').setAttribute('aria-label', '切换城市，现在是' + (va ? areaName(va) : '所有地区'));
   $('#tbCity').onclick = () => openCity(() => { lists.clear(); route(); });
   const cats = $('#cats'), at = newsPath(path) ? '/news' : path;
-  cats.innerHTML = bar === 'root' ? `<div class="cat-row">${TABS.map(([l, p, full]) => `<a href="#${p}" aria-label="${full}" class="${p === at ? 'on' : ''}" ${p === at ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>${path === '/' ? `<button class="cat-sort" id="feedSort" aria-haspopup="dialog" aria-label="排序：${SORTS.find(([k]) => k === feedMode())[1]}">${SORTS.find(([k]) => k === feedMode())[1]}${icon('down', 's')}</button>` : ''}` : '';
+  cats.innerHTML = bar === 'root' ? `<div class="cat-row">${TABS.map(([l, p, full]) => `<a href="#${p}" aria-label="${full}" class="${p === at ? 'on' : ''}" ${p === at ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div>${path === '/' ? `<button class="cat-sort" id="feedSort" aria-haspopup="dialog" aria-label="排序：${sorts().find(([k]) => k === feedMode())[1]}">${sorts().find(([k]) => k === feedMode())[1]}${icon('down', 's')}</button>` : ''}` : '';
   if ($('#feedSort')) $('#feedSort').onclick = openSort;
   cats.hidden = bar !== 'root';
   const cur = cats.querySelector('.on'), cr = cats.querySelector('.cat-row'); if (cur) cr.scrollLeft = cur.offsetLeft - cr.offsetLeft - (cr.clientWidth - cur.offsetWidth) / 2;
@@ -1000,10 +1009,10 @@ function mediaHTML(p, full) {
   const imgs = p.image_urls || []; if (!imgs.length) return '';
   if (imgs.length === 1) {
     const r = imgRatio(imgs[0]);
-    return `<button class="pic one ${r ? '' : 'nr'}" data-zoom="0" aria-label="看大图" ${r ? `style="--r:${clamp(r, full ? 0.6 : 0.75, 2).toFixed(3)}"` : ''}><img src="${esc(imgs[0])}" alt="" loading="${full ? 'eager' : 'lazy'}" decoding="async"></button>`;
+    return `<button class="pic one ${r ? '' : 'nr'}" data-zoom="0" aria-label="看大图" ${r ? `style="--r:${clamp(r, full ? 0.6 : 0.75, 2).toFixed(3)}"` : ''}><img src="${esc(thumb(imgs[0]))}" alt="" loading="${full ? 'eager' : 'lazy'}" decoding="async"></button>`;
   }
   // 并排的小图，左右滑动。太宽的照片裁窄一点，让下一张露出一部分
-  return `<div class="strip-w"><div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.72, 1.2).toFixed(3)}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div><span class="strip-n" aria-hidden="true">1/${imgs.length}</span></div>`;
+  return `<div class="strip-w"><div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.72, 1.2).toFixed(3)}"><img src="${esc(thumb(u))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div><span class="strip-n" aria-hidden="true">1/${imgs.length}</span></div>`;
 }
 function postCard(p, full) {
   if (!full && isBlocked(p.user_id)) return '';
@@ -1033,7 +1042,7 @@ function newsRow(p) {
   const img = p.image_urls?.[0], sum = plain(p.content);
   return `<article class="post news" data-id="${p.id}">
     <div class="nw-main"><h3 class="ptitle"><a href="#/post/${p.id}">${esc(p.title)}</a></h3>${titleRepeats(p.title, sum) ? '' : `<p class="nw-sum">${esc(sum.slice(0, 90))}</p>`}</div>
-    ${img ? `<a class="nw-img" href="#/post/${p.id}" tabindex="-1" aria-hidden="true"><img src="${esc(img)}" alt="" loading="lazy" decoding="async"></a>` : ''}
+    ${img ? `<a class="nw-img" href="#/post/${p.id}" tabindex="-1" aria-hidden="true"><img src="${esc(thumb(img))}" alt="" loading="lazy" decoding="async"></a>` : ''}
     <div class="nw-foot"><span class="p-meta">${esc(p.topic)} · ${esc(areaName(p.neighborhood))} · ${timeAgo(p.created_at)}</span>${actionBar(p)}</div></article>`;
 }
 // 同一条帖子可能同时在几个列表里（首页、搜索、个人页）：改了一处，其他地方也跟着变
@@ -1068,6 +1077,7 @@ function postMenu(p, el) {
   const l = [['link', '复制链接', () => copyText(postLink(p), '链接已复制，可以发给朋友')]];
   if (own && p.category === '二手') l.push(['check', p.sold ? '重新上架' : '标记为' + soldWord(p), () => markSold(p)]);
   if (!own) l.push(['warn', '举报', () => openReport('post', p.id, p.user_id, `${p.title}\n${p.content || ''}`)], ['ban', '屏蔽这个人', () => (state.session ? blockUser(p.user_id) : askLogin('登录后可以屏蔽'))]);
+  if (!own && state.social && !isBlocked(p.user_id)) l.unshift([follows(p.user_id) ? 'check' : 'plus', follows(p.user_id) ? '取消关注' : `关注${p.linli_profiles?.nickname ? ' ' + esc(p.linli_profiles.nickname) : '这个人'}`, () => setFollow(p.user_id, !follows(p.user_id))]);
   if (own) l.push(['pencil', '修改帖子', () => { location.hash = `#/post/${p.id}/edit`; }]);
   if (own) l.push(['trash', '删除帖子', () => deletePost(p, el), true]);
   else if (admin) l.push(['trash', `删除帖子（${state.isAdmin ? '网站管理员' : '小组管理'}）`, () => deletePost(p, el), true]);
@@ -1302,14 +1312,14 @@ function guestStrip() {
 }
 function openSort() {
   const now = feedMode();
-  const s = openSheet(`<h2>首页怎么排</h2><div class="rows">${SORTS.map(([k, l, d]) => `<button data-k="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}"><span>${l}<small>${d}</small></span>${k === now ? icon('check') : ''}</button>`).join('')}</div>`, { label: '首页怎么排' });
+  const s = openSheet(`<h2>首页怎么排</h2><div class="rows">${sorts().map(([k, l, d]) => `<button data-k="${k}" class="${k === now ? 'on' : ''}" aria-pressed="${k === now}"><span>${l}<small>${d}</small></span>${k === now ? icon('check') : ''}</button>`).join('')}</div>`, { label: '首页怎么排' });
   s.el.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { s.close('ok'); setSort(b.dataset.k); });
 }
 function setSort(k) { nav.back = false; state.feedMode = k; renderChrome(); scrollTo(0, 0); renderHome(); }
 async function renderHome() {
   const v = $('#view'), va = viewArea(), mode = feedMode();
   v.innerHTML = guestStrip() + (state.session ? composerHTML('邻居，有什么新鲜事？', 'life') : '') + `<div id="locAsk"></div>`
-    + `<div class="desk">${subnav(SORTS, mode, mode === 'hot' ? '<span class="sn-note">不分地区</span>' : '')}</div><div id="list"></div>`;
+    + `<div class="desk">${subnav(sorts(), mode, mode === 'hot' ? '<span class="sn-note">不分地区</span>' : '')}</div><div id="list"></div>`;
   bindSubnav(v, setSort);
   const ix = $('#introX'); if (ix) ix.onclick = () => { localStorage.setItem('introSeen', '1'); $('#introStrip').remove(); };
   if (state.session) checkLocation(() => { lists.clear(); route(); });
@@ -1321,11 +1331,22 @@ async function renderHome() {
       return { items: blendHome([...a.items, ...b.items], { topics: state.profile?.topics || [], topicCat: TOPIC_CAT }), done: a.done && b.done };
     },
     recent: (n) => { let q = postsQ(); if (va) { const lst = m.map((x) => `"${x.replace(/"/g, '')}"`).join(','); q = q.or(`neighborhood.eq."${va.replace(/"/g, '')}",and(neighborhood.in.(${lst}),topic.in.(${LOCAL_TOPICS.join(',')}))`); } return take(pageOf(q, n)); },
+    follow: async (n) => (state.follows.size ? take(pageOf(postsQ().in('user_id', [...state.follows].slice(0, 200)), n)) : { items: [], done: true }),
     hot: async () => { const r = await take(postsQ().limit(100)); return { items: r.items.sort(byHot).slice(0, 40), done: true }; },
   }[mode];
   const list = $('#list'), restored = nav.back;
-  await pagedList(list, `home:${mode}:${va}`, { load, draw: drawPosts, empty: (r) => emptyArea(r, { title: '还没有内容', text: '来发第一条，让附近的邻居看到你。', type: 'life', label: '分享生活' }) });
+  await pagedList(list, `home:${mode}:${va}`, { load, draw: drawPosts, empty: (r) => mode === 'follow' ? emptyFollow(r) : emptyArea(r, { title: '还没有内容', text: '来发第一条，让附近的邻居看到你。', type: 'life', label: '分享生活' }) });
   const feed = list.querySelector('.feed'); if (feed && !restored) injectFeedAd(feed);
+}
+// 还没有关注的人（或他们还没发过）：列几位最近发过帖子的邻居
+async function emptyFollow(r) {
+  r.innerHTML = emptyHTML(state.follows.size ? '你关注的邻居还没有发帖子' : '还没有关注邻居', '关注以后，他们的新帖子会集中在这里。') + '<div id="sug"></div>';
+  let q = sb.from('linli_posts').select('user_id,who:linli_profiles!linli_posts_user_id_fkey(id,nickname,avatar_url,neighborhood)').neq('user_id', meId()).order('created_at', { ascending: false }).limit(100);
+  const va = viewArea(); if (va) q = q.in('neighborhood', metroOf(va));
+  const l = [...new Map(((await q).data || []).filter((x) => x.who && !isBlocked(x.user_id) && !follows(x.user_id)).map((x) => [x.user_id, x.who])).values()].slice(0, 6), box = r.querySelector('#sug');
+  if (!box || !l.length) return;
+  box.innerHTML = `<h2 class="sec-t">最近发过帖子的邻居</h2>${l.map(personRow).join('')}<div class="pp-go"><button class="btn small" id="sugGo" hidden>看他们的帖子</button></div>`;
+  bindFollow(box, () => { $('#sugGo').hidden = !state.follows.size; }); $('#sugGo').onclick = () => setSort('follow');
 }
 // 某个分类（求助、动态）或某个话题
 function renderFeed(cat, topic) {
@@ -1367,7 +1388,7 @@ function renderSearch(q) {
   const none = (r) => { r.innerHTML = emptyHTML(`没有找到“${esc(q)}”`, '换个词试试，或看看别的分类。'); };
   const o = {
     posts: { load: (n) => take(pageOf(postsQ().or(`title.ilike.%${s}%,content.ilike.%${s}%`), n)), draw: drawPosts },
-    shops: { load: (n) => take(pageOf(sb.from('linli_businesses').select(BIZ_FIELDS).ilike('name', `%${s}%`).order('id'), n)), draw: drawShops, sk: 'row' },
+    shops: { load: (n) => take(pageOf(sb.from('linli_businesses').select(bizFields()).ilike('name', `%${s}%`).order('id'), n)), draw: drawShops, sk: 'row' },
     events: { load: (n) => take(pageOf(sb.from('linli_events').select(EV_FIELDS).or(`title.ilike.%${s}%,description.ilike.%${s}%`).order('starts_at', { ascending: false }), n)), draw: drawEvents },
   }[kind];
   return pagedList($('#list'), `s:${kind}:${s}`, { ...o, empty: none });
@@ -1412,21 +1433,34 @@ function bindReply(p) {
     e.preventDefault(); const text = ta.value.trim(); if (!text || send.dataset.busy) return;
     if (!state.session) return askLogin('登录后就能留言，你写的内容会保留');
     send.disabled = true; send.dataset.busy = 1;
-    const { error } = await sb.from('linli_comments').insert({ post_id: p.id, content: (replyTo ? replyPrefix(replyTo) : '') + text });
+    const { error } = await sb.from('linli_comments').insert({ post_id: p.id, ...(replyTo && state.social ? { parent_id: replyTo.id, content: text } : { content: (replyTo ? replyPrefix(replyTo.name) : '') + text }) });
     delete send.dataset.busy;
     if (error) { send.disabled = false; return toast(zhError(error)); }
     localStorage.removeItem(key); ta.value = ''; ta.blur(); size(); setReply(null);
     await loadComments(p, true);
   };
 }
-function setReply(name) {
-  replyTo = name; const b = $('#rbTo'); if (!b) return;
+function setReply(to) { // to = { id, name }：正在回复哪一条
+  const name = to?.name; replyTo = to; const b = $('#rbTo'); if (!b) return;
   b.hidden = !name; b.innerHTML = name ? `<span>回复 <b>${esc(name)}</b></span><button type="button" class="plain small">取消</button>` : '';
   if (name) { b.querySelector('button').onclick = () => setReply(null); $('#ctext').focus(); }
 }
 const KEEP_REPLIES = 3;
+const clikeBtn = (c) => { const n = c.linli_comment_likes?.length || 0, on = !!c.linli_comment_likes?.some((x) => x.user_id === meId()); return `<button class="c-like ${on ? 'on' : ''}" aria-label="给评论点赞" aria-pressed="${on}">${icon('heart', 's')}<span class="n">${n || ''}</span></button>`; };
+function bindClike(el, c) {
+  const b = el.querySelector('.c-like'); if (!b) return;
+  b.onclick = async () => {
+    if (!state.session) return askLogin('登录后就能点赞', { act: 'clike', id: c.id });
+    if (b.dataset.busy) return; b.dataset.busy = 1;
+    const was = c.linli_comment_likes || [], on = was.some((x) => x.user_id === meId());
+    const draw = (l) => { c.linli_comment_likes = l; const x = l.some((y) => y.user_id === meId()); b.classList.toggle('on', x); b.setAttribute('aria-pressed', x); b.querySelector('.n').textContent = l.length || ''; };
+    draw(on ? was.filter((x) => x.user_id !== meId()) : [...was, { user_id: meId() }]); if (!on) popIn(b);
+    const { error } = on ? await sb.from('linli_comment_likes').delete().eq('comment_id', c.id).eq('user_id', meId()) : await sb.from('linli_comment_likes').insert({ comment_id: c.id });
+    delete b.dataset.busy; if (error && error.code !== '23505') { draw(was); toast(zhError(error)); }
+  };
+}
 async function loadComments(p, toEnd) {
-  const { data, error } = await sb.from('linli_comments').select('id,content,created_at,user_id,linli_profiles(nickname,avatar_url)').eq('post_id', p.id).order('created_at');
+  const { data, error } = await sb.from('linli_comments').select('id,content,created_at,user_id,linli_profiles(nickname,avatar_url)' + (state.social ? ',parent_id,linli_comment_likes(user_id)' : '')).eq('post_id', p.id).order('created_at');
   const box = $('#clist'); if (!box || currentPath() !== '/post/' + p.id) return;
   if (error) { box.innerHTML = `<p class="muted">评论没有加载出来。<button class="plain">再试一次</button></p>`; box.querySelector('button').onclick = () => loadComments(p); return; }
   p.linli_comments = [{ count: data.length }]; patchPost(p.id, { linli_comments: p.linli_comments });
@@ -1436,17 +1470,19 @@ async function loadComments(p, toEnd) {
   const one = ({ c, to, text }) => `<div class="cmt" data-c="${c.id}"><a class="p-av" href="#/u/${c.user_id}" tabindex="-1" aria-hidden="true">${avatar(c.linli_profiles, c.user_id, 'sm')}</a>
     <div class="c-main"><div class="p-head"><a class="p-name" href="#/u/${c.user_id}">${esc(c.linli_profiles?.nickname || '邻居')}</a>${c.user_id === p.user_id ? '<em class="c-op">楼主</em>' : ''}<span class="p-meta">${timeAgo(c.created_at)}</span>
       ${state.session ? `<button class="iconbtn more" aria-label="更多">${icon('dots', 's')}</button>` : ''}</div>
-      <p>${to ? `<span class="c-to">回复 ${esc(to)}：</span>` : ''}${linkify(text)}</p><button class="c-re">回复</button></div></div>`;
+      <p>${to ? `<span class="c-to">回复 ${esc(to)}：</span>` : ''}${linkify(text)}</p><div class="c-acts"><button class="c-re">回复</button>${state.social ? clikeBtn(c) : ''}</div></div></div>`;
   box.innerHTML = (hiddenN ? `<p class="muted small">已隐藏 ${hiddenN} 条来自被屏蔽邻居的留言</p>` : '') + threadComments(shown).map((r) => `<div class="thread">${one(r)}${r.replies.length ? `<div class="subs">${r.replies.map((x, i) => (i === KEEP_REPLIES && r.replies.length > KEEP_REPLIES + 1 ? '<div class="more-re" hidden>' : '') + one(x)).join('')}${r.replies.length > KEEP_REPLIES + 1 ? `</div><button class="plain small show-re">展开另外 ${r.replies.length - KEEP_REPLIES} 条回复</button>` : ''}</div>` : ''}</div>`).join('');
   box.querySelectorAll('.show-re').forEach((b) => b.onclick = () => { b.previousElementSibling.hidden = false; b.remove(); });
   box.querySelectorAll('.cmt').forEach((el) => {
-    const c = data.find((x) => x.id === +el.dataset.c), more = el.querySelector('.more');
-    el.querySelector('.c-re').onclick = () => setReply(c.linli_profiles?.nickname || '邻居');
+    const c = data.find((x) => x.id === +el.dataset.c), more = el.querySelector('.more'); bindClike(el, c);
+    el.querySelector('.c-re').onclick = () => setReply({ id: c.id, name: c.linli_profiles?.nickname || '邻居' });
     if (more) more.onclick = () => openMenu(more, [
       ...(meId() !== c.user_id ? [['warn', '举报', () => openReport('comment', c.id, c.user_id, c.content)], ['ban', '屏蔽这个人', () => blockUser(c.user_id)]] : []),
       ...(meId() === c.user_id || state.isAdmin ? [['trash', '删除评论', async () => { const { error: e2 } = await sb.from('linli_comments').delete().eq('id', c.id); if (e2) toast(zhError(e2)); else loadComments(p); }, true]] : [])]);
   });
-  if (toEnd) { const el = box.querySelector(`[data-c="${data[data.length - 1].id}"]`); el?.closest('.more-re')?.removeAttribute('hidden'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  // 刚发完评论，或从通知点进来：滚到那一条，并轻轻标一下
+  const focus = toEnd ? data[data.length - 1].id : state.focusC; state.focusC = null;
+  if (focus) { const el = box.querySelector(`[data-c="${focus}"]`); if (!toEnd) el?.classList.add('hit'); el?.closest('.more-re')?.removeAttribute('hidden'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }
 
 // ================= 发布 =================
@@ -1481,6 +1517,19 @@ async function renderEdit(kind, id) {
   const trade = p.category === '二手', type = trade ? (p.price != null && +p.price === 0 ? 'free' : 'sell') : CAT_PUB[p.category] || 'life';
   return renderCompose(type, { id, imgs: [...p.image_urls], auto: titleRepeats(p.title, p.content),
     d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
+}
+// 选图片的格子：发布页和商家资料共用。files 里可以是新选的文件，也可以是已经上传的网址
+function photoGrid(box, files, max, label) {
+  const draw = () => {
+    box.innerHTML = files.map((f, i) => `<div><img src="${typeof f === 'string' ? esc(thumb(f)) : URL.createObjectURL(f)}" alt="第 ${i + 1} 张图片"><button type="button" data-i="${i}" aria-label="删掉第 ${i + 1} 张图片">${icon('x', 's')}</button></div>`).join('')
+      + (files.length < max ? `<label class="cp-add">${icon('photo')}<span>${files.length ? `${files.length}/${max}` : label}</span><input type="file" accept="image/*" ${max > 1 ? 'multiple' : ''}></label>` : '');
+    box.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { files.splice(+b.dataset.i, 1); draw(); });
+    const inp = box.querySelector('input'); if (inp) inp.onchange = () => {
+      const got = [...inp.files].filter((f) => f.type.startsWith('image/')); if (files.length + got.length > max) toast(`最多 ${max} 张图片`);
+      files.push(...got.slice(0, max - files.length)); draw();
+    };
+  };
+  draw();
 }
 async function renderCompose(type, edit) {
   const v = $('#view'), t = PUB[type], gid = edit ? null : +sessionStorage.getItem('postGroup') || null, recBiz = edit ? null : JSON.parse(sessionStorage.getItem('recBiz') || 'null');
@@ -1526,16 +1575,8 @@ async function renderCompose(type, edit) {
     redirect('/new/' + k);
   });
   $('#cpX').onclick = () => { if (!ctx && hasText(read())) toast('草稿已保存，下次可以接着写'); else files.length = 0; goBack(edit ? (isEv ? '/e/' : '/post/') + edit.id : '/'); };
-  const pics = () => {
-    $('#cpPics').innerHTML = files.map((f, i) => `<div><img src="${typeof f === 'string' ? esc(f) : URL.createObjectURL(f)}" alt="第 ${i + 1} 张图片"><button type="button" data-i="${i}" aria-label="删掉第 ${i + 1} 张图片">${icon('x', 's')}</button></div>`).join('')
-      + (files.length < max ? `<label class="cp-add">${icon('photo')}<span>${files.length ? `${files.length}/${max}` : isEv ? '活动海报' : '加图片'}</span><input type="file" accept="image/*" ${max > 1 ? 'multiple' : ''}></label>` : '');
-    $('#cpPics').querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { files.splice(+b.dataset.i, 1); pics(); });
-    const inp = $('#cpPics input'); if (inp) inp.onchange = () => {
-      const got = [...inp.files].filter((f) => f.type.startsWith('image/')); if (files.length + got.length > max) toast(`最多 ${max} 张图片`);
-      files.push(...got.slice(0, max - files.length)); pics();
-    };
-  };
-  pics(); ready(); grow($('#cpC'));
+  photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片');
+  ready(); grow($('#cpC'));
   let biz = recBiz; if (type === 'shop' && !recBiz && !edit) biz = bindShopPick((b) => { biz = b; ready(); });
   $('#cpForm').onsubmit = async (e) => {
     e.preventDefault(); if (state.publishing) return;
@@ -1591,14 +1632,14 @@ async function renderProfile(uid, tab = 'posts') {
   v.innerHTML = `<header class="prof"><div class="pf-top"><div><h1>${esc(prof.nickname)}</h1><p class="p-meta">${esc(areaName(prof.neighborhood))} · ${new Date(prof.created_at).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })}加入</p></div>${avatar(prof, uid, 'lg')}</div>
     <p class="pf-bio">${prof.bio ? esc(prof.bio) : mine ? '<a href="#/me">写一句介绍，让邻居认识你</a>' : '<span class="muted">这位邻居还没有写简介</span>'}</p>
     <p class="p-meta" id="pfN">&nbsp;</p>
-    <div class="pf-acts">${mine ? `<a class="btn small ghost" href="#/me">编辑资料</a><a class="btn small ghost" href="#/settings">${icon('gear', 's')}设置</a>` : `${isBlocked(uid) ? '' : '<button class="btn small" id="profDM">发私信</button>'}<button class="iconbtn" id="profMore" aria-label="更多">${icon('dots')}</button>`}</div></header>
+    <div class="pf-acts">${mine ? `<a class="btn small ghost" href="#/me">编辑资料</a><a class="btn small ghost" href="#/settings">${icon('gear', 's')}设置</a>` : `${isBlocked(uid) ? '' : `${state.social ? followBtn(uid) : ''}<button class="btn small ${state.social ? 'ghost' : ''}" id="profDM">发私信</button>`}<button class="iconbtn" id="profMore" aria-label="更多">${icon('dots')}</button>`}</div></header>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-k="${k}" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="list"></div>`;
-  if ($('#profDM')) $('#profDM').onclick = () => startDM(uid);
+  bindFollow(v); if ($('#profDM')) $('#profDM').onclick = () => startDM(uid);
   if ($('#profMore')) $('#profMore').onclick = () => openMenu($('#profMore'), [['link', '复制主页链接', () => copyText(location.href, '链接已复制')], ['warn', '举报这个人', () => openReport('user', uid, uid, `${prof.nickname}\n${prof.bio || ''}`)],
     ['ban', isBlocked(uid) ? '取消屏蔽' : '屏蔽这个人', async () => { if (!state.session) return askLogin('登录后可以屏蔽'); if (isBlocked(uid)) { await unblockUser(uid); route(); } else blockUser(uid); }]]);
   sb.from('linli_posts').select('id', { count: 'exact', head: true }).eq('user_id', uid).then(async ({ count }) => {
     const { count: got } = await sb.from('linli_reactions').select('post_id,linli_posts!inner(user_id)', { count: 'exact', head: true }).eq('linli_posts.user_id', uid);
-    const e = $('#pfN'); if (e) e.innerHTML = `<b>${count || 0}</b> 条帖子 · 获得 <b>${got || 0}</b> 个赞`;
+    const e = $('#pfN'); if (e) e.innerHTML = `<b>${count || 0}</b> 条帖子 · 获得 <b>${got || 0}</b> 个赞${mine && state.social ? ` · <a href="#/following">关注 <b>${state.follows.size}</b> 位邻居</a>` : ''}`;
   });
   if (!mine && isBlocked(uid)) { $('#list').innerHTML = '<div class="empty">你已屏蔽这位邻居，看不到 TA 的帖子。</div>'; return; }
   const none = (t, x = '', a = '', pic) => (r) => { r.innerHTML = emptyHTML(t, x, a, pic); };
@@ -1781,7 +1822,9 @@ async function doTodo(t) {
   if (t.act === 'save' && !state.saved.has(id)) { r = await sb.from('linli_saved_posts').insert({ post_id: id }); if (!r.error) state.saved.add(id); }
   if (t.act === 'fave') { const { data } = await sb.from('linli_business_faves').select('business_id').eq('business_id', id).eq('user_id', me); if (!data?.length) r = await sb.from('linli_business_faves').insert({ business_id: id }); }
   if (t.act === 'rsvp') { const { data } = await sb.from('linli_event_rsvps').select('event_id').eq('event_id', id).eq('user_id', me); if (!data?.length) r = await sb.from('linli_event_rsvps').insert({ event_id: id }); }
-  const ok = { like: '已帮你点赞', save: '已帮你收藏', fave: '已帮你收藏这家店', rsvp: '已帮你标记感兴趣' }[t.act];
+  if (t.act === 'clike') { r = await sb.from('linli_comment_likes').insert({ comment_id: id }); if (r.error?.code === '23505') r = {}; }
+  if (t.act === 'follow' && t.id !== me && !follows(t.id)) { r = await sb.from('linli_follows').insert({ followed_id: t.id }); if (!r.error) state.follows.add(t.id); }
+  const ok = { like: '已帮你点赞', clike: '已帮你点赞', follow: '已帮你关注', save: '已帮你收藏', fave: '已帮你收藏这家店', rsvp: '已帮你标记感兴趣' }[t.act];
   if (r.error) toast(zhError(r.error)); else if (ok) toast(ok);
   lists.clear();
 }
@@ -1859,6 +1902,7 @@ const BIZ_CATS = ['餐饮美食', '超市杂货', '奶茶甜品', '装修维修'
 const BIZ_ALL_CATS = ["中餐馆", "粤菜馆", "川菜馆", "湘菜馆", "东北菜馆", "上海菜馆", "台湾菜馆", "港式茶餐厅", "早茶点心", "火锅店", "烧烤店", "麻辣烫", "面馆", "饺子馆", "包子铺", "粥店", "小吃店", "日本料理", "寿司店", "韩国料理", "越南粉店", "泰国菜", "印度菜", "意大利餐厅", "法国餐厅", "墨西哥餐厅", "披萨店", "汉堡快餐", "西餐厅", "素食餐厅", "清真餐厅", "自助餐", "奶茶店", "咖啡馆", "甜品店", "面包店", "蛋糕店", "冰淇淋店", "酒吧", "外卖送餐", "私房菜", "宴会酒席", "餐饮外烩", "中超亚洲超市", "超市杂货", "水果店", "生鲜肉铺", "海鲜店", "便利店", "烟酒店", "茶叶店", "保健品店", "中药店", "药房", "礼品店", "花店", "服装店", "鞋店", "饰品配件", "珠宝首饰", "眼镜店", "化妆品店", "母婴用品", "玩具店", "书店文具", "家具店", "家居用品", "五金建材", "电器店", "手机店", "电脑维修", "手机维修", "二手店", "典当行", "装修公司", "室内设计", "水管工", "电工", "暖通空调", "冷气维修", "屋顶维修", "地板安装", "油漆粉刷", "木工", "门窗安装", "车库门维修", "家电维修", "锁匠", "园艺绿化", "铲雪服务", "除虫灭鼠", "泳池维护", "清洁家政", "地毯清洗", "搬家公司", "货运物流", "仓储", "垃圾清运", "保安监控", "汽车维修", "汽车保养", "汽车美容", "洗车", "轮胎店", "汽车钣金喷漆", "二手车行", "新车经销商", "驾校", "拖车救援", "汽车租赁", "代驾", "美发店", "美甲店", "美容院", "按摩推拿", "足疗", "纹绣", "SPA", "健身房", "瑜伽馆", "舞蹈室", "武术馆", "游泳馆", "家庭医生诊所", "牙科诊所", "中医诊所", "针灸诊所", "推拿理疗", "物理治疗", "脊椎矫正", "眼科验光", "听力中心", "心理咨询", "宠物医院", "宠物美容", "宠物寄养", "遛狗服务", "养老院", "居家护理", "补习班", "课后托管", "幼儿园", "托儿所", "早教中心", "语言学校", "英语培训", "中文学校", "音乐培训", "美术培训", "编程培训", "留学咨询", "驾驶培训", "成人教育", "体育培训", "地产经纪", "房屋贷款", "物业管理", "租房中介", "房屋验收", "律师事务所", "移民咨询", "会计师", "报税服务", "保险代理", "理财规划", "银行", "换汇", "翻译公证", "签证代办", "摄影工作室", "婚纱摄影", "婚庆策划", "活动策划", "打印复印", "广告设计", "网站开发", "网络营销", "印刷", "招牌制作", "裁缝改衣", "干洗店", "洗衣店", "修鞋配钥匙", "钟表维修", "旅行社", "机票代理", "酒店民宿", "KTV", "棋牌室", "桌游室", "电影院", "游乐场", "农场采摘", "宗教场所", "社区中心", "非营利组织", "其他服务"].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN-u-co-pinyin'));
 const BIZ_DEMO_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=720&q=70';
 const BIZ_FIELDS = 'id,owner_id,source,claimed_at,name,category,categories,description,show_address,neighborhood,phone,website,cover_url,views,created_at,lat,lon,linli_business_faves(user_id)';
+const bizFields = () => BIZ_FIELDS + (state.social ? ',photo_urls' : '');
 function bizShell(inner, opts = {}) {
   document.body.classList.add('is-onboard');
   const n = opts.steps || 0, cur = opts.step || 0;
@@ -2022,22 +2066,22 @@ function renderBizNew(step) {
   };
 }
 function bizThumb(b) {
-  return b.cover_url ? `<img src="${esc(b.cover_url)}" alt="" loading="lazy">` : `<span class="bt-ph">${esc(b.name.slice(0, 1))}</span>`;
+  return b.cover_url ? `<img src="${esc(thumb(b.cover_url))}" alt="" loading="lazy">` : `<span class="bt-ph">${esc(b.name.slice(0, 1))}</span>`;
 }
 function bizMini(b) {
   return `<a class="bmini" href="#/b/${b.id}">${bizThumb(b)}<div><b>${esc(b.name)}</b><span>${esc(b.category || '')}${b.neighborhood ? ' · ' + esc(areaName(b.neighborhood)) : ''}</span>
     <span>${icon('heart', 's')} ${b.linli_business_faves?.length || 0} 位邻居收藏</span></div></a>`;
 }
 async function bizStrip() {
-  const { data } = await sb.from('linli_businesses').select(BIZ_FIELDS).not('owner_id', 'is', null).order('created_at', { ascending: false }).limit(12);
+  const { data } = await sb.from('linli_businesses').select(bizFields()).not('owner_id', 'is', null).order('created_at', { ascending: false }).limit(12);
   const list = data || [];
-  if (list.length < 12) { const { data: more } = await sb.from('linli_businesses').select(BIZ_FIELDS).is('owner_id', null).not('cover_url', 'is', null).limit(12 - list.length); list.push(...(more || [])); }
+  if (list.length < 12) { const { data: more } = await sb.from('linli_businesses').select(bizFields()).is('owner_id', null).not('cover_url', 'is', null).limit(12 - list.length); list.push(...(more || [])); }
   return `<div class="card bstrip"><div class="bs-head"><b>本地商家</b><a class="btn small ghost" href="#/biz/claim">${icon('plus', 's')}创建商家页面</a></div>
     ${list.length ? `<div class="bs-row">${list.map(bizMini).join('')}</div>` : '<p class="muted small" style="margin:4px 0 0">还没有商家页面，有生意的邻居快来创建第一个吧！</p>'}</div>`;
 }
 async function renderBizEdit(id) {
   const v = $('#view');
-  const { data: b } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
+  const { data: b } = await sb.from('linli_businesses').select(bizFields()).eq('id', id).maybeSingle();
   if (!b || b.owner_id !== meId()) { v.innerHTML = '<div class="card empty">只有店主才能编辑这个商家页面</div>'; return; }
   b.address = (await sb.rpc('linli_biz_address', { bid: b.id })).data || '';
   let file = null;
@@ -2052,12 +2096,15 @@ async function renderBizEdit(id) {
     <div class="field"><label>网站或微信号</label><input id="eWeb" maxlength="200" value="${esc(b.website || '')}"></div>
     <div class="field"><label>简介</label><textarea id="eDesc" maxlength="2000">${esc(b.description || '')}</textarea></div>
     <div class="field"><label>封面照片</label><label class="bz-photo" id="ePhotoBox">${b.cover_url ? `<img src="${esc(b.cover_url)}" alt="">` : `${icon('photo')}<span>上传封面照片</span>`}<input type="file" id="ePhoto" accept="image/*" hidden></label></div>
+    ${state.social ? '<div class="field"><label>更多照片（最多 9 张）</label><p class="muted small" style="margin:0 0 6px">店面、菜品、环境、价目表都可以，邻居会更放心。</p><div class="cp-pics" id="eMore"></div></div>' : ''}
     <div class="row"><button class="btn" id="eSave">保存</button><a class="btn ghost" href="#/b/${b.id}">取消</a></div></div>`;
   bindAreaPicker($('#view'));
   let cats = [...(b.categories || [])];
   const drawCats = () => { $('#eCats').innerHTML = cats.map((c, i) => `<button type="button" class="tchip on" data-i="${i}">${esc(c)} ✕</button>`).join(''); $('#eCats').querySelectorAll('button').forEach((x) => x.onclick = () => { cats.splice(+x.dataset.i, 1); drawCats(); }); };
   drawCats();
   $('#eAdd').onchange = (e) => { const c = e.target.value; e.target.value = ''; if (!c || cats.includes(c)) return; if (cats.length >= 10) return toast('最多选择 10 个类别'); cats.push(c); drawCats(); };
+  const shots = [...(b.photo_urls || [])];
+  if ($('#eMore')) photoGrid($('#eMore'), shots, 9, '加照片');
   $('#ePhoto').onchange = (e) => { file = e.target.files[0] || null; if (file) { $('#ePhotoBox').innerHTML = `<img src="${URL.createObjectURL(file)}" alt="">`; } };
   $('#eSave').onclick = async () => {
     const name = $('#eName').value.trim(); if (!name) return toast('请填写商家名称');
@@ -2066,18 +2113,20 @@ async function renderBizEdit(id) {
       if (!cats.length) { btn.disabled = false; return toast('至少选择 1 个类别'); }
       const row = { name, category: cats[0], categories: cats, phone: $('#ePhone').value.trim() || null, address: $('#eAddr').value.trim() || null, neighborhood: areaValue('eHood') || null, website: $('#eWeb').value.trim() || null, description: $('#eDesc').value.trim() || null };
       if (file) row.cover_url = await uploadImage(file, 1600);
+      if (state.social) { row.photo_urls = []; for (let i = 0; i < shots.length; i++) { btn.textContent = T(`照片 ${i + 1}/${shots.length}`); if (typeof shots[i] !== 'string') shots[i] = await uploadImage(shots[i]); row.photo_urls.push(shots[i]); } }
+      if (!row.cover_url && !b.cover_url && row.photo_urls?.length) row.cover_url = row.photo_urls[0]; // 没放封面就用第一张
       if (row.address && (row.address !== b.address || !hasPos(b))) { try { const g = (await lookupOnce(row.address, 1))[0]; if (g) { row.lat = +g.lat; row.lon = +g.lon; } } catch { /* 查不到就不更新地图位置 */ } }
       if (!row.address) { row.lat = null; row.lon = null; }
       const { error } = await sb.from('linli_businesses').update(row).eq('id', id);
       if (error) throw error;
       toast('已保存'); redirect(`/b/${id}`);
-    } catch (e) { toast(zhError(e)); btn.disabled = false; }
+    } catch (e) { toast(zhError(e)); btn.disabled = false; btn.textContent = T('保存'); }
   };
 }
 async function renderBiz(id) {
   const v = $('#view');
   if (!v.querySelector(`[data-biz="${id}"]`)) v.innerHTML = skeleton('row', 4);
-  const { data: b, error } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
+  const { data: b, error } = await sb.from('linli_businesses').select(bizFields()).eq('id', id).maybeSingle();
   if (error) return loadFailed(error);
   if (!b) { v.innerHTML = emptyHTML('找不到这个商家', '可能已经关掉了页面。', '<a class="btn small" href="#/c/商家推荐">看其他好店</a>'); return; }
   sb.rpc('linli_biz_view', { bid: id });
@@ -2088,6 +2137,8 @@ async function renderBiz(id) {
   const faved = !!b.linli_business_faves?.some((f) => f.user_id === meId());
   const faves = b.linli_business_faves?.length || 0;
   const { data: recs, count: mentions } = await sb.from('linli_posts').select(POST_FIELDS, { count: 'exact' }).eq('business_id', id).order('created_at', { ascending: false }).limit(30);
+  // 店主放的照片在前，邻居推荐时拍的在后
+  const shots = [...(b.photo_urls || []).map((u) => ({ u })), ...(recs || []).filter((p) => !isBlocked(p.user_id) && p.user_id !== b.owner_id).flatMap((p) => (p.image_urls || []).map((u) => ({ u, by: p.linli_profiles?.nickname || '邻居' })))].slice(0, 18);
   const web = b.website ? (/^https?:\/\//.test(b.website) ? `<a href="${esc(b.website)}" target="_blank" rel="noopener">${esc(b.website)}</a>` : esc(b.website)) : '';
   v.innerHTML = `${mine ? `<div class="card bdash"><div class="ba-hi">${icon('store', 's')} 你好，${esc(b.name)}</div><b>你的口碑</b>
       <div class="ba-stats"><div><b>${faves}</b><span>收藏</span></div><div><b>${mentions || 0}</b><span>提及</span></div><div><b>${b.views + 1}</b><span>浏览</span></div></div>
@@ -2107,6 +2158,7 @@ async function renderBiz(id) {
         ${unclaimed ? '' : `<button id="bpMsg">${icon('chat')}私信</button>`}
         <button class="fave ${faved ? 'on' : ''}" id="bpFave" aria-pressed="${faved}">${icon('bookmark')}${faved ? '已收藏' : '收藏'}${faves ? ` ${faves}` : ''}</button>
         <button id="bpShare">${icon('share')}分享</button></div>
+      ${shots.length ? `<section class="bp-pics" aria-label="照片"><div class="strip" tabindex="0" aria-label="${shots.length} 张照片，左右滑动">${shots.map((x, i) => `<button class="pic" data-shot="${i}" aria-label="看第 ${i + 1} 张照片" style="aspect-ratio:${clamp(imgRatio(x.u, 1), 0.8, 1.4).toFixed(3)}"><img src="${esc(thumb(x.u))}" alt="" loading="lazy" decoding="async">${x.by ? `<span>${esc(x.by)} 拍的</span>` : ''}</button>`).join('')}</div></section>` : ''}
       <div class="bp-info">
         ${b.description ? `<p class="bp-desc">${esc(b.description)}</p>` : ''}
         ${hasPos(b) ? `<div class="bp-map" id="bpMap"></div>${exact(b) ? '' : '<div class="muted small">地图上显示的是大概位置</div>'}` : ''}
@@ -2119,8 +2171,9 @@ async function renderBiz(id) {
         ${state.isAdmin && !mine ? '<div><button class="btn small danger" id="bpDel">删除这个商家页面（管理员）</button></div>' : ''}</div></div>
     <div class="bp-recs-head"><h2 class="page-title" style="margin:0">邻居的推荐 <span class="muted">${mentions || 0}</span></h2>
       ${!mine ? `<a class="btn small" href="#/new" id="bpRec">推荐这家店</a>` : ''}</div>
-    <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : emptyHTML('还没有邻居推荐', mine ? '把页面分享给老顾客，请他们来写第一条。' : '去过的话，来写第一条吧。')}</div>`;
+    <div id="list">${recs?.length ? recs.map((p) => postCard(p, false)).join('') : emptyHTML('还没有邻居推荐', mine ? '把页面分享给老顾客，请他们来写第一条。' : '去过的话，写一句、拍张照片，对邻居很有帮助。')}</div>`;
   if (recs?.length) bindPosts($('#list'), recs);
+  v.querySelectorAll('[data-shot]').forEach((x) => x.onclick = () => openViewer(shots.map((y) => y.u), +x.dataset.shot));
   if ($('#bpMap')) bizMiniMap($('#bpMap'), b, esc).catch(() => { $('#bpMap').remove(); });
   const rec = $('#bpRec'); if (rec) rec.onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name })); };
   if ($('#bpMsg')) $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
@@ -2149,7 +2202,7 @@ async function myBusinesses() {
   return state.myBiz;
 }
 async function bizAdminChrome(id, active) {
-  const { data: b, error } = await sb.from('linli_businesses').select(BIZ_FIELDS).eq('id', id).maybeSingle();
+  const { data: b, error } = await sb.from('linli_businesses').select(bizFields()).eq('id', id).maybeSingle();
   if (error) { loadFailed(error); return null; }
   if (!b || b.owner_id !== meId()) { $('#view').innerHTML = '<div class="card empty">只有店主才能进入商家后台</div>'; return null; }
   const items = [['dash', '数据概览', 'chart', `/ba/${id}`], ['ads', '广告', 'mega', `/ba/${id}/ads`], ['feed', '动态', 'news', `/ba/${id}/feed`], ['page', '商家页面', 'store', `/b/${id}`]];
@@ -2296,7 +2349,7 @@ const saveBtn = (id) => `<button class="act save ${state.saved.has(id) ? 'on' : 
 const tileRatio = (p) => (p.image_urls?.[0] ? clamp(imgRatio(p.image_urls[0], 0.86), 0.72, 1.34) : 1.12);
 function marketCard(p) {
   const img = p.image_urls?.[0], disc = p.orig_price != null && p.price != null && +p.orig_price > +p.price, trade = p.category === '二手';
-  return `<article class="mcard ${p.sold ? 'sold' : ''}" data-id="${p.id}"><a href="#/post/${p.id}"><div class="mimg ${img ? '' : 'txt ' + tint(p.market_cat || p.title)}" style="aspect-ratio:${tileRatio(p).toFixed(3)}">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async">` : `<small>${esc(p.market_cat || (trade ? '闲置' : '好店'))}</small><b>${esc(p.title)}</b>`}
+  return `<article class="mcard ${p.sold ? 'sold' : ''}" data-id="${p.id}"><a href="#/post/${p.id}"><div class="mimg ${img ? '' : 'txt ' + tint(p.market_cat || p.title)}" style="aspect-ratio:${tileRatio(p).toFixed(3)}">${img ? `<img src="${esc(thumb(img))}" alt="" loading="lazy" decoding="async">` : `<small>${esc(p.market_cat || (trade ? '闲置' : '好店'))}</small><b>${esc(p.title)}</b>`}
       ${p.sold ? `<em class="msold">${soldWord(p)}</em>` : trade && isFree(p) ? '<em class="mfree">免费</em>' : disc ? `<em class="moff">省 ${money(+p.orig_price - +p.price)}</em>` : ''}</div>
     ${img ? `<h3 class="mtitle">${esc(p.title)}</h3>` : ''}${trade ? '' : `<p class="msum">${esc(plain(p.content).slice(0, 46))}</p>`}</a>
     <div class="mfoot">${trade ? `<b class="mprice ${isFree(p) ? 'free' : ''}">${priceWord(p)}</b>` : ''}<span class="p-meta">${esc(areaName(p.neighborhood))} · ${timeAgo(p.created_at)}</span>${saveBtn(p.id)}</div></article>`;
@@ -2378,7 +2431,7 @@ function shopHTML(b) {
   const on = b.linli_business_faves?.some((f) => f.user_id === meId()), n = b.linli_business_faves?.length || 0, cat = b.categories?.[0] || b.category || '';
   const btn = `<button class="act fave ${on ? 'on' : ''}" data-fave="${b.id}" aria-label="收藏" aria-pressed="${!!on}">${icon('bookmark')}</button>`;
   const rec = b.linli_posts?.[0]?.count || 0, info = [esc(cat), esc(areaName(b.neighborhood)), awayText(b)].filter(Boolean).join(' · ') + (n || rec ? `<br>${[rec && `${rec} 位邻居推荐`, n && `${n} 人收藏`].filter(Boolean).join(' · ')}` : '');
-  return b.cover_url ? `<div class="shop pic"><a href="#/b/${b.id}"><span class="s-img"><img src="${esc(b.cover_url)}" alt="" loading="lazy" decoding="async"></span><b>${esc(b.name)}</b><small>${info}</small></a>${btn}</div>`
+  return b.cover_url ? `<div class="shop pic"><a href="#/b/${b.id}"><span class="s-img"><img src="${esc(thumb(b.cover_url))}" alt="" loading="lazy" decoding="async"></span><b>${esc(b.name)}</b><small>${info}</small></a>${btn}</div>`
     : `<div class="shop"><a href="#/b/${b.id}"><span class="s-ic">${icon(bizIcon(b))}</span><span class="s-tx"><b>${esc(b.name)}</b><small>${info}</small></span></a>${btn}</div>`;
 }
 function drawShops(body, items) {
@@ -2398,7 +2451,7 @@ const MAP_FIELDS = 'id,name,category,categories,neighborhood,lat,lon,owner_id,sh
 async function nearShops() {
   let l = [];
   for (const d of [0.004, 0.015, 0.06, 0.25, 1]) {
-    const { data, error } = await bizQ(BIZ_FIELDS + ',linli_posts(count)', {}, '').gte('lat', favesMe.lat - d).lte('lat', favesMe.lat + d).gte('lon', favesMe.lon - d * 1.4).lte('lon', favesMe.lon + d * 1.4).limit(1000);
+    const { data, error } = await bizQ(bizFields() + ',linli_posts(count)', {}, '').gte('lat', favesMe.lat - d).lte('lat', favesMe.lat + d).gte('lon', favesMe.lon - d * 1.4).lte('lon', favesMe.lon + d * 1.4).limit(1000);
     if (error) throw error; l = data; if (l.length >= 40) break;
   }
   return { items: l.sort((a, b) => distKm(favesMe, a) - distKm(favesMe, b)).slice(0, 100), done: true };
@@ -2437,8 +2490,8 @@ async function renderFaves() {
     let q = postsQ().eq('category', '商家推荐'); if (va) q = q.in('neighborhood', metroOf(va));
     q.limit(6).then(({ data }) => { if (!recs.isConnected || !data?.length) return; recs.innerHTML = '<h2 class="sec-t">邻居推荐</h2><div></div>'; drawWaterfall(recs.lastElementChild, data, { items: data }); });
   }
-  const load = async (n) => (favesMe && favesFilter !== 'mine' ? nearShops() : favesFilter === 'mine' ? take(pageOf(sb.from('linli_businesses').select(BIZ_FIELDS).in('id', await mineIds()).order('id'), n))
-    : take(pageOf(bizQ(BIZ_FIELDS + ',linli_posts(count)').order('cover_url', { nullsFirst: false }).order('owner_id', { nullsFirst: false }).order('id'), n)));
+  const load = async (n) => (favesMe && favesFilter !== 'mine' ? nearShops() : favesFilter === 'mine' ? take(pageOf(sb.from('linli_businesses').select(bizFields()).in('id', await mineIds()).order('id'), n))
+    : take(pageOf(bizQ(bizFields() + ',linli_posts(count)').order('cover_url', { nullsFirst: false }).order('owner_id', { nullsFirst: false }).order('id'), n)));
   return pagedList($('#fRows'), `shop:${favesFilter}:${va}:${favesMe ? 'near' : ''}`, { load, draw: drawShops, sk: 'row', empty: (r) => {
     if (favesFilter === 'mine') r.innerHTML = emptyHTML('你还没有收藏好店', '看到喜欢的店，点一下收藏图标，下次好找。', '', 'saved');
     else if (favesMe) r.innerHTML = emptyHTML('附近没有找到这类店', '换个分类，或者关掉“我附近”看整个城市。');
@@ -2490,7 +2543,7 @@ function evTime(iso) {
 const goingHTML = (e) => { const on = e.linli_event_rsvps?.some((r) => r.user_id === meId()); return `<button class="btn small egoing ${on ? 'on' : 'ghost'}" data-id="${e.id}" aria-pressed="${!!on}">${on ? '已感兴趣' : '感兴趣'}</button>`; };
 function eventCard(e) {
   const d = new Date(e.starts_at), n = e.linli_event_rsvps?.length || 0, past = d < Date.now() - 3 * 36e5;
-  return `<article class="ecard" data-id="${e.id}">${e.image_url ? `<a href="#/e/${e.id}" class="eimg" tabindex="-1" aria-hidden="true"><img src="${esc(e.image_url)}" alt="" loading="lazy" decoding="async"></a>` : ''}
+  return `<article class="ecard" data-id="${e.id}">${e.image_url ? `<a href="#/e/${e.id}" class="eimg" tabindex="-1" aria-hidden="true"><img src="${esc(thumb(e.image_url))}" alt="" loading="lazy" decoding="async"></a>` : ''}
     <div class="e-in"><a class="e-date" href="#/e/${e.id}" tabindex="-1" aria-hidden="true"><b>${d.getDate()}</b><small>${d.getMonth() + 1}月</small></a>
     <a class="e-tx" href="#/e/${e.id}"><h3>${esc(e.title)}</h3><span>${evTime(e.starts_at)}</span><span>${esc([e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定')}</span></a></div>
     <div class="e-foot"><span class="p-meta">${esc(e.type || '活动')} · ${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span>${past ? '<span class="p-meta">已结束</span>' : goingHTML(e)}</div></article>`;
@@ -2644,7 +2697,7 @@ async function renderMessages(otherId) {
   const other = P[otherId] || {};
   const ctx = JSON.parse(sessionStorage.getItem('dmCtx') || 'null');
   let ctxHtml = '';
-  if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(p.image_urls[0])}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${Number(p.price) === 0 ? '免费' : money(p.price)}</span>` : ''}</div></a>`; }
+  if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(thumb(p.image_urls[0]))}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${Number(p.price) === 0 ? '免费' : money(p.price)}</span>` : ''}</div></a>`; }
   if (ctx?.business_id) { const { data: b } = await sb.from('linli_businesses').select('id,name').eq('id', ctx.business_id).maybeSingle(); if (b) ctxHtml = `<a class="chat-ctx" href="#/b/${b.id}">${icon('store')}<div><span class="muted small">联系商家</span><b>${esc(b.name)}</b></div></a>`; }
   $('#chatMain').innerHTML = `<header class="chat-head"><button type="button" class="iconbtn back-btn" data-back="/messages" aria-label="返回">${icon('left')}</button><a href="#/u/${otherId}">${avatar(other, otherId, 'sm')}</a>
       <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(areaName(other.neighborhood))}</span></div></header>
@@ -2684,9 +2737,9 @@ async function renderMessages(otherId) {
 
 // ================= 通知 =================
 // 消息页的分类：每一类只显示对应的通知，看过哪一类才算已读哪一类
-const NOTE_KIND = { comment: ['comment'], like: ['reaction', 'fave'], event: ['rsvp'] };
+const NOTE_KIND = { comment: ['comment', 'reply'], like: ['reaction', 'fave', 'comment_like', 'follow'], event: ['rsvp'] };
 const noteKind = (t) => Object.keys(NOTE_KIND).find((k) => NOTE_KIND[k].includes(t)) || 'system';
-const INBOX = [['dm', '私信', '/messages'], ['all', '全部通知', '/notifications'], ['comment', '评论与回复', '/notifications/comment'], ['like', '赞和收藏', '/notifications/like'], ['event', '活动', '/notifications/event'], ['system', '系统', '/notifications/system']];
+const INBOX = [['dm', '私信', '/messages'], ['all', '全部通知', '/notifications'], ['comment', '评论与回复', '/notifications/comment'], ['like', '赞和关注', '/notifications/like'], ['event', '活动', '/notifications/event'], ['system', '系统', '/notifications/system']];
 const inboxTabs = (on) => `<div class="tabs inbox-tabs" role="tablist">${INBOX.map(([k, l, p]) => `<a role="tab" href="#${p}" data-k="${k}" aria-selected="${k === on}" class="${k === on ? 'on' : ''}">${l}<i hidden></i></a>`).join('')}</div>`;
 function drawInboxCounts() {
   const c = state.unread; if (!c) return;
@@ -2701,7 +2754,7 @@ async function renderNotifications(kind = 'all') {
   const v = $('#view'), here = currentPath();
   v.innerHTML = inboxTabs(kind) + '<div id="nList">' + skeleton('row', 6) + '</div>'; drawInboxCounts();
   { const t = v.querySelector('.tabs'), a = t.querySelector('.on'); if (a) t.scrollLeft = a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2; }
-  const { data: all, error } = await sb.from('linli_notifications').select('id,type,read_at,created_at,post_id,business_id,event_id,group_id,actor:linli_profiles!linli_notifications_actor_id_fkey(id,nickname,avatar_url),linli_posts(title),linli_businesses(name),linli_events(title),linli_groups(name)')
+  const { data: all, error } = await sb.from('linli_notifications').select('id,type,read_at,created_at,post_id,business_id,event_id,group_id,' + (state.social ? 'comment_id,linli_comments(content),' : '') + 'actor:linli_profiles!linli_notifications_actor_id_fkey(id,nickname,avatar_url),linli_posts(title),linli_businesses(name),linli_events(title),linli_groups(name)')
     .eq('user_id', meId()).order('created_at', { ascending: false }).limit(100);
   const box = $('#nList'); if (!box || currentPath() !== here) return;
   if (error) return loadFailed(error);
@@ -2709,6 +2762,9 @@ async function renderNotifications(kind = 'all') {
   const text = (n) => {
     const t = (s) => `「${esc((s || '').slice(0, 24))}」`;
     if (n.type === 'comment') return [`评论了你的帖子${t(n.linli_posts?.title)}`, `#/post/${n.post_id}`, 'comment'];
+    if (n.type === 'reply') return [`回复了你：${esc(plain(parseReply(n.linli_comments?.content).text).slice(0, 60))}`, `#/post/${n.post_id}`, 'comment'];
+    if (n.type === 'comment_like') return [`赞了你的评论${t(plain(parseReply(n.linli_comments?.content).text))}`, `#/post/${n.post_id}`, 'heart'];
+    if (n.type === 'follow') return ['关注了你', `#/u/${n.actor?.id}`, 'user'];
     if (n.type === 'reaction') return [`赞了你的帖子${t(n.linli_posts?.title)}`, `#/post/${n.post_id}`, 'heart'];
     if (n.type === 'fave') return [`收藏了你的商家${t(n.linli_businesses?.name)}`, `#/b/${n.business_id}`, 'store'];
     if (n.type === 'group_request') return [`申请加入你管理的小组${t(n.linli_groups?.name)}`, `#/g/${n.group_id}/manage`, 'groups'];
@@ -2718,11 +2774,12 @@ async function renderNotifications(kind = 'all') {
     if (n.type === 'rsvp') return [`对你的活动${t(n.linli_events?.title)}感兴趣`, `#/e/${n.event_id}`, 'events'];
     return ['给你发了私信', `#/messages/${n.actor?.id}`, 'chat'];
   };
-  const none = { all: ['暂时没有通知', '有人回复、点赞或收藏时，会在这里告诉你。'], comment: ['还没有评论', '发一条帖子，听听邻居怎么说。'], like: ['还没有赞和收藏', ''], event: ['还没有活动消息', '你发起的活动有人感兴趣时，会出现在这里。'], system: ['没有系统通知', '小组审批、商家认领的结果会出现在这里。'] }[kind] || ['暂时没有通知', ''];
+  const none = { all: ['暂时没有通知', '有人回复、点赞或收藏时，会在这里告诉你。'], comment: ['还没有评论', '发一条帖子，听听邻居怎么说。'], like: ['还没有赞、收藏和关注', ''], event: ['还没有活动消息', '你发起的活动有人感兴趣时，会出现在这里。'], system: ['没有系统通知', '小组审批、商家认领的结果会出现在这里。'] }[kind] || ['暂时没有通知', ''];
   box.innerHTML = data.length ? data.map((n) => { const [s, href, ic] = text(n);
-    return `<a class="notif ${n.read_at ? '' : 'new'}" href="${href}"><span class="nav-av">${avatar(n.actor, n.actor?.id, 'sm')}<i>${icon(ic, 's')}</i></span>
+    return `<a class="notif ${n.read_at ? '' : 'new'}" href="${href}" ${n.comment_id ? `data-cid="${n.comment_id}"` : ''}><span class="nav-av">${avatar(n.actor, n.actor?.id, 'sm')}<i>${icon(ic, 's')}</i></span>
       <div><p><b>${esc(n.actor?.nickname || (/^claim/.test(n.type) ? '邻里圈' : '邻居'))}</b> ${s}</p><span class="p-meta">${timeAgo(n.created_at)}</span></div></a>`; }).join('') + `<p class="list-end"><button class="plain small" id="nClear">清空${kind === 'all' ? '全部通知' : '这一类通知'}</button></p>`
     : emptyHTML(...none);
+  box.querySelectorAll('[data-cid]').forEach((a) => a.onclick = () => { state.focusC = +a.dataset.cid; });
   const unread = data.filter((n) => !n.read_at).map((n) => n.id);
   if (unread.length) { await sb.from('linli_notifications').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
   const c = $('#nClear'); if (c) c.onclick = async () => {
@@ -2888,7 +2945,7 @@ async function injectFeedAd(list) {
 // ================= 举报、屏蔽、管理后台 =================
 const REPORT_REASONS = ['垃圾广告或刷屏', '骚扰、辱骂或欺凌', '虚假或误导信息', '诈骗或可疑交易', '色情或暴力内容', '歧视或仇恨言论', '泄露他人隐私', '其他'];
 async function loadSafety() {
-  state.blocked = new Set(); state.isAdmin = false;
+  state.blocked = new Set(); state.follows = new Set(); state.isAdmin = false;
   if (!state.session) return;
   const [{ data: bl }, { data: adm }, { data: sv }] = await Promise.all([
     sb.from('linli_blocks').select('blocked_id').eq('blocker_id', meId()),
@@ -2898,16 +2955,53 @@ async function loadSafety() {
   state.saved = new Set((sv || []).map((x) => x.post_id));
   state.blocked = new Set((bl || []).map((x) => x.blocked_id));
   state.isAdmin = adm === true;
+  await settingsReady;
+  if (state.social && state.session) state.follows = new Set(((await sb.from('linli_follows').select('followed_id').eq('follower_id', meId()).order('id', { ascending: false }).limit(1000)).data || []).map((x) => x.followed_id));
+}
+const follows = (uid) => !!state.follows?.has(uid);
+async function setFollow(uid, on) {
+  if (!state.session) { askLogin('登录后就能关注邻居', { act: 'follow', id: uid }); return false; }
+  const { error } = on ? await sb.from('linli_follows').insert({ followed_id: uid }) : await sb.from('linli_follows').delete().eq('follower_id', meId()).eq('followed_id', uid);
+  if (error && error.code !== '23505') { toast(zhError(error)); return false; }
+  on ? state.follows.add(uid) : state.follows.delete(uid);
+  for (const k of lists.keys()) if (k.startsWith('home:follow')) lists.delete(k);
+  toast(on ? '已关注，首页选“关注”就能看到 TA 的新帖子' : '已取消关注'); return true;
+}
+const followBtn = (uid, cls = 'btn small') => `<button class="${cls} ${follows(uid) ? 'ghost' : ''}" data-follow="${uid}" aria-pressed="${follows(uid)}">${follows(uid) ? '已关注' : '关注'}</button>`;
+function bindFollow(root, after) {
+  root.querySelectorAll('[data-follow]').forEach((b) => b.onclick = async () => {
+    const uid = b.dataset.follow, on = !follows(uid); if (b.disabled) return; b.disabled = true;
+    const ok = await setFollow(uid, on); b.disabled = false; if (!ok) return;
+    b.classList.toggle('ghost', on); b.setAttribute('aria-pressed', on); b.textContent = T(on ? '已关注' : '关注'); after?.(uid, on);
+  });
+}
+const personRow = (p) => `<div class="pp-row"><a href="#/u/${p.id}">${avatar(p, p.id)}<span><b>${esc(p.nickname)}</b><small>${esc(areaName(p.neighborhood))}</small></span></a>${p.id === meId() ? '' : followBtn(p.id)}</div>`;
+// 我关注的邻居 / 关注我的邻居（只有自己看得到）
+async function renderFollowing(kind = 'following') {
+  if (!state.session) return needLogin();
+  if (!state.social) return redirect('/u/' + meId());
+  const v = $('#view'), here = currentPath(), mine = kind === 'following';
+  v.innerHTML = `<div class="tabs" role="tablist">${[['following', '我关注的'], ['followers', '关注我的']].map(([k, l]) => `<a role="tab" href="#/${k}" data-k="${k}" aria-selected="${k === kind}" class="${k === kind ? 'on' : ''}">${l}</a>`).join('')}</div><div id="ppl">${skeleton('row', 5)}</div>`;
+  v.querySelectorAll('.tabs a').forEach((a) => a.onclick = (e) => { e.preventDefault(); redirect('/' + a.dataset.k); });
+  const who = mine ? 'followed' : 'follower';
+  const { data, error } = await sb.from('linli_follows').select(`id,who:linli_profiles!linli_follows_${who}_id_fkey(id,nickname,avatar_url,neighborhood)`).eq(mine ? 'follower_id' : 'followed_id', meId()).order('id', { ascending: false }).limit(500);
+  if (currentPath() !== here) return; if (error) return loadFailed(error);
+  const l = data.map((x) => x.who).filter((x) => x && !isBlocked(x.id));
+  $('#ppl').innerHTML = (l.length ? l.map(personRow).join('') : mine ? emptyHTML('还没有关注邻居', '点开邻居的头像，再点“关注”，就能在首页看到 TA 的新帖子。', '<a class="btn small ghost" href="#/">去首页看看</a>') : emptyHTML('还没有人关注你', '多分享身边的事，邻居会慢慢认识你。', '<a class="btn small" href="#/new/life">分享生活</a>'))
+    + '<p class="list-end">关注名单只有你自己看得到</p>';
+  bindFollow($('#ppl'));
 }
 // 网站功能开关（管理后台 → 功能开关）。读不到时按“关闭”处理。
+// 新功能（评论互动、关注、商家相册）要等数据库升级后才显示：升级时会写入 social 这个开关
+let settled; const settingsReady = new Promise((r) => { settled = r; });
 async function loadSettings() {
   try {
     const { data } = await Promise.race([sb.from('linli_settings').select('key,value'), sleep(4000).then(() => ({ data: null }))]);
     const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-    state.watchOn = m.watch_enabled === true;
+    state.watchOn = m.watch_enabled === true; state.social = m.social === true;
     state.mapGoogle = m.map_google === true; state.gmapsKey = typeof m.google_maps_key === 'string' ? m.google_maps_key : '';
   } catch { state.watchOn = false; state.mapGoogle = false; }
-  setMapProvider({ google: state.mapGoogle, key: state.gmapsKey });
+  settled(); setMapProvider({ google: state.mapGoogle, key: state.gmapsKey });
 }
 const isBlocked = (uid) => !!state.blocked?.has(uid);
 function openReport(type, targetId, targetUser, snapshot) {
@@ -2939,7 +3033,7 @@ async function blockUser(uid, quiet) {
   if (!quiet && !confirm(T('屏蔽后，你将看不到 TA 的帖子和留言，TA 也不能再给你发私信。确定屏蔽吗？'))) return;
   const { error } = await sb.from('linli_blocks').upsert({ blocker_id: meId(), blocked_id: uid });
   if (error) return toast(zhError(error));
-  state.blocked.add(uid);
+  state.blocked.add(uid); state.follows?.delete(uid);
   toast(quiet ? '已举报并屏蔽' : '已屏蔽，可以在"设置 → 屏蔽名单"里取消');
   nav.back = false; lists.clear(); route();
 }
@@ -3346,6 +3440,7 @@ function paint(h, keep) {
   if (h === '/search') return renderSearch('');
   if (h === '/notifications' || h.startsWith('/notifications/')) return renderNotifications(INBOX.some(([k]) => k !== 'dm' && k === h.slice(15)) ? h.slice(15) : 'all');
   if (h === '/blocked') return renderBlocked();
+  if (h === '/following' || h === '/followers') return renderFollowing(h.slice(1));
   if (h === '/forgot') return renderForgot();
   if (h === '/reset') return renderReset();
   if (h === '/admin/watch') return renderWatchPage(h);

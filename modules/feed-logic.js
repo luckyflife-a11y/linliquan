@@ -22,21 +22,22 @@ export function blendHome(posts, { now = Date.now(), topics = [], topicCat = {} 
 export const hotScore = (p) => (p.linli_reactions?.length || 0) + 2 * (p.linli_comments?.[0]?.count || 0);
 export const byHot = (a, b) => hotScore(b) - hotScore(a) || at(b) - at(a);
 
-// 数据库还没有“回复哪条评论”的字段，所以用文字开头的“回复 @昵称：”来表示
+// 早期的回复没有记下“回复哪一条”，用文字开头的“回复 @昵称：”来表示。新的回复用 parent_id
 const REPLY = /^(?:回复|回覆)\s?@([^：:\n]{1,20})[：:]\s*/;
 export function parseReply(content) {
   const m = String(content || '').match(REPLY);
   return m ? { to: m[1].trim(), text: content.slice(m[0].length) } : { to: '', text: String(content || '') };
 }
 export const replyPrefix = (nickname) => `回复 @${String(nickname || '邻居').replace(/[：:\n]/g, ' ').slice(0, 20)}：`;
-// list 按时间从早到晚。回复放到“这个昵称最近一条评论”所在的那一串下面；找不到就当普通评论显示
+// list 按时间从早到晚。有 parent_id 的放到那一串下面；老的回复按昵称找最近一条；找不到就当普通评论显示
 export function threadComments(list, nameOf = (c) => c.linli_profiles?.nickname || '邻居') {
-  const roots = [], lastRoot = new Map();
+  const roots = [], lastRoot = new Map(), byId = new Map();
   for (const c of list) {
-    const { to, text } = parseReply(c.content), root = to && lastRoot.get(to);
-    const node = { c, to, text };
+    const old = parseReply(c.content), up = c.parent_id && byId.get(c.parent_id);
+    const root = up ? up.root : old.to && lastRoot.get(old.to);
+    const node = { c, to: up ? nameOf(up.node.c) : old.to, text: old.text };
     if (root) root.replies.push(node); else roots.push(Object.assign(node, { replies: [] }));
-    lastRoot.set(nameOf(c), root || node);
+    byId.set(c.id, { node, root: root || node }); lastRoot.set(nameOf(c), root || node);
   }
   return roots;
 }
@@ -56,9 +57,11 @@ export function titleRepeats(title, content) {
 
 // 新上传的图片把宽高写在文件名里（…_1200x900.jpg），页面能提前留好位置，不会跳动
 export function imgRatio(url, fallback = 0) {
-  const m = String(url || '').match(/_(\d{2,5})x(\d{2,5})\.(?:jpe?g|gif|png|webp)(?:$|[?#])/i);
+  const m = String(url || '').match(/_(\d{2,5})x(\d{2,5})(?:_s)?\.(?:jpe?g|gif|png|webp)(?:$|[?#])/i);
   return m && +m[2] ? +m[1] / +m[2] : fallback;
 }
+// 名字以 _s.jpg 结尾的照片，旁边另存了一张小图，列表里用小图
+export const thumb = (url) => String(url || '').replace(/_s\.jpg$/, '_s.sm.jpg');
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
 // 瀑布流：下一张卡片放进目前最矮的一列。heights 会被更新，方便继续加载时接着排

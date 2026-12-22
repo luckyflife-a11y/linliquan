@@ -22,7 +22,8 @@ for _ in $(seq 60); do sql -U postgres -d postgres -c 'select id, email from aut
 { cat tests/backend/base.sql supabase/migrations/20261215_linli_settings.sql supabase/migrations/20261217_group_admin.sql supabase/migrations/20261217_biz_claims.sql
   cat supabase/migrations/20261222_report_group.sql
   # 官方发帖账号是正式网站的，测试环境里没有
-  sed '/^insert into public.linli_bot_profiles/,/;$/d' supabase/migrations/20261218_post_drafts.sql; } | sql -U postgres -d postgres
+  sed '/^insert into public.linli_bot_profiles/,/;$/d' supabase/migrations/20261218_post_drafts.sql
+  [ -n "${OLD_DB:-}" ] || cat supabase/migrations/20261223_social.sql; } | sql -U postgres -d postgres
 sql -U postgres -d postgres <<'S'
 insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types) values ('linli-images','linli-images',true,5242880,'{image/jpeg,image/png,image/webp,image/gif}');
 create policy "upload own" on storage.objects for insert to authenticated with check (bucket_id = 'linli-images' and (storage.foldername(name))[1] = (select auth.uid())::text);

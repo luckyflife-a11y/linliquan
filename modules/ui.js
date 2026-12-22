@@ -1,4 +1,5 @@
 // 通用界面零件：底部弹层、看大图、顶栏随滚动收起、占位骨架。不依赖业务数据。
+import { thumb } from './feed-logic.js?v=90';
 const ICON_X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // ---------- 底部弹层（手机从下面滑出，电脑居中） ----------
@@ -55,7 +56,10 @@ export function openViewer(urls, start = 0) {
   v.className = 'viewer'; v.tabIndex = -1;
   v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', '查看图片');
   const track = document.createElement('div'); track.className = 'vw-track';
-  urls.forEach((u) => { const d = document.createElement('div'), i = new Image(); i.src = u; i.alt = ''; d.append(i); track.append(d); });
+  urls.forEach((u, k) => { const d = document.createElement('div'), i = new Image(); i.alt = '';
+    if (Math.abs(k - start) > 1) i.loading = 'lazy'; // 旁边的先准备好，远的等滑到再加载
+    const s = thumb(u); if (s !== u) { d.style.backgroundImage = `url("${encodeURI(decodeURI(s))}")`; i.onload = () => { d.style.backgroundImage = ''; }; } // 大图没到之前先显示小图
+    i.src = u; d.append(i); track.append(d); });
   v.innerHTML = `<button class="vw-x" type="button" aria-label="关闭">${ICON_X}</button><span class="vw-n"></span>`;
   v.prepend(track); document.body.append(v);
   document.documentElement.classList.add('sheet-open');

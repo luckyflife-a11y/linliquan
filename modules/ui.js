@@ -3,6 +3,8 @@ const ICON_X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M
 
 // ---------- 底部弹层（手机从下面滑出，电脑居中） ----------
 const open = [];
+let opened = () => {};
+export const onOverlay = (f) => { opened = f; }; // 弹层或大图打开时通知一声（用来接手机的返回键）
 export function openSheet(html, { label = '', cls = '', onClose } = {}) {
   const opener = document.activeElement;
   const m = document.createElement('div');
@@ -41,10 +43,10 @@ export function openSheet(html, { label = '', cls = '', onClose } = {}) {
   box.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = Math.max(0, e.touches[0].clientY - y0); box.style.transition = 'none'; box.style.transform = `translateY(${dy}px)`; }, { passive: true });
   box.addEventListener('touchend', () => { if (y0 == null) return; box.style.transition = ''; box.style.transform = ''; if (dy > 90) close('x'); y0 = null; });
   requestAnimationFrame(() => m.classList.add('in'));
-  box.focus({ preventScroll: true });
+  box.focus({ preventScroll: true }); opened();
   return { el: box, close };
 }
-export const closeSheets = () => [...open].forEach((c) => c('route'));
+export const closeSheets = (why = 'route') => [...open].forEach((c) => c(why));
 
 // ---------- 全屏看图：左右滑动，点一下或按 Esc 关闭 ----------
 export function openViewer(urls, start = 0) {
@@ -68,7 +70,7 @@ export function openViewer(urls, start = 0) {
     if (e.key === 'Escape') close();
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.clientWidth, behavior: 'smooth' });
   };
-  v.focus({ preventScroll: true });
+  v.focus({ preventScroll: true }); opened();
 }
 
 // ---------- 往下滑收起顶栏，往上滑马上回来 ----------

@@ -2,13 +2,10 @@
 // 运行：tests/backend/up.sh && node tests/backend/p0.mjs      （ROOT=旧版本目录 可以对比修改前）
 import { gateway, mailbox, mails, net, PASS } from './gateway.mjs';
 import { seed } from './seed.mjs';
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { ok, run } from './runner.mjs';
 import { phone, close, at, go, text, login } from './browser.mjs';
 const ROOT = process.env.ROOT || new URL('../../', import.meta.url).pathname.replace(/\/$/, '');
 await mailbox(); await gateway(ROOT); if (!process.env.NOSEED) await seed();
-let pass = 0; const bad = [], only = process.argv[2];
-const cur = new AsyncLocalStorage(); // 分清是哪一项测试没过
-const ok = (c, m) => { if (c) pass++; else { bad.push(m); const t = cur.getStore(); if (t) t.bad++; console.log('  ✕ ' + m); } };
 const tag = Date.now().toString(36);
 const topOf = (p, id) => p.evaluate((x) => Math.round(document.querySelector(`article.post[data-id="${x}"]`)?.getBoundingClientRect().top ?? 9999), id);
 // 滑到第三屏左右，点开一条帖子，返回后应该还在原来的位置
@@ -42,7 +39,7 @@ const T = {
   async '开着弹窗、看着大图时返回'() {
     const p = await phone(); await login(p, 'lin'); await go(p, '#/'); const { from } = await openFrom(p);
     await p.click('article.full .more'); await p.waitForTimeout(300); await p.locator('.sheet-menu button', { hasText: '举报' }).click(); await p.waitForTimeout(300); ok(await p.locator('.rmodal').count() === 1, '举报窗口打开');
-    await p.goBack(); await p.waitForTimeout(800); await free(p, '开着举报窗口返回'); ok(await at(p) === '#/' && Math.abs(await topOf(p, from.id) - from.top) < 40, '开着举报窗口返回：回到列表');
+    await p.goBack(); await p.waitForTimeout(500); await free(p, '开着举报窗口返回'); ok(/^#\/post\//.test(await at(p)) && await p.locator('.rmodal').count() === 0, '按手机返回键：先关掉举报窗口'); await p.goBack(); await p.waitForTimeout(900); ok(await at(p) === '#/' && Math.abs(await topOf(p, from.id) - from.top) < 40, '开着举报窗口返回：回到列表');
   },
   async '连续看多条、前进后退'() {
     const p = await phone(); const a = await openFrom(p); await go(p, '#/u/x', 300); await p.goBack(); await p.waitForTimeout(500); ok(await at(p) === '#/post/' + a.id, '后退一步到帖子'); await backTo(p, '#/', a.from, '后退两步'); await p.goForward(); await p.waitForTimeout(500); ok(await at(p) === '#/post/' + a.id, '前进'); await backTo(p, '#/', a.from, '前进后再返回');
@@ -98,9 +95,5 @@ const T = {
     }
   },
 };
-const list = Object.entries(T).filter(([n]) => !only || n.includes(only)), slow = (n) => /网络|发布页/.test(n); // 会改网络状态、会改首页内容的，放最后单独跑
-const run = ([n, f]) => cur.run({ bad: 0 }, async () => { const s = Date.now(); try { await f(); } catch (e) { ok(false, n + ' 中断：' + e.message.split('\n')[0]); } console.log(cur.getStore().bad ? '✕' : '✓', n, Date.now() - s + 'ms'); });
-const alone = list.filter(([n]) => slow(n)), queue = list.filter(([n]) => !slow(n)).sort(([a], [b]) => /注册|登录页|退出|连续/.test(b) - /注册|登录页|退出|连续/.test(a));
-await Promise.all([1, 2, 3, 4, 5].map(async () => { while (queue.length) await run(queue.shift()); }));
-for (const x of alone) await run(x);
-await close(); console.log(`\n通过 ${pass}，失败 ${bad.length}`); process.exit(bad.length ? 1 : 0);
+const code = await run(T, { alone: /网络|发布页/, first: /注册|登录页|退出|连续/ }); // 会改网络状态、会改首页内容的，单独跑
+await close(); process.exit(code);

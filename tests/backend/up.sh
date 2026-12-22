@@ -20,6 +20,7 @@ docker run -d --name llt-storage --network llt -p 127.0.0.1:55000:5000 -e ANON_K
   -e FILE_SIZE_LIMIT=52428800 -e STORAGE_BACKEND=file -e FILE_STORAGE_BACKEND_PATH=/tmp/storage -e TENANT_ID=t -e REGION=x -e GLOBAL_S3_BUCKET=x -e ENABLE_IMAGE_TRANSFORMATION=false supabase/storage-api:v1.33.0 >/dev/null
 for _ in $(seq 60); do sql -U postgres -d postgres -c 'select id, email from auth.identities limit 1; select id, public from storage.buckets limit 1; select name, bucket_id from storage.objects limit 1' >/dev/null 2>&1 && break; sleep 1; done
 { cat tests/backend/base.sql supabase/migrations/20261215_linli_settings.sql supabase/migrations/20261217_group_admin.sql supabase/migrations/20261217_biz_claims.sql
+  cat supabase/migrations/20261222_report_group.sql
   # 官方发帖账号是正式网站的，测试环境里没有
   sed '/^insert into public.linli_bot_profiles/,/;$/d' supabase/migrations/20261218_post_drafts.sql; } | sql -U postgres -d postgres
 sql -U postgres -d postgres <<'S'

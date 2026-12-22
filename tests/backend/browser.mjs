@@ -3,7 +3,7 @@ import { chromium, webkit } from 'playwright-core';
 import { readFileSync } from 'node:fs';
 const NM = process.env.NODE_MODULES || new URL('../../node_modules', import.meta.url).pathname;
 let br;
-export async function phone({ width = 390, height = 844, base = 'http://127.0.0.1:8150/', hash = '#/', init, go = true, desktop = width > 800, state } = {}) {
+export async function phone({ width = 390, height = 844, base = `http://127.0.0.1:${process.env.PORT || 8150}/`, hash = '#/', init, go = true, desktop = width > 800, state } = {}) {
   br ||= process.env.ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await br.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: !desktop, isMobile: !desktop, locale: 'zh-CN', timezoneId: 'America/Toronto', storageState: state });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());

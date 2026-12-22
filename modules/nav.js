@@ -41,6 +41,7 @@ export function trackNav(h, keep) {
 }
 // 换成另一页，不留下当前这一条记录（登录后跳转、发布后看帖子）
 export function redirect(path) {
+  if (history.state?.ov) { addEventListener('popstate', () => redirect(path), { once: true }); skip = true; return history.back(); } // 先退掉弹窗那一步
   const prev = s.list[s.at - 1];
   if (started && prev && !s.list[s.at]?.root && prev.path === safe(path)) return history.back(); // 上一页就是它：直接退回去，免得按返回时看到两遍
   replacing = started;
@@ -74,6 +75,19 @@ function settle(r) {
   };
   requestAnimationFrame(step);
 }
+// 弹窗、大图也算一步：按手机的返回键先关弹窗，不会离开这一页
+let wasOv = !!history.state?.ov, skip = false, closeAll = () => {}, isOpen = () => false;
+export function bindOverlay(opened, close) { isOpen = opened; closeAll = close; }
+export function pushOverlay() {
+  if (!history.state?.ov) history.pushState({ ...history.state, ov: 1 }, '');
+  wasOv = true;
+}
+addEventListener('popstate', () => {
+  const was = wasOv; wasOv = !!history.state?.ov;
+  if (skip) { skip = false; return; }
+  if (!was || wasOv || history.state?.n !== s.at) return;
+  if (isOpen()) closeAll(); else history.back(); // 弹窗早就关了，这一步是空的，接着退
+});
 // 本站里的上一页（没有就是首页）
 export const prevPath = () => (s.list[s.at]?.root ? '/' : s.list[s.at - 1]?.path || '/');
 addEventListener('pagehide', () => { if (started) { remember(); save(); } });

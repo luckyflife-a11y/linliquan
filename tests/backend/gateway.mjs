@@ -7,6 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 
+const PORT = +process.env.PORT || 8150;
+export const BASE = `http://127.0.0.1:${PORT}`;
 const SECRET = 'local-test-only-secret-with-at-least-32-chars';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 function jwt(role) {
@@ -49,7 +51,7 @@ export function mailbox(port = 52525) {
 // ---------- 网页 + 接口 ----------
 export const net = { delay: 0, fail: null, log: [] }; // 模拟慢网络、断网
 const UP = { auth: 59999, rest: 53000, storage: 55000 };
-export function gateway(root, port = 8150) {
+export function gateway(root, port = PORT) {
   return new Promise((ok) => {
     const server = createServer((q, r) => {
       const m = q.url.match(/^\/(auth|rest|storage)\/v1(\/.*)?$/);
@@ -87,7 +89,7 @@ export function sql(q) {
 }
 export const PASS = 'test-pass-123';
 // 建一个已经验证过邮箱的测试账号
-export async function user(name, { city = 'Guelph', nick = name } = {}, port = 8150) {
+export async function user(name, { city = 'Guelph', nick = name } = {}, port = PORT) {
   const res = await fetch(`http://127.0.0.1:${port}/auth/v1/admin/users`, { method: 'POST', headers: { authorization: 'Bearer ' + SERVICE, 'content-type': 'application/json' }, body: JSON.stringify({ email: `${name}@example.com`, password: PASS, email_confirm: true }) });
   const u = await res.json();
   if (!u.id) throw new Error('建测试账号失败 ' + JSON.stringify(u));

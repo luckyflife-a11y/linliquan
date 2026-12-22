@@ -30,7 +30,9 @@ export function trackNav(h, keep) {
     if (known) { s.at = n; if (s.list[n]?.path === h) { nav.back = true; nav.restore = s.list[n]; } else s.list[n] = { path: h, root: !s.list[n - 1] }; }
     else { s.at++; s.list.length = s.at; s.list.push({ path: h, root: true }); mark(); } // root = 从外面直接进来的，前面没有本站的页面
   } else {
-    if (!replacing) remember();
+    // 前进、后退时，苹果的浏览器会先把页面滚回顶部再通知我们，所以用滑动时记下的位置
+    const jumped = known && n !== s.at;
+    if (!replacing && !(jumped && s.list[s.at]?.y != null)) remember();
     if (replacing) { s.list[s.at] = { path: h, root: s.list[s.at]?.root }; replacing = false; }
     else if (!known) { s.at++; s.list.length = s.at; s.list.push({ path: h }); mark(); }
     else if (n !== s.at) { nav.back = n < s.at; s.at = n; if (s.list[n]?.path === h) nav.restore = s.list[n]; else s.list[n] = { path: h, root: !s.list[n - 1] }; }
@@ -90,5 +92,7 @@ addEventListener('popstate', () => {
 });
 // 本站里的上一页（没有就是首页）
 export const prevPath = () => (s.list[s.at]?.root ? '/' : s.list[s.at - 1]?.path || '/');
+let resting = 0;
+addEventListener('scroll', () => { clearTimeout(resting); resting = setTimeout(() => { if (started && !replacing && history.state?.n === s.at && s.list[s.at]?.path === currentPath()) remember(); }, 120); }, { passive: true });
 addEventListener('pagehide', () => { if (started) { remember(); save(); } });
 document.addEventListener('visibilitychange', () => { if (started && document.hidden) { remember(); save(); } });

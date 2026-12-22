@@ -2158,7 +2158,7 @@ async function bizAdminChrome(id, active) {
     <a class="btn nav-post" href="#/new" id="baPost">发布</a></div>
     <div class="nav-foot"><a href="#/b/${id}/edit">设置</a><a href="#/rules">帮助中心</a><a href="#/">回到个人账号</a></div>`;
   // 手机上没有左边栏，栏目放在顶栏下面
-  const cats = $('#cats'); cats.innerHTML = items.map(([k, l, , p]) => `<a href="#${p}" class="${k === active ? 'on' : ''}">${l}</a>`).join('') + '<a href="#/new" id="baPost2">发动态</a>'; cats.hidden = false;
+  const cats = $('#cats'); cats.innerHTML = '<div class="cat-row">' + items.map(([k, l, , p]) => `<a href="#${p}" class="${k === active ? 'on' : ''}">${l}</a>`).join('') + '<a href="#/new" id="baPost2">发动态</a></div>'; cats.hidden = false;
   $('#baPost2').onclick = $('#baPost').onclick = () => { sessionStorage.setItem('lastCat', '商家推荐'); sessionStorage.setItem('recBiz', JSON.stringify({ id: b.id, name: b.name, own: true })); };
   const mb = $('#meBtn'); if (mb) mb.innerHTML = `<span class="avatar sm biz-av">${icon('store', 's')}</span><span class="caret">${icon('down', 's')}</span>`;
   $('#rightbar').innerHTML = `<div class="card side-card res-card"><b class="res-h">资源</b>

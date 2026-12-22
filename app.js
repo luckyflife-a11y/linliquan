@@ -3,8 +3,8 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=83';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=83';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=84';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=84';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -994,8 +994,13 @@ function mediaHTML(p, full) {
     const r = imgRatio(imgs[0]);
     return `<button class="pic one ${r ? '' : 'nr'}" data-zoom="0" aria-label="看大图" ${r ? `style="aspect-ratio:${clamp(r, full ? 0.6 : 0.75, 2).toFixed(3)}"` : ''}><img src="${esc(imgs[0])}" alt="" loading="${full ? 'eager' : 'lazy'}" decoding="async"></button>`;
   }
-  return `<div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.7, 1.4).toFixed(3)}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+  // 手机上一次看一张，左右留边和文字对齐，角上显示第几张；电脑上并排
+  return `<div class="strip-box" style="--r:${clamp(imgs.reduce((t, u) => t + imgRatio(u, 1), 0) / imgs.length, 0.8, 1.4).toFixed(3)}"><span class="strip-n" aria-hidden="true">1/${imgs.length}</span><div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.7, 1.4).toFixed(3)}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div></div>`;
 }
+document.addEventListener('scroll', (e) => {
+  const t = e.target; if (!t.classList?.contains('strip')) return;
+  const n = t.children.length; t.previousElementSibling.textContent = `${Math.min(n, Math.round(t.scrollLeft / t.clientWidth) + 1)}/${n}`;
+}, { capture: true, passive: true });
 function postCard(p, full) {
   if (!full && isBlocked(p.user_id)) return '';
   if (!full && isNews(p)) return newsRow(p);

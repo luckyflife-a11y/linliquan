@@ -3,8 +3,8 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=81';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=81';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending } from './modules/feed-logic.js?v=82';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, skeleton } from './modules/ui.js?v=82';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -64,7 +64,7 @@ const CATS = [
 const TOPICS = ['二手买卖', '本地商家', '工作招聘', '本地活动', '本地新闻', '公共服务', '聚会交友', '租房', '买房卖房', '家居园艺', '装修维修', '健康养生', '户外运动', '美食餐厅', '兴趣手工', '宠物', '义工公益', '体育健身', '教育学习', '留学', '移民', '育儿亲子', '老人生活', '安全提醒', '交通出行', '旅游', '科技数码', '音乐', '艺术', '影视', '游戏', '汽车', '读书', '理财', '宗教信仰'];
 const TOPIC_CAT = { 二手买卖: '二手', 本地商家: '商家推荐', 美食餐厅: '商家推荐', 装修维修: '商家推荐' };
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
-const COLORS = ['#c46a3c', '#2f6b52', '#5b7f8f', '#b8862b', '#7a5a7e', '#3d7a6a'];
+const COLORS = ['#c46a3c', '#2f6b52', '#5b7f8f', '#966b1c', '#7a5a7e', '#3d7a6a'];
 const POST_FIELDS = 'id,group_id,category,sold,orig_price,market_cat,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, saved: new Set(), onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };

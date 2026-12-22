@@ -33,19 +33,19 @@ function page({ lang, other, otherLabel }) {
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
 <title>邻里守望 · 紧急求助与援助资源</title>
 <style>
-body{margin:0;font:17px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a25;background:#fbfaf3}
+body{margin:0;font:19px/1.65 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2a25;background:#fbfaf3}
 main{max-width:860px;margin:0 auto;padding:16px}
-a{color:#106348}h1{font-size:28px;margin:8px 0;color:#123f32}h2{font-size:23px;margin:28px 0 8px;color:#123f32;border-bottom:2px solid #e3e0d5}h3{font-size:19px;margin:18px 0 6px}h4{margin:0;font-size:17.5px}
+a{color:#106348}h1{font-size:28px;margin:8px 0;color:#123f32}h2{font-size:25px;margin:28px 0 8px;color:#123f32;border-bottom:2px solid #e3e0d5}h3{font-size:21px;margin:18px 0 6px}h4{margin:0;font-size:19px}
 .top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
 .top a{display:inline-flex;align-items:center;min-height:44px}
 .sos{background:#fff6f3;border:2px solid #8a1c1c;border-radius:14px;padding:14px 16px;margin:12px 0}
-.sos strong{color:#8a1c1c;font-size:20px}
+.sos strong{color:#8a1c1c;font-size:22px}
 .tel{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:140px;padding:0 18px;border-radius:12px;background:#8a1c1c;color:#fff!important;font-weight:800;text-decoration:none}
 ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 li{background:#fff;border:1.5px solid #e3e0d5;border-radius:12px;padding:12px 14px}li.em{border-color:#8a1c1c}
-li p{margin:4px 0}.m{color:#55605b;font-size:14.5px}.en{font-weight:400;color:#55605b;font-size:14px}
+li p{margin:4px 0}.m{color:#4B5852;font-size:17px}.en{font-weight:400;color:#4B5852;font-size:16.5px}
 nav.jump a{display:inline-flex;min-height:44px;align-items:center;margin-right:14px}
-.note{background:#f4f2ea;border-radius:12px;padding:10px 14px;font-size:15px}
+.note{background:#f4f2ea;border-radius:12px;padding:10px 14px;font-size:17.5px}
 </style></head>
 <body><main>
 <div class="top"><a href="./">← 返回邻里圈</a><a href="${other}">${otherLabel}</a></div>

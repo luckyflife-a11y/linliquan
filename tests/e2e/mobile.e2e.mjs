@@ -98,6 +98,8 @@ const T = {
       for (const h of pages) {
         await go(p, h, 260); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(o <= 0, `${width}${uid ? ' 已登录' : ''} ${h} 超出 ${o}px`);
         if (width < 500) for (const x of await p.evaluate(() => [...document.querySelectorAll('.tabbar a,.tabbar button,.cats a,.act,.iconbtn,.btn,.subnav button,.subnav a,.rows a,.rows button,.c-re,.more,.gjoin')].filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::after'); const ex = a.content !== 'none' && a.position === 'absolute' ? -2 * (parseFloat(a.top) || 0) : 0; return [e.className || e.id || e.tagName, Math.round(r.width), Math.round(r.height + Math.max(0, ex))]; }).filter(([, , y]) => y < 44).map((x) => x.join(' '))) ) small.add(x);
+        const tiny = await p.evaluate(() => { const o = new Set(), w = document.createTreeWalker(document.body, 4); let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!n.data.trim() || !e.checkVisibility() || e.closest('svg,script,style,.sr') || !e.getBoundingClientRect().height) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f < 14) o.add(f + ' ' + n.data.trim().slice(0, 12)); } return [...o]; });
+        ok(!tiny.length, `${width} ${h} 字太小（最小 14）：${tiny}`);
       }
       if (small.size && width === 390) console.log('  偏小的按钮', uid ? '已登录' : '游客', [...small]);
       ok(!p.errors.length, `${width} 报错 ${p.errors}`); await ctx.close();

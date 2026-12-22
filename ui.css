@@ -476,3 +476,9 @@ body.wide{padding:0;width:auto}
   .post:not(.news):not(.full) .p-head{grid-column:2;min-height:40px;align-content:center;margin-bottom:6px}
   .post:not(.news):not(.full) .p-head .more{top:-2px}
 }
+/* 可以收起来的一段（选其他城市） */
+.fold{margin-top:16px;border-top:1px solid var(--line)}
+.fold summary{display:flex;align-items:center;justify-content:space-between;min-height:56px;cursor:pointer;list-style:none;font-size:17px;font-weight:600}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary .ic,.fold summary svg{transition:transform .15s}
+.fold[open] summary svg{transform:rotate(180deg)}

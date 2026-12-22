@@ -1213,10 +1213,11 @@ async function openCity(rerender) {
     <div class="rows city-rows"><button id="vwLoc">${icon('locate')}<span>用我现在的位置<small id="vwLocMsg" role="status">看看你现在所在城市的内容</small></span></button>${h ? `<button data-c="" class="${va === h ? 'on' : ''}">${icon('home')}<span>${esc(areaName(h))}<small>我的城市</small></span></button>` : ''}
       <button data-c="*" class="${va ? '' : 'on'}">${icon('globe')}<span>所有地区</span></button></div>
     <h3 class="sh-sub">已经有内容的城市</h3><div class="pillrow" id="cityHot"><span class="muted small">加载中…</span></div>
-    <h3 class="sh-sub">选其他城市</h3>${areaPicker('vwArea', va)}<button class="btn big" id="vwOk">确定</button>`, { label: '切换城市' });
+    <details class="fold" id="vwMore"><summary>选其他城市${icon('down')}</summary>${areaPicker('vwArea', va)}<button class="btn big" id="vwOk">确定</button></details>`, { label: '切换城市' });
   bindAreaPicker(s.el);
   const go = (v, byLoc) => { setViewArea(v, byLoc); s.close('ok'); rerender(); };
-  const lb = s.el.querySelector('#vwLoc'), say = (m, busy = false) => { s.el.querySelector('#vwLocMsg').textContent = T(m); lb.disabled = busy; };
+  const more = s.el.querySelector('#vwMore'); more.ontoggle = () => { if (more.open) more.scrollIntoView({ block: 'end' }); };
+  const lb = s.el.querySelector('#vwLoc'), say = (m, busy = false) => { s.el.querySelector('#vwLocMsg').textContent = T(m); lb.disabled = busy; if (!busy) more.open = true; };
   lb.onclick = () => {
     if (!navigator.geolocation) return say('这个浏览器不能定位，请在下面自己选');
     say('正在找你的位置…', true);

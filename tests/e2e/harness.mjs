@@ -1,5 +1,5 @@
 // 测试工具：打开本地网站，把外部服务换成假的。REAL=公开数据快照（不进仓库）；没有就从空数据开始。
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
@@ -33,9 +33,9 @@ export function testDB() {
   return d;
 }
 let br;
-export async function open({ base, width = 390, height = 844, db, uid = null, hash = '#/', delay, touch = width < 800, init, scale = 2, store = {} }) {
-  br ||= await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  const ctx = await br.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, locale: 'zh-CN', timezoneId: 'America/Toronto' });
+export async function open({ base, width = 390, height = 844, db, uid = null, hash = '#/', delay, touch = width < 800, init, scale = 2, store = {}, ua }) {
+  br ||= process.env.ENGINE === 'webkit' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const ctx = await br.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, locale: 'zh-CN', ...(ua && { userAgent: ua }), timezoneId: 'America/Toronto' });
   const js = (b) => (r) => r.fulfill({ body: b, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.route('**/vendor/supabase-js-*', js(readFileSync(HERE + 'fake-supabase.mjs', 'utf8')));

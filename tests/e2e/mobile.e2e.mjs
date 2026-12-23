@@ -68,6 +68,27 @@ const T = {
     await p.waitForSelector('.cmt'); ok(await p.locator('.subs .cmt').count() >= 2, '有缩进回复'); await p.locator('.c-re').first().click(); ok((await txt(p, '#rbTo')).includes('回复'), '显示回复谁'); await p.fill('#ctext', '（测试）嵌套'); await p.click('#csend'); await p.waitForTimeout(500);
     ok(((await writes(p)).at(-1)?.[2].content || '').startsWith('回复 @测试用户甲：'), '带上被回复的人'); ok(!p.errors.length, '没有报错：' + p.errors);
   },
+  async '苹果手机上的 Chrome：打字框不带信用卡图标，照常能用'() {
+    const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1';
+    const V = (p, s) => p.evaluate((x) => document.querySelector(x).value, s), isBox = (p, s) => p.evaluate((x) => { const e = document.querySelector(x); return e.tagName === 'DIV' && e.isContentEditable; }, s);
+    const { page: p } = await open({ base, db: testDB(), uid: U, hash: '#/post/902', ua });
+    await p.waitForSelector('.cmt'); ok(await isBox(p, '#ctext'), '评论框已换'); ok(await p.locator('#ctext.is-blank').count() === 1 && await p.locator('#csend').isDisabled(), '空的时候有提示字、不能发送');
+    const h0 = await p.evaluate(() => document.querySelector('#ctext').offsetHeight); await p.click('#ctext'); await p.keyboard.type('（测试）第一行'); ok(await p.locator('#ctext.is-blank').count() === 0 && !await p.locator('#csend').isDisabled(), '写了字能发送');
+    await p.keyboard.press('Enter'); await p.keyboard.type('第二行'); ok(await V(p, '#ctext') === '（测试）第一行\n第二行', '换行保留：' + JSON.stringify(await V(p, '#ctext'))); ok(await p.evaluate(() => document.querySelector('#ctext').offsetHeight) > h0, '框会变高');
+    ok(await p.evaluate(() => localStorage.getItem('draft.c902')) === '（测试）第一行\n第二行', '草稿已存'); await p.reload(); await p.waitForTimeout(600); ok(await V(p, '#ctext') === '（测试）第一行\n第二行', '刷新后还在');
+    await p.click('#csend'); await p.waitForTimeout(500); ok((await writes(p)).at(-1)?.[2].content === '（测试）第一行\n第二行' && await V(p, '#ctext') === '' && await p.locator('#ctext.is-blank').count() === 1, '发出后清空');
+    await p.locator('.c-re').first().click(); await p.keyboard.type('（测试）回你'); await p.click('#csend'); await p.waitForTimeout(500); ok((await writes(p)).at(-1)?.[2].content.includes('（测试）回你'), '回复某人');
+    await p.evaluate(() => { const e = document.querySelector('#ctext'); e.value = '字'.repeat(1899); e.focus(); }); await p.keyboard.type('一二三'); ok((await V(p, '#ctext')).length === 1900, '不超过字数上限');
+    await p.evaluate(() => { document.querySelector('#ctext').value = '<b>x</b>'; }); ok(await V(p, '#ctext') === '<b>x</b>' && !await p.locator('#ctext b').count(), '不会当成网页代码');
+    await p.evaluate(() => { document.documentElement.classList.add('kb'); document.documentElement.style.setProperty('--kb', '300px'); });
+    ok(await p.evaluate(() => { const r = document.querySelector('#cform').getBoundingClientRect(), s = getComputedStyle(document.querySelector('#cform'), '::after'); return parseFloat(s.height) >= 100 && parseFloat(s.width) >= innerWidth && s.backgroundColor === 'rgb(255, 255, 255)' && r.bottom <= innerHeight - 299; }), '键盘上面垫了底色');
+    await go(p, '#/messages/t1', 700); ok(await isBox(p, '#chatText'), '私信框已换'); await p.click('#chatText'); await p.keyboard.type('（测试）你好'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); ok((await writes(p)).at(-1)?.[2].body === '（测试）你好' && await V(p, '#chatText') === '', '私信回车发送');
+    await go(p, '#/new/sell'); ok(await isBox(p, '#cpT') && await isBox(p, '#cpC'), '发布框已换'); await p.click('#cpT'); await p.keyboard.type('（测试）书架'); await p.click('#cpC'); await p.keyboard.type('（测试）九成新'); await p.fill('#cpP', '5'); await p.reload(); await p.waitForTimeout(600);
+    ok(await V(p, '#cpT') === '（测试）书架' && await V(p, '#cpC') === '（测试）九成新', '发布草稿还在'); await p.click('#cpGo'); await p.waitForTimeout(700); const w = (await writes(p)).filter(([x]) => x === 'linli_posts').at(-1)?.[2] || {}; ok(w.title === '（测试）书架' && w.content === '（测试）九成新', '发布内容正确');
+    ok(!p.errors.length, '没有报错：' + p.errors);
+    const { page: n } = await open({ base, db: testDB(), uid: U, hash: '#/post/902' }); ok(await n.evaluate(() => document.querySelector('#ctext').tagName) === 'TEXTAREA', '其他浏览器不变');
+    const { page: c } = await open({ base, db: testDB(), uid: U, hash: '#/post/902', ua, store: { lang: 'zh-TW' } }); await c.waitForTimeout(800); await c.click('#ctext'); await c.keyboard.type('简体字'); await c.waitForTimeout(200); ok(await V(c, '#ctext') === '简体字' && (await c.getAttribute('#ctext', 'data-ph')).includes('說'), '繁体版：提示字转换，自己写的字不变');
+  },
   async '返回时停在原来的位置；自动加载更多；顶栏收起'() {
     const { page: p } = await open({ base, db: many(), uid: U }); const n0 = await p.locator('article.post,.news').count();
     for (let i = 0; i < 6; i++) { await p.evaluate(() => scrollBy(0, 1500)); await p.waitForTimeout(150); } ok(await p.locator('article.post,.news').count() > n0, '加载更多'); ok(await p.evaluate(() => document.body.classList.contains('bar-up')), '下滑收起'); await p.evaluate(() => scrollBy(0, -60)); await p.waitForTimeout(150); ok(!await p.evaluate(() => document.body.classList.contains('bar-up')), '上滑恢复');

@@ -94,13 +94,35 @@ export function bindHideOnScroll(body = document.body) {
 // ---------- 手机键盘：弹出时把底部的输入栏抬到键盘上面，收起后放回去 ----------
 export function bindKeyboard(root = document.documentElement) {
   const vv = window.visualViewport; if (!vv) return;
-  const typing = () => document.activeElement?.matches?.('input,textarea,select');
+  const typing = () => document.activeElement?.matches?.('input,textarea,select,.typebox');
   const run = () => {
     const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), on = typing() && vv.scale < 1.05 && kb > 120;
     root.style.setProperty('--kb', on ? kb + 'px' : '0px'); root.classList.toggle('kb', on);
   };
   vv.addEventListener('resize', run); vv.addEventListener('scroll', run);
   document.addEventListener('focusout', () => setTimeout(run, 60)); document.addEventListener('focusin', () => setTimeout(run, 300));
+}
+
+// ---------- 苹果手机上的 Chrome、谷歌 App、Edge：普通打字框的键盘上面总会出现“密码、信用卡、地址”图标，网页的设置关不掉 ----------
+// 它们只认 input 和 textarea，所以在这几个浏览器里，把写评论、私信、帖子的框换成可编辑的文字区域；用法不变（value、focus、oninput）。其他浏览器不动。
+const AUTOFILL_BAR = /CriOS|GSA\/|EdgiOS/.test(navigator.userAgent);
+export function plainBox(el, T = (s) => s) {
+  if (!el || !AUTOFILL_BAR) return el;
+  const d = document.createElement('div'), one = el.tagName === 'INPUT', max = el.maxLength > 0 ? el.maxLength : Infinity, ph = T(el.placeholder);
+  d.id = el.id; d.className = `${el.className} typebox`.trim(); d.tabIndex = 0;
+  d.setAttribute('contenteditable', 'plaintext-only'); if (d.contentEditable !== 'plaintext-only') d.contentEditable = 'true';
+  d.setAttribute('role', 'textbox'); d.setAttribute('aria-multiline', String(!one)); d.setAttribute('aria-label', T(el.getAttribute('aria-label')) || ph);
+  d.dataset.ph = ph; d.dataset.noconv = ''; // 自己写的字不做简繁转换
+  const read = () => { const s = d.innerText.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/\n$/, ''); return one ? s.replace(/\n+/g, ' ') : s; };
+  const mark = () => d.classList.toggle('is-blank', !d.textContent && !read());
+  const toEnd = () => { const s = getSelection(); s.selectAllChildren(d); s.collapseToEnd(); };
+  const cut = () => { const s = read(); if (s.length > max) { d.textContent = s.slice(0, max); toEnd(); } };
+  Object.defineProperty(d, 'value', { get: read, set: (v) => { d.textContent = v ?? ''; mark(); } });
+  d.focus = (o) => { HTMLElement.prototype.focus.call(d, o); toEnd(); };
+  d.addEventListener('input', (e) => { if (!e.isComposing) cut(); mark(); });
+  d.addEventListener('compositionend', () => { cut(); mark(); });
+  if (one) d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); d.closest('form')?.requestSubmit(); } });
+  d.value = el.value; el.replaceWith(d); return d;
 }
 
 export const skeleton = (kind = 'post', n = 5) => `<div class="sk sk-${kind}" aria-hidden="true">${'<div class="sk-i"><i></i><div><b></b><b></b><b></b></div></div>'.repeat(n)}</div><p class="sr" role="status">加载中…</p>`;

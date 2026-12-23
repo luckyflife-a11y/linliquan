@@ -192,7 +192,11 @@ input:focus,textarea:focus,select:focus{outline-color:var(--brand)}
 .subs .avatar.sm{width:26px;height:26px;font-size:15px}.subs .cmt{grid-template-columns:26px minmax(0,1fr)}
 .replybar{position:sticky;bottom:0;z-index:15;background:var(--bg);border-top:1px solid var(--line);padding:8px var(--side)}
 .rb-in{display:flex;align-items:flex-end;gap:9px}.rb-in .avatar{margin-bottom:5px}
-.rb-in textarea{flex:1;min-height:42px;max-height:132px;resize:none;border:0;background:var(--surface);border-radius:21px;padding:9px 15px;font:inherit;font-size:18px;line-height:24px}
+.rb-in textarea,.rb-in .typebox{flex:1;min-width:0;min-height:42px;max-height:132px;resize:none;border:0;background:var(--surface);border-radius:21px;padding:9px 15px;font:inherit;font-size:18px;line-height:24px}
+/* 代替打字框的文字区域（见 ui.js 的 plainBox） */
+.typebox{white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;text-align:left;cursor:text;-webkit-user-select:text;user-select:text}
+.typebox.is-blank::before{content:attr(data-ph);color:#56635C;float:left;height:0;pointer-events:none}
+.typebox:focus{outline:3px solid var(--brand)}
 .rb-in .btn{min-height:42px}.rb-in .btn:disabled{opacity:.4;cursor:default}
 .rb-to{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--muted)}
 
@@ -333,7 +337,7 @@ input:focus,textarea:focus,select:focus{outline-color:var(--brand)}
 .cp-note{display:flex;align-items:center;gap:6px;font-size:16px;color:var(--ink2);margin:10px 0 0;flex-wrap:wrap}.cp-note .i{color:var(--brand)}
 .cp-title{width:100%;border:0;border-bottom:1px solid var(--line);padding:15px 0 12px;font:inherit;font-size:21px;font-weight:650;background:none;color:var(--ink)}
 .cp-text{width:100%;border:0;padding:14px 0;min-height:120px;resize:none;font:inherit;font-size:18.5px;line-height:1.65;background:none;color:var(--ink);overflow:hidden}
-.cp-title,.cp-text{border-radius:0}.cp-title:focus,.cp-text:focus{outline:none}.cp-title:focus{border-color:var(--brand)}
+.cp-title,.cp-text{border-radius:0}.cp-title:focus,.cp-text:focus,.cp-text.typebox:focus{outline:none}.cp-title:focus{border-color:var(--brand)}
 .cp-title::placeholder,.cp-text::placeholder{color:#56635C}
 .cp-pics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 14px}
 .cp-pics>*{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface)}
@@ -364,7 +368,8 @@ body.wide{padding:0;width:auto}
 #gl .gcard,.gcard{background:var(--bg);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0}.gcard:hover{background:var(--bg)}
 .gpage-info .small .i,.gfacts .i,.ai-link .i{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .composer .fake{background:var(--surface);border-color:transparent}
-.chat-send textarea{background:var(--surface);border-color:transparent}.chat-send textarea:focus{outline:none;border-color:var(--brand);box-shadow:none}
+.chat-send .typebox{flex:1;min-width:0;min-height:42px;max-height:140px;border:1px solid transparent;border-radius:20px;padding:10px 14px;font-size:17.5px}.chat-send .typebox:focus{outline:none;border-color:var(--brand)}
+.chat-send textarea,.chat-send .typebox{background:var(--surface);border-color:transparent}.chat-send textarea:focus{outline:none;border-color:var(--brand);box-shadow:none}
 .gjoin{min-height:38px;border-radius:999px}
 .hood #topics a.tp{gap:16px;text-align:left;font-size:21px;font-weight:700;justify-content:flex-start}
 .hood #topics a.tp+a.tp{border-left:1px solid #d9ded3;padding-left:16px}
@@ -412,7 +417,9 @@ body.wide{padding:0;width:auto}
   .no-tabs .layout{padding-bottom:0}
   .is-landing .tabbar{display:none}
   .replybar{position:fixed;left:0;right:0;bottom:var(--kb,0px);padding-bottom:calc(8px + var(--safe-b))}
-  .kb .replybar{padding-bottom:8px}.kb .tabbar{display:none}
+  .kb .replybar{padding-bottom:8px}
+  /* 有些浏览器在键盘上面加一条半透明的工具栏，垫上底色，后面的文字不会露出来 */
+  .kb .replybar::after{content:"";position:absolute;top:100%;left:0;right:0;max-width:none;height:160px;background:var(--bg)}.kb .tabbar{display:none}
   .replybar>*{max-width:608px;margin-inline:auto}
   .comments{padding-bottom:96px}
   .composer2{display:none}

@@ -5,7 +5,7 @@ import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb } from './modules/feed-logic.js?v=90';
 import { art, artFor } from './modules/art.js?v=89';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, plainBox, onOverlay, skeleton } from './modules/ui.js?v=91';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, onOverlay, skeleton } from './modules/ui.js?v=92';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1425,7 +1425,7 @@ async function renderPost(id) {
 }
 let replyTo = null;
 function bindReply(p) {
-  const ta = plainBox($('#ctext'), T), send = $('#csend'), key = `draft.c${p.id}`; replyTo = null;
+  const ta = $('#ctext'), send = $('#csend'), key = `draft.c${p.id}`; replyTo = null;
   const size = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; send.disabled = !ta.value.trim(); };
   ta.value = localStorage.getItem(key) || ''; size();
   ta.oninput = () => { size(); if (ta.value.trim()) localStorage.setItem(key, ta.value); else localStorage.removeItem(key); };
@@ -1556,7 +1556,6 @@ async function renderCompose(type, edit) {
     </div></form>`;
   bindAreaPicker(v);
   { const x = v.querySelector('.cp-types'); if (x) x.scrollLeft = x.querySelector('.on').offsetLeft - 120; }
-  plainBox($('#cpT'), T); plainBox($('#cpC'), T);
   const val = (id) => $(id)?.value.trim() ?? '', max = isEv ? 1 : 6, go = $('#cpGo');
   if (gid) sb.from('linli_groups').select('name').eq('id', gid).maybeSingle().then(({ data }) => { const e = $('#cpG'); if (e) e.textContent = data?.name || '小组'; });
   const read = () => ({ title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), at: val('#cpAt'), loc: val('#cpLoc'), mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
@@ -2720,7 +2719,7 @@ async function renderMessages(otherId) {
   await drawThread();
   const tick = async () => { if (await drawThread()) setTimeout(tick, 8000); };
   setTimeout(tick, 8000);
-  const ta = plainBox($('#chatText'), T); ta.focus();
+  const ta = $('#chatText'); ta.focus();
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
   $('#chatForm').onsubmit = async (e) => {
     e.preventDefault();

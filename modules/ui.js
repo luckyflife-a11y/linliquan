@@ -103,4 +103,22 @@ export function bindKeyboard(root = document.documentElement) {
   document.addEventListener('focusout', () => setTimeout(run, 60)); document.addEventListener('focusin', () => setTimeout(run, 300));
 }
 
+// iPhone 的 Safari 点打字框时会自己把整页往上推，帖子被推走，只剩一片空白。底部的输入栏本来就会抬到键盘上面，不需要它推：由我们来聚焦，并告诉它不要滚动。
+export function quietFocus(el) {
+  let at = null;
+  el.addEventListener('touchstart', (e) => { const t = e.touches[0]; at = e.touches.length === 1 ? [t.clientX, t.clientY] : null; }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], tap = at && Math.hypot(t.clientX - at[0], t.clientY - at[1]) < 10; at = null;
+    if (!tap || document.activeElement === el) return; // 已经在打字：照常点选文字
+    e.preventDefault(); el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length);
+  });
+}
+// 键盘弹出后，如果正在回复的那条被输入栏挡住，往上挪到刚好看得见
+export function keepAbove(el, bar, ms = 500) {
+  setTimeout(() => {
+    if (!el.isConnected || !bar.isConnected || !bar.contains(document.activeElement)) return;
+    const over = el.getBoundingClientRect().bottom + 10 - bar.getBoundingClientRect().top; if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
+  }, ms);
+}
+
 export const skeleton = (kind = 'post', n = 5) => `<div class="sk sk-${kind}" aria-hidden="true">${'<div class="sk-i"><i></i><div><b></b><b></b><b></b></div></div>'.repeat(n)}</div><p class="sr" role="status">加载中…</p>`;

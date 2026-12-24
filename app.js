@@ -5,7 +5,7 @@ import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb } from './modules/feed-logic.js?v=90';
 import { art, artFor } from './modules/art.js?v=89';
-import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, onOverlay, skeleton } from './modules/ui.js?v=92';
+import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=93';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
@@ -1425,7 +1425,7 @@ async function renderPost(id) {
 }
 let replyTo = null;
 function bindReply(p) {
-  const ta = $('#ctext'), send = $('#csend'), key = `draft.c${p.id}`; replyTo = null;
+  const ta = $('#ctext'), send = $('#csend'), key = `draft.c${p.id}`; replyTo = null; quietFocus(ta);
   const size = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; send.disabled = !ta.value.trim(); };
   ta.value = localStorage.getItem(key) || ''; size();
   ta.oninput = () => { size(); if (ta.value.trim()) localStorage.setItem(key, ta.value); else localStorage.removeItem(key); };
@@ -1443,7 +1443,7 @@ function bindReply(p) {
 function setReply(to) { // to = { id, name }：正在回复哪一条
   const name = to?.name; replyTo = to; const b = $('#rbTo'); if (!b) return;
   b.hidden = !name; b.innerHTML = name ? `<span>回复 <b>${esc(name)}</b></span><button type="button" class="plain small">取消</button>` : '';
-  if (name) { b.querySelector('button').onclick = () => setReply(null); $('#ctext').focus(); }
+  if (name) { b.querySelector('button').onclick = () => setReply(null); $('#ctext').focus({ preventScroll: true }); const c = $(`.cmt[data-c="${to.id}"]`); if (c) keepAbove(c, $('#cform')); }
 }
 const KEEP_REPLIES = 3;
 const clikeBtn = (c) => { const n = c.linli_comment_likes?.length || 0, on = !!c.linli_comment_likes?.some((x) => x.user_id === meId()); return `<button class="c-like ${on ? 'on' : ''}" aria-label="给评论点赞" aria-pressed="${on}">${icon('heart', 's')}<span class="n">${n || ''}</span></button>`; };

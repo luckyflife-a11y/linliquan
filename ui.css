@@ -419,7 +419,7 @@ body.wide{padding:0;width:auto}
   /* 打字时，评论框下面垫上底色：iPhone 上的 Chrome 在键盘上面有一条半透明的工具栏，不垫的话后面的文字会露出来 */
   .replybar:focus-within::after,.kb .replybar::after{content:"";position:absolute;top:100%;left:0;right:0;max-width:none;height:50vh;background:var(--bg)}
   .replybar>*{max-width:608px;margin-inline:auto}
-  .comments{padding-bottom:96px}
+  .comments{padding-bottom:96px}.kb .comments{padding-bottom:calc(var(--kb) + 96px)}
   .composer2{display:none}
   .center>#gtab>.card,#gtab>.composer{border-width:0 0 1px;border-radius:0}
   .is-desk .center{padding:10px 12px 24px}.is-desk .center .page-title{margin-left:0;padding-left:0}.is-desk .center>.card{border-width:1px;border-radius:12px;margin-bottom:12px}.is-watch .center{padding:0 var(--side)}

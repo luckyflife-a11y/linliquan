@@ -77,6 +77,18 @@ const T = {
       ok(!await pad(), '没打字时不垫'); await p.click('#ctext'); ok(await pad(), '打字时垫了底色'); ok(!p.errors.length, '没有报错：' + p.errors);
     }
   },
+  async '点评论框时页面不动；回复的那条不会被键盘挡住'() {
+    // 假键盘：打字时可见高度少 380
+    const init = () => { const v = new EventTarget(); let k = 0; Object.assign(v, { offsetTop: 0, offsetLeft: 0, scale: 1 }); Object.defineProperty(v, 'height', { get: () => innerHeight - k }); Object.defineProperty(v, 'width', { get: () => innerWidth }); Object.defineProperty(window, 'visualViewport', { value: v }); window.__kb = (h) => { k = h; v.dispatchEvent(new Event('resize')); };
+      const f = HTMLElement.prototype.focus; window.__focus = []; HTMLElement.prototype.focus = function (o) { window.__focus.push([this.id, !!o?.preventScroll]); return f.call(this, o); }; };
+    const { page: p } = await open({ base, db: testDB(), uid: U, hash: '#/post/902', init }); await p.waitForSelector('.cmt');
+    await p.evaluate(() => scrollTo(0, 120)); await p.waitForTimeout(200); const y = await p.evaluate(() => scrollY);
+    await p.tap('#ctext'); ok(await p.evaluate(() => document.activeElement.id === 'ctext' && window.__focus.some(([i, q]) => i === 'ctext' && q)), '点一下就能打字，并且不让页面滚动');
+    await p.evaluate(() => window.__kb(380)); await p.waitForTimeout(400); ok(await p.evaluate(() => scrollY) === y, '页面停在原处'); ok(await p.evaluate(() => Math.round(document.querySelector('#cform').getBoundingClientRect().bottom)) === 844 - 380, '输入栏在键盘上面');
+    await p.keyboard.type('（测试）好的'); ok(await p.inputValue('#ctext') === '（测试）好的', '能打字'); await p.evaluate(() => { document.activeElement.blur(); window.__kb(0); }); await p.waitForTimeout(200); ok(await p.evaluate(() => Math.round(document.querySelector('#cform').getBoundingClientRect().bottom)) === 844, '收起键盘后回到底部');
+    await p.evaluate(() => scrollTo(0, 1e6)); await p.waitForTimeout(300); const c = p.locator('.cmt').last(); await c.locator('.c-re').tap(); await p.evaluate(() => window.__kb(380)); await p.waitForTimeout(1200);
+    ok(await p.evaluate(() => { const e = [...document.querySelectorAll('.cmt')].at(-1).getBoundingClientRect(), b = document.querySelector('#cform').getBoundingClientRect(); return e.bottom <= b.top && e.top >= 0; }), '回复的那条看得见'); ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async '返回时停在原来的位置；自动加载更多；顶栏收起'() {
     const { page: p } = await open({ base, db: many(), uid: U }); const n0 = await p.locator('article.post,.news').count();
     for (let i = 0; i < 6; i++) { await p.evaluate(() => scrollBy(0, 1500)); await p.waitForTimeout(150); } ok(await p.locator('article.post,.news').count() > n0, '加载更多'); ok(await p.evaluate(() => document.body.classList.contains('bar-up')), '下滑收起'); await p.evaluate(() => scrollBy(0, -60)); await p.waitForTimeout(150); ok(!await p.evaluate(() => document.body.classList.contains('bar-up')), '上滑恢复');

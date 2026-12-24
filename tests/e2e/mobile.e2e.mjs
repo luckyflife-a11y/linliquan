@@ -77,6 +77,21 @@ const T = {
       ok(!await pad(), '没打字时不垫'); await p.click('#ctext'); ok(await pad(), '打字时垫了底色'); ok(!p.errors.length, '没有报错：' + p.errors);
     }
   },
+  async '分享：发到微信是复制好再粘贴；其他方式用系统面板；电脑直接复制'() {
+    const init = () => { window.__clip = []; window.__sys = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { if (window.__noclip) throw new Error('no'); window.__clip.push(t); } } }); Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sys.push(d); }, configurable: true }); window.prompt = (a, b) => { window.__ask = b; }; };
+    const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+    for (const [hash, btn] of [['#/post/902', '.share'], ['#/e/71', '#evShare'], ['#/b/88', '#bpShare']]) {
+      const db = testDB(); db.linli_businesses.push({ id: 88, name: '【测试】小店', description: '（测试）', categories: ['餐馆'], owner_id: 't1', created_at: '2026-12-16T03:30:28Z', neighborhood: 'Guelph' });
+      const { page: p } = await open({ base, db, uid: U, hash, init, ua: IOS }); await p.waitForSelector(btn);
+      await p.locator(btn).first().tap(); await p.waitForSelector('[data-s=wx]'); ok(await p.evaluate(() => !window.__sys.length), hash + ' 先问发到哪里'); if (process.env.SHOT && btn === '.share') { await p.waitForTimeout(400); await p.screenshot({ path: process.env.SHOT + '1.png' }); }
+      await p.tap('[data-s=wx]'); await p.waitForSelector('.wx-go'); await p.waitForTimeout(400); const c = await p.evaluate(() => window.__clip[0]); ok(/^.+\nhttps?:\/\/\S+$/.test(c), hash + ' 标题和链接一起复制：' + c); ok(await p.getAttribute('.wx-go', 'href') === 'weixin://' && await p.locator('.sheet-bg').count() === 1, '告诉怎么粘贴，可以打开微信');
+      ok(await p.evaluate(() => { const a = document.querySelector('.wx-go').getBoundingClientRect(); return a.height >= 48 && a.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }), '按钮够大、看得全'); if (process.env.SHOT && btn === '.share') await p.screenshot({ path: process.env.SHOT + '2.png' });
+      await p.tap('.sheet-x'); await p.waitForTimeout(350); await p.locator(btn).first().tap(); await p.tap('[data-s=more]'); await p.waitForTimeout(300); ok(await p.evaluate(() => window.__sys.length === 1 && !!window.__sys[0].title && !!window.__sys[0].url), '其他方式打开系统面板');
+      await p.locator(btn).first().tap(); await p.tap('[data-s=link]'); await p.waitForTimeout(300); ok(await p.evaluate(() => /^https?:\S+$/.test(window.__clip.at(-1))), '只复制链接'); await p.evaluate(() => { window.__noclip = 1; }); await p.locator(btn).first().tap(); await p.tap('[data-s=wx]'); await p.waitForTimeout(300); ok(await p.evaluate(() => /\nhttp/.test(window.__ask || '')), '不能自动复制时让人自己复制'); ok(!p.errors.length, '没有报错：' + p.errors);
+    }
+    const { page: w } = await open({ base, db: testDB(), uid: U, hash: '#/post/902', init, ua: IOS + ' MicroMessenger/8.0.50' }); await w.waitForSelector('.share'); await w.locator('.share').first().tap(); ok(await w.locator('[data-s=more]').count() === 0, '微信里不显示其他方式'); await w.tap('[data-s=wx]'); await w.waitForSelector('.wx-steps'); ok(await w.locator('.wx-go').count() === 0, '已经在微信里就不用再打开');
+    const { page: d } = await open({ base, db: testDB(), uid: U, hash: '#/post/902', init, ua: 'Mozilla/5.0 (Macintosh) Chrome/140 Safari/537.36' }); await d.waitForSelector('.share'); await d.locator('.share').first().click(); await d.waitForTimeout(300); ok(await d.evaluate(() => window.__clip.length === 1 && !document.querySelector('.sheet-bg')), '电脑上直接复制');
+  },
   async '点评论框时页面不动；回复的那条不会被键盘挡住'() {
     // 假键盘：打字时可见高度少 380
     const init = () => { const v = new EventTarget(); let k = 0; Object.assign(v, { offsetTop: 0, offsetLeft: 0, scale: 1 }); Object.defineProperty(v, 'height', { get: () => innerHeight - k }); Object.defineProperty(v, 'width', { get: () => innerWidth }); Object.defineProperty(window, 'visualViewport', { value: v }); window.__kb = (h) => { k = h; v.dispatchEvent(new Event('resize')); };

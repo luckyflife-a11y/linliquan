@@ -371,8 +371,7 @@ async function logout(all) {
 }
 async function inviteNeighbor() {
   const url = location.origin + location.pathname;
-  if (await shareLink('邻里圈', url)) return;
-  try { await navigator.clipboard.writeText(url); toast('邀请链接已复制，发给邻居吧！'); } catch { prompt(T('复制这个链接发给邻居：'), url); }
+  share('邻里圈：附近华人邻居的社区', url);
 }
 const money = (p) => Number(p) === 0 ? '免费' : '$' + Number(p).toLocaleString();
 const BIZ_PHOTO = 'https://images.unsplash.com/photo-1753161029695-f1d1e6881257?auto=format&fit=crop&w=640&q=70';
@@ -1057,6 +1056,23 @@ async function deletePost(p, el) {
 }
 const postLink = (p) => (IS_PROD ? 'https://fongbee.com/p/' + p.id + '/' : location.origin + location.pathname + '#/post/' + p.id);
 async function copyText(text, ok) { try { await navigator.clipboard.writeText(text); toast(ok); } catch { prompt(T('复制这个链接：'), text); } }
+// 分享：手机上先问发到哪里。系统分享面板里的微信有时点了没反应，网页管不到，所以微信走“复制好，再去粘贴”，这条路一定通。电脑上直接复制。
+async function share(title, url) {
+  if (isApp()) { if (!(await shareLink(title, url))) copyText(url, '链接已复制，可以发给朋友'); return; }
+  if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) return copyText(url, '链接已复制，可以发给朋友');
+  const inWx = /MicroMessenger/i.test(navigator.userAgent);
+  const s = openSheet(`<h2>分享</h2><div class="rows"><button type="button" data-s="wx">${icon('chat')}<span>发到微信<small>好友或微信群</small></span></button>
+    <button type="button" data-s="link">${icon('link')}<span>只复制链接</span></button>${navigator.share && !inWx ? `<button type="button" data-s="more">${icon('dots')}<span>其他方式<small>短信、邮件、WhatsApp 等</small></span></button>` : ''}</div>`, { label: '分享', cls: 'sheet-share' });
+  const on = (k, f) => { const b = s.el.querySelector(`[data-s="${k}"]`); if (b) b.onclick = f; };
+  on('link', () => { s.close('ok'); copyText(url, '链接已复制，可以发给朋友'); });
+  on('more', async () => { s.close('ok'); if (!(await shareLink(title, url))) copyText(url, '链接已复制，可以发给朋友'); });
+  on('wx', async () => {
+    const text = `${title}\n${url}`;
+    try { await navigator.clipboard.writeText(text); } catch { s.close('ok'); return prompt(T('复制下面的文字，粘贴到微信：'), text); }
+    s.close('ok');
+    openSheet(`<h2>已经复制好了</h2><ol class="wx-steps"><li>${inWx ? '回到微信聊天' : '打开微信'}，选一个朋友或群</li><li>按住打字的地方不放</li><li>点“粘贴”，再发送</li></ol>${inWx ? '' : '<a class="btn wx-go" href="weixin://">打开微信</a>'}`, { label: '发到微信', cls: 'sheet-share' });
+  });
+}
 // “更多”菜单：手机从底部弹出，电脑在按钮旁边展开。items: [图标, 文字, 做什么, 是否危险]
 function openMenu(btn, items) {
   const html = items.map(([ic, l, , danger], i) => `<button type="button" data-i="${i}" class="${danger ? 'danger' : ''}">${icon(ic)}<span>${l}</span></button>`).join('');
@@ -1120,7 +1136,7 @@ function bindPosts(root, posts) {
     btn.oncontextmenu = (e) => e.preventDefault();
     picker.querySelectorAll('button').forEach((b) => b.onclick = (e) => { e.stopPropagation(); setReaction(b.dataset.e); });
     bindSave(el.querySelector('.save'), p);
-    el.querySelector('.share').onclick = async () => { if (!(await shareLink(p.title || '邻里圈', postLink(p)))) copyText(postLink(p), '链接已复制，可以发给朋友'); };
+    el.querySelector('.share').onclick = () => share(p.title || '邻里圈', postLink(p));
     const body = el.querySelector('.body.clip'), sm = el.querySelector('.seemore');
     if (sm && body.scrollHeight > body.clientHeight + 4) {
       sm.hidden = false;
@@ -2179,7 +2195,7 @@ async function renderBiz(id) {
   if ($('#bpMsg')) $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
   if ($('#bpClaim') && !state.session) $('#bpClaim').onclick = (e) => { e.preventDefault(); askLogin('先登录，再认领这家店', null, `/b/${b.id}/claim`); };
   if ($('#bpRep')) $('#bpRep').onclick = () => openReport('business', b.id, b.owner_id, `${b.name}\n${b.description || ''}`);
-  $('#bpShare').onclick = async () => { if (!(await shareLink(b.name, location.href))) copyText(location.href, '链接已复制，可以发给朋友'); };
+  $('#bpShare').onclick = () => share(b.name, location.href);
   $('#bpFave').onclick = async () => {
     if (!state.session) return askLogin('登录后就能收藏好店', { act: 'fave', id });
     const r = faved ? await sb.from('linli_business_faves').delete().eq('business_id', id).eq('user_id', meId())
@@ -2604,7 +2620,7 @@ async function renderEvent(id) {
     <div class="ev-acts">${goingHTML(e)}<button class="btn small ghost" id="evShare">${icon('share', 's')}分享</button>${mine ? '' : `<button class="btn small ghost" id="evAsk">${icon('chat', 's')}问发起人</button>`}<button class="iconbtn" id="evMore" aria-label="更多">${icon('dots')}</button></div></article>`;
   bindGoing(v, [e], () => renderEvent(id));
   if ($('#evPic')) $('#evPic').onclick = () => openViewer([e.image_url]);
-  $('#evShare').onclick = async () => { if (!(await shareLink(e.title, link))) copyText(link, '链接已复制，可以发给朋友'); };
+  $('#evShare').onclick = () => share(e.title, link);
   if ($('#evAsk')) $('#evAsk').onclick = () => startDM(e.created_by);
   $('#evMore').onclick = () => openMenu($('#evMore'), [['link', '复制链接', () => copyText(link, '链接已复制，可以发给朋友')], ...(mine ? [['pencil', '修改活动', () => { location.hash = `#/e/${id}/edit`; }]] : [['warn', '举报', () => openReport('event', e.id, e.created_by, `${e.title}\n${e.description || ''}`)]]),
     ...(mine || state.isAdmin ? [['trash', mine ? '取消活动' : '删除活动', async () => {

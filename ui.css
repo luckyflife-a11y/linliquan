@@ -288,6 +288,7 @@ input:focus,textarea:focus,select:focus{outline-color:var(--brand)}
 .sheet-x{position:absolute;right:8px;top:14px;width:var(--tap);height:var(--tap);border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;z-index:1}
 .sheet h2{font-size:21px;margin:2px 44px 6px 0}
 .sheet-menu .sheet-x{display:none}
+.wx-steps{margin:8px 0 18px;padding-left:28px;font-size:18px;line-height:1.5}.wx-steps li{padding:5px 0}.wx-go{width:100%;min-height:50px;font-size:18px}
 .pub-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:10px}
 .pub-grid a{display:grid;grid-template-columns:36px 1fr;align-items:center;column-gap:10px;padding:13px 4px;min-height:66px;border-radius:12px}
 .pub-grid a:active{background:var(--surface)}

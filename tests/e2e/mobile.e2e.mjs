@@ -113,6 +113,15 @@ const T = {
     const { page: s } = await open({ base, db: testDB(), hash: '#/signup/902' }); await s.waitForSelector('#joinForm'); await s.waitForTimeout(400); ok(await s.locator('[data-sso=google]').count() === 1, '普通浏览器还有谷歌登录');
     const { page: u } = await open({ base, db: testDB(), uid: U, hash: '#/signup/902' }); await u.waitForTimeout(500); ok(await u.evaluate(() => location.hash) === '#/post/902', '已经登录的人直接看那条帖子');
   },
+  async 'App 里底部不留太多空白，也不碰到手机底部的横线'() {
+    const { page: p } = await open({ base, db: testDB(), uid: U }); await p.waitForSelector('.tabbar');
+    const m = (sel, sub) => p.evaluate(([a, b]) => { const r = document.querySelector(a).getBoundingClientRect(), k = [...document.querySelectorAll(b)].map((e) => e.getBoundingClientRect().bottom); return { h: Math.round(r.height), end: Math.round(r.bottom), gap: Math.round(innerHeight - Math.max(...k)) }; }, [sel, sub]);
+    const shot = async (n) => { if (!process.env.SHOT) return; await p.evaluate(() => { const d = document.createElement('div'); d.id = 'hi'; d.style.cssText = 'position:fixed;bottom:8px;left:50%;width:139px;height:5px;margin-left:-70px;border-radius:5px;background:#000;z-index:99'; document.body.append(d); }); await p.screenshot({ path: process.env.SHOT + n + '.png' }); await p.evaluate(() => document.querySelector('#hi').remove()); };
+    await p.evaluate(() => document.documentElement.style.setProperty('--safe-b', '34px')); const web = await m('.tabbar', '.tabbar a>*'); await shot('b1'); ok(web.h === 96 || web.h === 97, '浏览器里和原来一样 ' + JSON.stringify(web));
+    await p.evaluate(() => document.body.classList.add('is-app')); const app = await m('.tabbar', '.tabbar a>*'); await shot('b2'); ok(web.h - app.h === 20 && app.end === 844, 'App 里矮了 20 ' + JSON.stringify(app)); ok(app.gap >= 18, '离底部横线还有距离 ' + app.gap);
+    await go(p, '#/post/902', 500); const r = await m('#cform', '#ctext'); await shot('b3'); ok(r.gap >= 18 && r.gap <= 30, '评论框下面也不空 ' + JSON.stringify(r));
+    await p.evaluate(() => document.documentElement.style.setProperty('--safe-b', '0px')); ok((await m('#cform', '#ctext')).gap >= 8, '没有横线的手机也正常');
+  },
   async '新帖子的网页还没生成时，分享能打开的地址'() {
     const { page: p, ctx } = await open({ base, db: testDB(), uid: U, init: () => { window.__sys = []; Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sys.push(d.url); } }); }, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1' });
     let live = false; const asked = []; // 把 fongbee.com 指到本地文件，不碰真实网站

@@ -11,7 +11,11 @@
   --side:16px; --radius:14px; --r-img:14px; --r-ctl:12px; --tap:44px; --ic:24px;
   --ease:cubic-bezier(.2,.7,.3,1); --t:200ms;
   --bar-h:56px; --cats-h:48px; --tab-h:62px; --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+  --tab-b:var(--safe-b);
 }
+/* iPhone App 和主屏幕图标打开时：手机底部留的 34px 太空，只留够放那条横线的地方。浏览器里不动，因为底下可能有地址栏 */
+.is-app{--tab-b:max(0px,calc(var(--safe-b) - 20px))}
+@media (display-mode:standalone){body{--tab-b:max(0px,calc(var(--safe-b) - 20px))}}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:auto}
 html.sheet-open{overflow:hidden}
 body{background:var(--bg);color:var(--ink);font-size:var(--fs-body);line-height:1.55;-webkit-tap-highlight-color:transparent}
@@ -388,7 +392,7 @@ body.wide{padding:0;width:auto}
 
 /* ================= 手机和平板（1000px 以下） ================= */
 @media(max-width:1000px){
-  .layout{display:block;max-width:none;padding:0 0 calc(var(--tab-h) + var(--safe-b) + 12px);margin:0}
+  .layout{display:block;max-width:none;padding:0 0 calc(var(--tab-h) + var(--tab-b) + 12px);margin:0}
   .leftnav,.rightbar,.desk,.sheet .desk{display:none}
   .center{max-width:640px;margin:0 auto;width:100%}
   body.wide .center{max-width:1000px}
@@ -416,7 +420,7 @@ body.wide{padding:0;width:auto}
   [data-bar=sub] .center>.card.panel>.page-title:first-child{display:none}
   [data-bar=none] .topbar{display:none}
   /* 底部导航 */
-  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--tab-h) + var(--safe-b));padding:0 6px var(--safe-b);background:var(--bg);border-top:1px solid var(--line);box-shadow:none}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--tab-h) + var(--tab-b));padding:0 6px var(--tab-b);background:var(--bg);border-top:1px solid var(--line);box-shadow:none}
   .tabbar a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:var(--tab-h);font-size:14px;color:var(--faint);font-weight:500;padding:0}
   .tabbar a.on{color:var(--brand);font-weight:700}.tabbar a.on .i{stroke-width:2;fill:var(--brand-soft)}
   .tabbar .badge{top:5px;right:auto;left:calc(50% + 5px)}
@@ -429,7 +433,7 @@ body.wide{padding:0;width:auto}
   .no-tabs .tabbar{display:none}
   .no-tabs .layout{padding-bottom:0}
   .is-landing .tabbar{display:none}
-  .replybar{position:fixed;left:0;right:0;bottom:var(--kb,0px);padding-bottom:calc(8px + var(--safe-b))}
+  .replybar{position:fixed;left:0;right:0;bottom:var(--kb,0px);padding-bottom:calc(8px + var(--tab-b))}
   .kb .replybar{padding-bottom:8px}.kb .tabbar{display:none}
   /* 打字时，评论框下面垫上底色：iPhone 上的 Chrome 在键盘上面有一条半透明的工具栏，不垫的话后面的文字会露出来 */
   .replybar:focus-within::after,.kb .replybar::after{content:"";position:absolute;top:100%;left:0;right:0;max-width:none;height:50vh;background:var(--bg)}
@@ -444,13 +448,13 @@ body.wide{padding:0;width:auto}
   .center>.card{border-width:0 0 1px;border-radius:0;margin-bottom:0}
   .center>.row{padding:12px var(--side) 0}
   .center>#gl{padding:0 var(--side) 16px}
-  .toast{bottom:calc(var(--tab-h) + var(--safe-b) + 14px)}
+  .toast{bottom:calc(var(--tab-h) + var(--tab-b) + 14px)}
   /* 聊天：占满屏幕 */
   .chat{display:block;height:auto;min-height:0}.chat-list{border-right:0}.chat:not(.open) .chat-main{display:none}
   .is-chat .topbar,.is-chat .inbox-tabs,.is-chat .chat-list{display:none}
   .is-chat .chat{height:100vh;height:100dvh;padding:0;margin:0;border:0}.is-chat .chat-main{display:flex;height:100%}
   .chat:not(.open) .chat-main{display:none}
-  .is-chat .chat-head{padding-top:calc(8px + var(--safe-t))}.is-chat .chat-send{padding-bottom:calc(10px + var(--safe-b))}
+  .is-chat .chat-head{padding-top:calc(8px + var(--safe-t))}.is-chat .chat-send{padding-bottom:calc(10px + var(--tab-b))}
   .back-btn{display:grid}
 }
 @media(max-width:1000px) and (min-width:641px){

@@ -1075,7 +1075,8 @@ async function share(title, url, img) {
     pic(openSheet(`<div class="sh-done"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><h2>已经复制好了</h2></div>${card}<ol class="sh-steps"><li>${inWx ? '回到微信聊天' : '打开微信'}，选一个朋友或群</li><li>按住打字的地方不放</li><li>点“粘贴”，再发送</li></ol>${inWx ? '' : `<a class="btn wx-go" href="weixin://">${logo('wx')}打开微信</a>`}`, { label: '发到微信', cls: 'sheet-share' }).el);
   };
   if (inWx) return toWx(); // 已经在微信里：别的方式打不开，直接复制好
-  const q = encodeURIComponent(text), more = navigator.share ? `<button type="button" data-s="more"><i>${icon('dots')}</i>更多</button>` : `<a data-s="mail" href="mailto:?subject=${encodeURIComponent(title)}&body=${q}"><i>${icon('mail')}</i>邮件</a>`;
+  // iPhone 版 Chrome 的系统面板里，微信点了没反应（Chrome 交给微信的方式网页改不了），所以在那里不放“更多”，免得大家点进去白点
+  const q = encodeURIComponent(text), more = navigator.share && !/CriOS/.test(ua) ? `<button type="button" data-s="more"><i>${icon('dots')}</i>更多</button>` : `<a data-s="mail" href="mailto:?subject=${encodeURIComponent(title)}&body=${q}"><i>${icon('mail')}</i>邮件</a>`;
   const s = openSheet(`<h2>分享给朋友</h2>${card}<div class="sh-to"><button type="button" data-s="wx"><i class="wx">${logo('wx')}</i>微信</button><a data-s="wa" href="https://wa.me/?text=${q}" target="_blank" rel="noopener"><i class="wa">${logo('wa')}</i>WhatsApp</a><a data-s="sms" href="sms:?&body=${q}"><i class="sms">${icon('comment')}</i>短信</a>${more}</div>
     <button type="button" class="sh-copy" data-s="link">${icon('link')}<span>${esc(url.replace(/^https?:\/\//, ''))}</span><b>复制链接</b></button>`, { label: '分享给朋友', cls: 'sheet-share' });
   pic(s.el);

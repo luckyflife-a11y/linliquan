@@ -1,12 +1,13 @@
 import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.js';
-import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js';
+import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js?v=97';
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb } from './modules/feed-logic.js?v=90';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=93';
-import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=73';
+import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
+import { bindPlace } from './modules/place.js?v=97';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
@@ -1537,7 +1538,7 @@ async function renderEdit(kind, id) {
   if (currentPath() !== at) return; if (error) return loadFailed(error);
   if (!p || (isEv ? p.created_by : p.user_id) !== meId()) { v.innerHTML = emptyHTML('只有发布的人才能修改', '', '<a class="btn small" href="#/">回到首页</a>'); return; }
   const local = (iso) => { const x = new Date(iso); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
-  if (isEv) return renderCompose('event', { id, imgs: p.image_url ? [p.image_url] : [], d: { title: p.title, content: p.description, at: local(p.starts_at), loc: p.location, etype: p.type, area: p.neighborhood } });
+  if (isEv) return renderCompose('event', { id, imgs: p.image_url ? [p.image_url] : [], d: { title: p.title, content: p.description, at: local(p.starts_at), loc: p.location, pos: hasPos(p) ? { lat: p.lat, lon: p.lon, approx: !!p.loc_approx } : null, etype: p.type, area: p.neighborhood } });
   const trade = p.category === '二手', type = trade ? (p.price != null && +p.price === 0 ? 'free' : 'sell') : CAT_PUB[p.category] || 'life';
   return renderCompose(type, { id, imgs: [...p.image_urls], auto: titleRepeats(p.title, p.content),
     d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
@@ -1569,7 +1570,7 @@ async function renderCompose(type, edit) {
     ${t.title ? `<input class="cp-title" id="cpT" maxlength="100" aria-label="${isEv ? '活动名称' : '标题'}" placeholder="${recBiz ? '标题' : t.title}" value="${esc(d.title || '')}">` : ''}
     ${type === 'shop' && !recBiz && !edit ? '<div id="cpBiz"></div>' : ''}
     ${type === 'sell' ? `<div class="cp-two"><label class="cp-money"><span>价格 $</span><input type="number" inputmode="decimal" id="cpP" min="0" step="0.01" placeholder="不填就是面议" value="${esc(d.price ?? '')}"></label><label class="cp-money"><span>原价 $</span><input type="number" inputmode="decimal" id="cpO" min="0" step="0.01" placeholder="可以不填" value="${esc(d.orig ?? '')}"></label></div>` : ''}
-    ${isEv ? `<label class="cp-row">${icon('events')}<span>开始时间</span><input type="datetime-local" id="cpAt" value="${esc(d.at || when())}"></label><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc || '')}"></label>` : ''}
+    ${isEv ? `<label class="cp-row">${icon('events')}<span>开始时间</span><input type="datetime-local" id="cpAt" value="${esc(d.at || when())}"></label><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc || '')}"></label><div class="pl" id="cpPlace"></div>` : ''}
     <textarea class="cp-text" id="cpC" maxlength="${isEv ? 3000 : 5000}" aria-label="内容" placeholder="${t.ph}">${esc(d.content || '')}</textarea>
     <div class="cp-pics" id="cpPics"></div>
     <div class="cp-rows">
@@ -1582,7 +1583,8 @@ async function renderCompose(type, edit) {
   { const x = v.querySelector('.cp-types'); if (x) x.scrollLeft = x.querySelector('.on').offsetLeft - 120; }
   const val = (id) => $(id)?.value.trim() ?? '', max = isEv ? 1 : 6, go = $('#cpGo');
   if (gid) sb.from('linli_groups').select('name').eq('id', gid).maybeSingle().then(({ data }) => { const e = $('#cpG'); if (e) e.textContent = data?.name || '小组'; });
-  const read = () => ({ title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), at: val('#cpAt'), loc: val('#cpLoc'), mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
+  let pos = isEv && hasPos(d.pos) ? d.pos : null; const hadPos = !!pos;
+  const read = () => ({ title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), at: val('#cpAt'), loc: val('#cpLoc'), pos, mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
   const ready = () => { const x = read(); go.classList.toggle('dim', !(t.title ? x.title && (type !== 'shop' || x.content) : x.content)); };
   const save = () => { ready(); if (ctx) return; const x = read(); if (hasText(x)) localStorage.setItem('draft.' + type, JSON.stringify(x)); else localStorage.removeItem('draft.' + type); };
   const grow = (e) => { e.style.height = 'auto'; e.style.height = Math.max(e.scrollHeight, 120) + 'px'; };
@@ -1599,6 +1601,7 @@ async function renderCompose(type, edit) {
     redirect('/new/' + k);
   });
   $('#cpX').onclick = () => { if (!ctx && hasText(read())) toast('草稿已保存，下次可以接着写'); else files.length = 0; goBack(edit ? (isEv ? '/e/' : '/post/') + edit.id : '/'); };
+  if (isEv) bindPlace({ input: $('#cpLoc'), box: $('#cpPlace'), pos, area: () => areaValue('cpHood') || home, change: (p) => { pos = p; save(); }, esc, icon });
   photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片');
   ready(); grow($('#cpC'));
   let biz = recBiz; if (type === 'shop' && !recBiz && !edit) biz = bindShopPick((b) => { biz = b; ready(); });
@@ -1616,7 +1619,7 @@ async function renderCompose(type, edit) {
       for (let i = 0; i < files.length; i++) { go.textContent = T(`图片 ${i + 1}/${files.length}`); urls.push(typeof files[i] === 'string' ? files[i] : await uploadImage(files[i])); }
       go.textContent = T(edit ? '保存中…' : '发布中…');
       const num = (s) => (s === '' ? null : Math.max(0, Number(s) || 0));
-      const row = isEv ? { title: x.title, type: x.etype, starts_at: new Date(x.at).toISOString(), location: x.loc || null, neighborhood, description: x.content || null, image_url: urls[0] || null }
+      const row = isEv ? { title: x.title, type: x.etype, starts_at: new Date(x.at).toISOString(), location: x.loc || null, ...(x.pos && x.loc ? { lat: x.pos.lat, lon: x.pos.lon, loc_approx: x.pos.approx } : hadPos ? { lat: null, lon: null, loc_approx: false } : {}), neighborhood, description: x.content || null, image_url: urls[0] || null }
         : { topic: x.topic || null, title: t.title ? x.title : edit && !edit.auto ? edit.d.title : deriveTitle(x.content), content: x.content || x.title, neighborhood, image_urls: urls,
           price: type === 'free' ? 0 : type === 'sell' ? num(x.price) : null, orig_price: type === 'sell' ? num(x.orig) : null, market_cat: trade ? x.mcat : null };
       const tb = sb.from(isEv ? 'linli_events' : 'linli_posts');
@@ -2616,16 +2619,19 @@ async function renderEvents() {
 }
 async function renderEvent(id) {
   const v = $('#view'); v.innerHTML = skeleton('post', 1);
-  const { data: e, error: bad } = await sb.from('linli_events').select(EV_FIELDS + ',linli_profiles!linli_events_created_by_fkey(nickname,avatar_url)').eq('id', id).maybeSingle();
+  const { data: e, error: bad } = await sb.from('linli_events').select('*,linli_event_rsvps(user_id),linli_profiles!linli_events_created_by_fkey(nickname,avatar_url)').eq('id', id).maybeSingle();
   if (currentPath() !== '/e/' + id) return; if (bad) return loadFailed(bad);
   if (!e) { v.innerHTML = emptyHTML('找不到这个活动', '可能已经被取消了。', '<a class="btn small" href="#/events">看其他活动</a>'); return; }
   const mine = e.created_by === meId(), n = e.linli_event_rsvps?.length || 0, link = location.origin + location.pathname + '#/e/' + id;
+  const where = hasPos(e) ? { lat: e.lat, lon: e.lon, name: '活动', show_address: !e.loc_approx } : null;
   v.innerHTML = `<article class="ev-page">${e.image_url ? `<button class="ev-hero" id="evPic" aria-label="看大图"><img src="${esc(e.image_url)}" alt=""></button>` : ''}
     <p class="p-tag"><b>${esc(e.type || '活动')}</b></p><h1>${esc(e.title)}</h1>
     <div class="facts"><div>${icon('events')}<span>${evTime(e.starts_at)}</span></div><div>${icon('pin')}<span>${esc([e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定')}</span></div><div>${icon('groups')}<span>${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span></div></div>
+    ${where ? `<div class="ev-where"><div class="bp-map" id="evMap"></div>${exact(where) ? `<a class="btn small" href="${navUrl(where)}" target="_blank" rel="noopener">${icon('locate', 's')}导航</a>` : '<p class="p-meta">地图上是大概位置，详细地址请私信问发起人</p>'}</div>` : ''}
     <a class="ev-host" href="#/u/${e.created_by}">${avatar(e.linli_profiles, e.created_by, 'sm')}<span>${esc(e.linli_profiles?.nickname || '邻居')}<small>发起人</small></span></a>
     ${e.description ? `<p class="body">${linkify(e.description)}</p>` : ''}
     <div class="ev-acts">${goingHTML(e)}<button class="btn small ghost" id="evShare">${icon('share', 's')}分享</button>${mine ? '' : `<button class="btn small ghost" id="evAsk">${icon('chat', 's')}问发起人</button>`}<button class="iconbtn" id="evMore" aria-label="更多">${icon('dots')}</button></div></article>`;
+  if (where) bizMiniMap($('#evMap'), where, esc).catch(() => $('#evMap')?.remove());
   bindGoing(v, [e], () => renderEvent(id));
   if ($('#evPic')) $('#evPic').onclick = () => openViewer([e.image_url]);
   $('#evShare').onclick = () => share(e.title, link, e.image_url);

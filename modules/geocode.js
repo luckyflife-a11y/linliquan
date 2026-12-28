@@ -26,9 +26,11 @@ function fromPhoton(f) {
 }
 const inNA = (r) => ['ca', 'us'].includes(r.address.country_code);
 
-async function suggest(q, limit = 5) {
-  const url = `${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=${limit + 3}&lang=en&bbox=${NA_BBOX}`;
-  const j = await fetch(url).then((x) => (x.ok ? x.json() : { features: [] }));
+// near：{lat, lon}，有的话附近的结果排在前面；strict：服务忙时报错，而不是当成“没找到”
+async function suggest(q, limit = 5, near = null, strict = false) {
+  const url = `${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=${limit + 3}&lang=en&bbox=${NA_BBOX}${near ? `&lat=${near.lat}&lon=${near.lon}` : ''}`;
+  const j = await fetch(url).then((x) => (x.ok ? x.json() : { features: [], busy: true }));
+  if (j.busy && strict) throw new Error('地图服务忙');
   const seen = new Set();
   return (j.features || []).map(fromPhoton).filter(inNA).filter((r) => {
     const a = r.address, k = [r.name, a.house_number, a.road, a.neighbourhood, a.suburb, a.city, a.state].join('|');

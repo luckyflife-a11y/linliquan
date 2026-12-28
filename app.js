@@ -46,9 +46,9 @@ async function fillSocial(root, before = () => {}) {
   const box = root && root.querySelector('.social-box'); if (!box) return;
   const on = await loadSocial();
   // App 里只用邮箱登录：谷歌不允许在 App 内置浏览器登录，苹果登录在 App 里也走网页跳转，容易出问题
-  const list = isApp() ? [] : SOCIAL.filter((x) => on[x.id] || !IS_PROD);
-  if (!list.length) return;
-  box.innerHTML = `<div class="social-or"><span>${T('或者')}</span></div><div class="social-row">${list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('')}</div>`;
+  const inWx = /MicroMessenger/i.test(navigator.userAgent), list = isApp() ? [] : SOCIAL.filter((x) => (on[x.id] || !IS_PROD) && !(inWx && x.id === 'google')); // 谷歌不允许在微信里登录，点了只会看到报错
+  if (!list.length && !inWx) return;
+  box.innerHTML = `<div class="social-or"><span>${T('或者')}</span></div><div class="social-row">${list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('')}</div>${inWx ? `<p class="muted small">${T('想用谷歌登录？点右上角的“···”，选“在浏览器打开”。')}</p>` : ''}`;
   box.hidden = false;
   box.querySelectorAll('[data-sso]').forEach((b) => b.onclick = async () => {
     const id = b.dataset.sso;
@@ -1859,7 +1859,7 @@ function renderLogin(mode = 'login') {
     <nav class="rows">${[['about', 'home', '关于邻里圈'], ['rules', 'shield', '社区守则与隐私'], ['business', 'store', '商家中心']].map(([p, i, l]) => `<a href="#/${p}">${icon(i)}<span>${l}</span>${icon('right', 's')}</a>`).join('')}
       ${state.watchOn ? `<a href="#/watch">${icon('warn')}<span>邻里守望 · 紧急帮助</span>${icon('right', 's')}</a>` : ''}
       <button id="lpLang" data-noconv>${icon('globe')}<span>${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</span></button></nav></div>`;
-  bindJoinForm($('#view'), readyPath(prevPath())); $('#lpLang').onclick = toggleLang;
+  bindJoinForm($('#view'), state.joinBack || readyPath(prevPath())); $('#lpLang').onclick = toggleLang;
   if (old) { const e = $('#jerr'); e.textContent = '这个邮件链接已经用过或过期了。如果之前点过确认，直接登录就可以；还没确认的，登录时可以重新发送。'; e.hidden = false; }
 }
 // 新用户登录前正要做一件事（点赞、发帖…）：只问城市和昵称，马上接着做；完整的欢迎引导可以以后再看
@@ -3456,6 +3456,9 @@ function paint(h, keep) {
     localStorage.removeItem('pending');
     doTodo(pend.act).catch(() => {}).then(() => { if (currentPath() === pend.path) route(); else redirect(pend.path); }); return;
   }
+  const from = /^\/signup\/(\d+)$/.exec(h); // 从分享出去的帖子网页点“加入邻里圈”进来：直接注册，完成后回到那条帖子
+  if (from) { state.joinBack = '/post/' + from[1]; redirect(state.session ? state.joinBack : '/signup'); return; }
+  if (!['/login', '/signup', '/forgot'].includes(h)) state.joinBack = null;
   if (state.session && ['/login', '/signup'].includes(h)) { redirect('/'); return; }
   if (h === '/business') return renderBizLanding();
   renderChrome();

@@ -68,6 +68,11 @@ const T = {
     await p.locator('#jback').click(); await p.waitForTimeout(200); await p.fill('#jpass', PASS); await p.click('#jgo'); await p.waitForTimeout(900); ok(await p.evaluate(() => !!Object.keys(localStorage).find((k) => /auth-token$/.test(k))), '原来的浏览器：验证后可以直接登录');
     const e = await phone({ hash: '#/login' }); await e.click('[data-mode=signup]'); await e.fill('#jemail', 'lin@example.com'); await e.fill('#jpass', 'whatever99'); await e.click('#jgo'); await e.waitForTimeout(1000); ok(/已经注册/.test(await text(e, '#jerr')) && !/查收邮件/.test(await text(e, '#view')), '已注册的邮箱：告诉用户直接登录');
   },
+  async '从帖子网页点加入：注册、点邮件，最后回到那条帖子'() {
+    const mail = `join${tag}@example.com`, p = await phone({ hash: '#/signup/5' }); await p.waitForSelector('#joinForm'); ok(await p.locator('[data-mode=signup].on').count() === 1, '直接是注册'); await p.fill('#jemail', mail); await p.fill('#jpass', PASS); await p.click('#jgo'); await p.waitForTimeout(1200);
+    const link = mails.filter((m) => m.to === mail).at(-1)?.link; ok(!!link, '收到确认邮件'); const o = await phone({ go: false }); await o.goto(link); await o.waitForSelector('#qsGo', { timeout: 5000 }).catch(() => {}); ok(await o.locator('#qsGo').count() === 1, '只问城市和昵称 ' + await at(o)); ok(/post\/5/.test(await o.evaluate(() => localStorage.getItem('pending') || '')), '记得要回到那条帖子');
+    const q = await phone({ hash: '#/signup/5' }); await q.click('[data-mode=login]'); await q.fill('#jemail', 'lin@example.com'); await q.fill('#jpass', PASS); await q.click('#jgo'); await q.waitForTimeout(1300); ok(await at(q) === '#/post/5', '老用户改点登录后，也回到那条帖子 ' + await at(q));
+  },
   async '登录后回到原来的页面'() {
     const p = await phone(); const { from } = await openFrom(p); const h = await at(p); await p.fill('#ctext', '（测试）登录后接着发'); await p.click('#csend'); await p.waitForTimeout(400); await p.fill('.sheet-join #jemail', 'lin@example.com'); await p.fill('.sheet-join #jpass', PASS); await p.click('.sheet-join #jgo'); await p.waitForTimeout(1300);
     ok(await at(p) === h, '登录后还在这条帖子'); ok(await p.inputValue('#ctext') === '（测试）登录后接着发', '评论内容还在'); ok(!await p.locator('.sheet-bg').count(), '登录窗口已关'); await free(p, '登录后'); await backTo(p, '#/', from, '登录后返回', 1500);

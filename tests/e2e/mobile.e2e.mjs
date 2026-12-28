@@ -1,5 +1,6 @@
 // 手机改版的完整流程测试。运行：CHROME=… OPENCC_DIR=… node tests/e2e/mobile.e2e.mjs
 // 外部服务全部换成假的（见 harness.mjs），不会碰到真实网站和真实数据。
+import { readdirSync } from 'node:fs';
 import { serve, open, closeAll, testDB } from './harness.mjs';
 import { mkdirSync } from 'node:fs';
 const ROOT = new URL('../../', import.meta.url).pathname, PORT = +process.env.PORT || 8133;
@@ -76,6 +77,15 @@ const T = {
       const pad = () => p.evaluate(() => { const s = getComputedStyle(document.querySelector('#cform'), '::after'); return s.content !== 'none' && parseFloat(s.height) > 200 && parseFloat(s.width) >= innerWidth && s.backgroundColor === 'rgb(255, 255, 255)'; });
       ok(!await pad(), '没打字时不垫'); await p.click('#ctext'); ok(await pad(), '打字时垫了底色'); ok(!p.errors.length, '没有报错：' + p.errors);
     }
+  },
+  async '分享出去的帖子网页：点“加入邻里圈”直接是注册'() {
+    const id = readdirSync(ROOT + '/p')[0], WX = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50';
+    const { page: p } = await open({ base, db: testDB(), hash: `p/${id}/index.html`, ua: WX }); await p.tap('.top .j'); await p.waitForSelector('#joinForm'); await p.waitForTimeout(500);
+    const g = await p.evaluate(() => ({ on: document.querySelector('[data-mode].on').dataset.mode, go: document.querySelector('#jgo').textContent, h: location.hash, google: document.querySelectorAll('[data-sso=google]').length, tip: document.querySelector('.social-box').textContent, over: document.documentElement.scrollWidth - innerWidth, y: document.querySelector('#jgo').getBoundingClientRect().bottom - innerHeight }));
+    ok(g.on === 'signup' && g.go === '注册' && g.h === '#/signup', '直接是注册表单 ' + JSON.stringify(g)); ok(!g.google && /在浏览器打开/.test(g.tip), '微信里不放谷歌按钮，说明怎么用'); ok(g.over <= 0 && g.y <= 0, '不用往下滑就能看到注册按钮'); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'j.png' });
+    await p.goBack(); await p.waitForTimeout(500); ok(await p.locator('.top .j').count() === 1, '返回还是刚才的帖子网页'); ok(!p.errors.length, '没有报错：' + p.errors);
+    const { page: s } = await open({ base, db: testDB(), hash: '#/signup/902' }); await s.waitForSelector('#joinForm'); await s.waitForTimeout(400); ok(await s.locator('[data-sso=google]').count() === 1, '普通浏览器还有谷歌登录');
+    const { page: u } = await open({ base, db: testDB(), uid: U, hash: '#/signup/902' }); await u.waitForTimeout(500); ok(await u.evaluate(() => location.hash) === '#/post/902', '已经登录的人直接看那条帖子');
   },
   async '分享：发到微信是复制好再粘贴；其他方式用系统面板；电脑直接复制'() {
     const init = () => { window.__clip = []; window.__sys = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { if (window.__noclip) throw new Error('no'); window.__clip.push(t); } } }); Object.defineProperty(navigator, 'share', { value: async (d) => { window.__sys.push(d); }, configurable: true }); window.prompt = (a, b) => { window.__ask = b; }; };

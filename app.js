@@ -9,7 +9,7 @@ import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, qui
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=97';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, shareLink, initPush, forgetPush } from './modules/native.js?v=69';
+import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth } from './modules/native.js?v=100';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -46,8 +46,8 @@ function socialBlock() { return '<div class="social-box" hidden></div>'; }
 async function fillSocial(root, before = () => {}) {
   const box = root && root.querySelector('.social-box'); if (!box) return;
   const on = await loadSocial();
-  // App 里只用邮箱登录：谷歌不允许在 App 内置浏览器登录，苹果登录在 App 里也走网页跳转，容易出问题
-  const inWx = /MicroMessenger/i.test(navigator.userAgent), list = isApp() ? [] : SOCIAL.filter((x) => (on[x.id] || !IS_PROD) && !(inWx && x.id === 'google')); // 谷歌不允许在微信里登录，点了只会看到报错
+  // App 里：新版 App 用系统安全浏览器窗口登录谷歌/苹果；旧版（没有那个插件）只用邮箱
+  const inWx = /MicroMessenger/i.test(navigator.userAgent), list = isApp() ? (canNativeLogin() ? SOCIAL.filter((x) => on[x.id]) : []) : SOCIAL.filter((x) => (on[x.id] || !IS_PROD) && !(inWx && x.id === 'google')); // 谷歌不允许在微信里登录，点了只会看到报错
   if (!list.length && !inWx) return;
   box.innerHTML = `<div class="social-or"><span>${T('或者')}</span></div><div class="social-row">${list.map((x) => `<button type="button" class="social-btn s-${x.id}" data-sso="${x.id}">${x.svg}<span>${T(x.label)}</span></button>`).join('')}</div>${inWx ? `<p class="muted small">${T('想用谷歌登录？点右上角的“···”，选“在浏览器打开”。')}</p>` : ''}`;
   box.hidden = false;
@@ -55,6 +55,15 @@ async function fillSocial(root, before = () => {}) {
     const id = b.dataset.sso;
     if (!on[id]) return toast(id === 'google' ? '谷歌登录还在开通中，请先用邮箱注册' : '苹果登录还在开通中，请先用邮箱注册');
     b.disabled = true; before();
+    if (isApp()) {
+      const err = await nativeOAuth(sb, id, (e) => {
+        b.disabled = false;
+        if (e) { if (!/cancel/i.test(String(e.message || e))) toast('快速登录没有完成，可以再试一次，或用邮箱登录'); return; }
+        location.hash = '#/';
+      });
+      if (err) { b.disabled = false; toast(zhError(err)); }
+      return;
+    }
     const { error } = await sb.auth.signInWithOAuth({ provider: id, options: { redirectTo: location.origin + location.pathname } });
     if (error) { b.disabled = false; toast(zhError(error)); }
   });

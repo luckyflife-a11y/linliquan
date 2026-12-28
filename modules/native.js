@@ -44,3 +44,44 @@ export async function forgetPush(sb) {
   try { await Push.unregister(); } catch {}
   pushReady = false;
 }
+
+// 快速登录（谷歌 / 苹果）：App 里不能在内嵌网页里登录（谷歌会拒绝），
+// 所以用系统的安全浏览器窗口打开登录页，登录完苹果/谷歌跳回 com.fongbee.linliquan://login-callback，
+// App 收到这个地址后关掉窗口、把登录信息交给网站。旧版 App 没有 Browser 插件，就不显示这两个按钮。
+export const NATIVE_REDIRECT = 'com.fongbee.linliquan://login-callback';
+export const canNativeLogin = () => !!(plugin('Browser') && plugin('App'));
+let authHooked = false, finHooked = false, authDone = () => {};
+function hookAuthReturn(sb) {
+  const App = plugin('App'), Browser = plugin('Browser');
+  if (authHooked || !App) return;
+  authHooked = true;
+  App.addListener('appUrlOpen', async (e) => {
+    const url = (e && e.url) || '';
+    if (!url.startsWith(NATIVE_REDIRECT)) return;
+    try { await Browser.close(); } catch {}
+    const done = authDone;
+    const q = new URLSearchParams((url.split('#')[1] || '') + '&' + (url.split('?')[1] || '').split('#')[0]);
+    try {
+      if (q.get('access_token') && q.get('refresh_token')) {
+        const { error } = await sb.auth.setSession({ access_token: q.get('access_token'), refresh_token: q.get('refresh_token') });
+        done(error);
+      } else if (q.get('code')) {
+        const { error } = await sb.auth.exchangeCodeForSession(q.get('code'));
+        done(error);
+      } else done(new Error(q.get('error_description') || q.get('error') || 'cancelled'));
+    } catch (err) { done(err); }
+  });
+}
+// 返回 null 表示已打开登录窗口；返回错误表示没打开
+export async function nativeOAuth(sb, provider, done) {
+  let settled = false;
+  authDone = (e) => { if (settled) return; settled = true; done(e); };
+  hookAuthReturn(sb);
+  // 用户自己关掉登录窗口：把按钮恢复，不报错
+  const B = plugin('Browser');
+  if (B && !finHooked) { finHooked = true; B.addListener('browserFinished', () => setTimeout(() => authDone(new Error('cancelled')), 1500)); }
+  const { data, error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: NATIVE_REDIRECT, skipBrowserRedirect: true } });
+  if (error || !data || !data.url) return error || new Error('no url');
+  await plugin('Browser').open({ url: data.url, presentationStyle: 'popover' });
+  return null;
+}

@@ -53,7 +53,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>使用“我附近”时，邻里圈需要你的大概位置来显示离你最近的商家。位置只在手机上使用，不会保存。</string>
+	<string>邻里圈用你的位置找到你所在的城市 / 地区，并显示离你最近的商家。为了查询城市和天气，位置坐标会发送给地图和天气服务；邻里圈不会保存你的坐标。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>拍照后可以直接发到帖子、二手物品或头像里。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

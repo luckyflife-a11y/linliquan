@@ -85,3 +85,36 @@ export async function nativeOAuth(sb, provider, done) {
   await plugin('Browser').open({ url: data.url, presentationStyle: 'popover' });
   return null;
 }
+
+// 键盘：App 里去掉键盘上方的 ^ v ✓ 小条；点页面空白处收起键盘（多行输入框也能收起）。
+// 浏览器里什么都不做（网页没法去掉 Safari/Chrome 自己的小条）。
+let kbReady = false;
+export function initKeyboard() {
+  if (kbReady || !isApp()) return; kbReady = true;
+  const K = plugin('Keyboard');
+  if (K && K.setAccessoryBarVisible) K.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
+  const typing = (el) => el && el.matches && el.matches('input,textarea,select,[contenteditable],[contenteditable] *');
+  // App 里网页自己感觉不到键盘，由键盘插件告诉我们键盘多高：底部输入栏抬到键盘上面，正在填的框不被挡住
+  if (K && K.addListener) {
+    const root = document.documentElement;
+    const setKb = (h) => {
+      const shrunk = h > 0 && window.innerHeight < screen.height - h / 2; // 万一页面已经自己缩短了，就不用再抬
+      const kb = h > 0 && !shrunk ? Math.round(h) : 0;
+      root.style.setProperty('--kb', kb + 'px'); root.classList.toggle('kb', kb > 0); root.classList.toggle('kb-app', kb > 0);
+      if (kb) setTimeout(() => {
+        const a = document.activeElement; if (!typing(a) || a.closest('.replybar,.chat-send')) return;
+        const r = a.getBoundingClientRect(), lim = window.innerHeight - kb - 16;
+        if (r.bottom > lim) window.scrollBy({ top: r.bottom - lim, behavior: 'smooth' });
+      }, 60);
+    };
+    K.addListener('keyboardWillShow', (e) => setKb((e && e.keyboardHeight) || 0));
+    K.addListener('keyboardWillHide', () => setKb(0));
+  }
+  document.addEventListener('touchstart', (e) => {
+    const a = document.activeElement;
+    if (!typing(a)) return;
+    const t = e.target;
+    if (typing(t) || (t.closest && t.closest('button,a,label,[role=button],.replybar,#cform'))) return;
+    a.blur();
+  }, { passive: true });
+}

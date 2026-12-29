@@ -94,6 +94,7 @@ export function bindHideOnScroll(body = document.body) {
 // ---------- 手机键盘：弹出时把底部的输入栏抬到键盘上面，收起后放回去 ----------
 export function bindKeyboard(root = document.documentElement) {
   const vv = window.visualViewport; if (!vv) return;
+  const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Keyboard) return; // App 里由键盘插件处理（native.js）
   const typing = () => document.activeElement?.matches?.('input,textarea,select');
   const run = () => {
     const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), on = typing() && vv.scale < 1.05 && kb > 120;

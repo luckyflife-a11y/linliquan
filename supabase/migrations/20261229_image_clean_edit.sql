@@ -15,13 +15,8 @@ begin
   return null;
 exception when others then return null; -- 照片没排上队，也不能让删除或修改失败
 end $$;
-drop trigger if exists linli_image_clean on public.linli_businesses;
-create trigger linli_image_clean after delete on public.linli_businesses for each row execute function public.linli_image_after_delete();
-drop trigger if exists linli_image_clean on public.linli_campaigns;
-create trigger linli_image_clean after delete on public.linli_campaigns for each row execute function public.linli_image_after_delete();
-drop trigger if exists linli_image_edit on public.linli_posts;
-create trigger linli_image_edit after update of image_urls on public.linli_posts for each row when (old.image_urls is distinct from new.image_urls) execute function public.linli_image_after_delete();
-drop trigger if exists linli_image_edit on public.linli_events;
-create trigger linli_image_edit after update of image_url on public.linli_events for each row when (old.image_url is distinct from new.image_url) execute function public.linli_image_after_delete();
-drop trigger if exists linli_image_edit on public.linli_businesses;
-create trigger linli_image_edit after update of cover_url, photo_urls on public.linli_businesses for each row when (old.cover_url is distinct from new.cover_url or old.photo_urls is distinct from new.photo_urls) execute function public.linli_image_after_delete();
+create or replace trigger linli_image_clean after delete on public.linli_businesses for each row execute function public.linli_image_after_delete();
+create or replace trigger linli_image_clean after delete on public.linli_campaigns for each row execute function public.linli_image_after_delete();
+create or replace trigger linli_image_edit after update of image_urls on public.linli_posts for each row when (old.image_urls is distinct from new.image_urls) execute function public.linli_image_after_delete();
+create or replace trigger linli_image_edit after update of image_url on public.linli_events for each row when (old.image_url is distinct from new.image_url) execute function public.linli_image_after_delete();
+create or replace trigger linli_image_edit after update of cover_url, photo_urls on public.linli_businesses for each row when (old.cover_url is distinct from new.cover_url or old.photo_urls is distinct from new.photo_urls) execute function public.linli_image_after_delete();

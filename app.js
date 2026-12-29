@@ -1,6 +1,6 @@
 import { wxText, wxIcon, streetOf, shortAddr } from './modules/location-labels.js';
 import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js?v=97';
-import { catLabel, zhError } from './modules/display.js';
+import { catLabel, zhError } from './modules/display.js?v=114';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=109';
@@ -11,6 +11,7 @@ import { bindPlace } from './modules/place.js?v=110';
 import { DM_BUCKET, dmHTML, playVoice, stopVoice, canRecord, audioExt, bindVoice, pickLocation, showLocation } from './modules/dm.js?v=110';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
 import { drawInvite, drawNote } from './modules/invite.js?v=111';
+import { askPhone } from './modules/phone.js?v=114';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=113';
@@ -152,6 +153,17 @@ const linkify = (s) => {
   return t.replace(/\u0000(\d+)\u0000/g, (m, i) => keep[+i]);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 需要先验证手机的操作：数据库说要验证，就弹出小窗口，验证好了自动再做一次
+async function gated(run) {
+  let r = await run();
+  if (/need_phone/.test(r.error?.message || '') && await askPhone({ sb, T, lang: state.lang })) { if (state.profile) state.profile.phone_ok = true; toast('手机验证好了'); r = await run(); }
+  return r;
+}
+const phoneTag = () => `<em class="ph-ok">${icon('check', 's')}已验证手机</em>`;
+// 在名字旁边补上“已验证手机”（查不到就不显示）
+function markPhone(uid, el) {
+  if (el && uid) sb.from('linli_profiles').select('phone_ok').eq('id', uid).maybeSingle().then(({ data }) => { if (data?.phone_ok && el.isConnected && !el.querySelector('.ph-ok')) el.insertAdjacentHTML('beforeend', T(phoneTag())); });
+}
 function toast(msg) {
   const t = $('#toast'); t.textContent = T(msg); t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
@@ -1499,7 +1511,7 @@ async function renderPost(id) {
     + (trade && mine ? `<div class="deal"><span><b>${p.sold ? soldWord(p) : isFree(p) ? '还在送' : '还在卖'}</b><small>${isFree(p) ? '送出' : '卖掉'}以后标记一下，邻居就不会再问了</small></span><button class="btn ghost" id="soldBtn">${p.sold ? '重新上架' : '标记为' + soldWord(p)}</button></div>` : '')
     + `<section class="comments" aria-label="评论"><h2>评论 <span id="cN">${nCom(p) || ''}</span></h2><div id="clist">${nCom(p) ? skeleton('row', 2) : ''}</div></section>
     <form class="replybar" id="cform"><div class="rb-to" id="rbTo" hidden></div><div class="rb-in">${state.session ? avatar(state.profile, meId(), 'sm') : ''}<textarea id="ctext" rows="1" maxlength="1900" placeholder="说点什么…" aria-label="写评论"></textarea><button class="btn small" id="csend" disabled>发送</button></div></form>`;
-  bindPosts(v, [p]);
+  bindPosts(v, [p]); markPhone(p.user_id, v.querySelector('article.full .p-head .p-meta'));
   if ($('#soldBtn')) $('#soldBtn').onclick = () => markSold(p);
   if ($('#dmBtn')) $('#dmBtn').onclick = () => startDM(p.user_id, { post_id: p.id });
   if ($('#offBtn')) $('#offBtn').onclick = () => makeOffer(p);
@@ -1515,7 +1527,7 @@ function makeOffer(p) {
     e.preventDefault(); if (go.disabled) return; const n = Math.round(Number(inp.value) * 100) / 100;
     if (!(n > 0) || n > 1e7) { inp.focus(); return toast('请填写你想出的价钱'); }
     go.disabled = true;
-    const { error } = await sb.from('linli_messages').insert({ recipient_id: p.user_id, body: T(`你好，我想出 $${n.toLocaleString('en-US')} 买“${p.title}”，可以吗？`), post_id: p.id });
+    const { error } = await gated(() => sb.from('linli_messages').insert({ recipient_id: p.user_id, body: T(`你好，我想出 $${n.toLocaleString('en-US')} 买“${p.title}”，可以吗？`), post_id: p.id }));
     go.disabled = false; if (error) return toast(zhError(error));
     s.close('ok'); toast('出价已发给卖家'); startDM(p.user_id, { post_id: p.id });
   };
@@ -1749,7 +1761,7 @@ async function renderCompose(type, edit) {
         : { topic: x.topic || null, title: t.title ? x.title : edit && !edit.auto ? edit.d.title : deriveTitle(x.content), content: x.content || x.title, neighborhood, image_urls: urls,
           price: !trade ? null : x.gift ? 0 : num(x.price), orig_price: trade && !x.gift ? num(x.orig) : null, market_cat: trade ? x.mcat : null, ...(trade ? { negotiable: !x.gift && x.nego && +x.price > 0 } : {}) };
       const tb = sb.from(isEv ? 'linli_events' : 'linli_posts');
-      const { data, error } = await (edit ? tb.update(row).eq('id', edit.id) : tb.insert(isEv ? row : { ...row, business_id: biz?.id || null, group_id: gid, category: t.cat })).select('id').single();
+      const { data, error } = await gated(() => (edit ? tb.update(row).eq('id', edit.id) : tb.insert(isEv ? row : { ...row, business_id: biz?.id || null, group_id: gid, category: t.cat })).select('id').single());
       if (error) throw error;
       if (isEv && (url || edit)) { // 链接没存上：新活动就撤回，免得发出一个没有链接的活动
         const lk = sb.from('linli_event_links'), { error: bad } = await (url ? lk.upsert({ event_id: data.id, url }) : lk.delete().eq('event_id', data.id));
@@ -1786,7 +1798,7 @@ async function renderProfile(uid, tab = 'posts') {
   if (!prof) { v.innerHTML = emptyHTML('找不到这位邻居', ''); return; }
   state.profMemo = prof; if (memo && state.profTab?.[0] === uid) tab = state.profTab[1];
   const tabs = [['posts', '帖子'], ['replies', '回复'], ...(mine ? [['saved', '收藏']] : []), ['events', '活动']];
-  v.innerHTML = `<header class="prof"><div class="pf-top"><div><h1>${esc(prof.nickname)}</h1><p class="p-meta">${esc(areaName(prof.neighborhood))} · ${new Date(prof.created_at).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })}加入</p></div>${avatar(prof, uid, 'lg')}</div>
+  v.innerHTML = `<header class="prof"><div class="pf-top"><div><h1>${esc(prof.nickname)}</h1><p class="p-meta">${esc(areaName(prof.neighborhood))} · ${new Date(prof.created_at).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long' })}加入</p>${prof.phone_ok ? phoneTag() : ''}</div>${avatar(prof, uid, 'lg')}</div>
     <p class="pf-bio">${prof.bio ? esc(prof.bio) : mine ? '<a href="#/me">写一句介绍，让邻居认识你</a>' : '<span class="muted">这位邻居还没有写简介</span>'}</p>
     <p class="p-meta" id="pfN">&nbsp;</p>
     <div class="pf-acts">${mine ? `<a class="btn small ghost" href="#/me">编辑资料</a><a class="btn small ghost" href="#/settings">${icon('gear', 's')}设置</a>` : `${isBlocked(uid) ? '' : `${state.social ? followBtn(uid) : ''}<button class="btn small ${state.social ? 'ghost' : ''}" id="profDM">发私信</button>`}<button class="iconbtn" id="profMore" aria-label="更多">${icon('dots')}</button>`}</div></header>
@@ -1845,13 +1857,14 @@ async function renderNotifySettings() {
 }
 function renderSettings() {
   const on = !!state.session, row = (h, i, l) => `<a href="${h}">${icon(i)}<span>${l}</span>${icon('right', 's')}</a>`;
-  $('#view').innerHTML = `<div class="set-page">${on ? `<h2 class="sec-t">账号</h2><nav class="rows">${row('#/me', 'user', '编辑资料、删除账号')}${row('#/blocked', 'ban', '屏蔽名单')}${row('#/settings/notify', 'bell', '提醒设置（App 和邮件）')}</nav>` : ''}
+  $('#view').innerHTML = `<div class="set-page">${on ? `<h2 class="sec-t">账号</h2><nav class="rows">${row('#/me', 'user', '编辑资料、删除账号')}${row('#/blocked', 'ban', '屏蔽名单')}${row('#/settings/notify', 'bell', '提醒设置（App 和邮件）')}<span id="stPh"></span></nav>` : ''}
     <h2 class="sec-t">显示</h2><nav class="rows"><button id="stLang" data-noconv>${icon('globe')}<span>${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</span></button><button id="stCity">${icon('pin')}<span>正在看：${esc(viewArea() ? areaName(viewArea()) : '所有地区')}</span>${icon('right', 's')}</button></nav>
     <h2 class="sec-t">商家</h2><nav class="rows"><span id="stBiz"></span>${row(on ? '#/biz/claim' : '#/business', 'store', on ? '创建商家页面' : '商家中心')}</nav>
     ${state.isAdmin ? `<h2 class="sec-t">网站管理</h2><nav class="rows">${row('#/admin', 'shield', '管理后台')}</nav>` : ''}
     <h2 class="sec-t">关于</h2><nav class="rows">${state.watchOn ? row('#/watch', 'warn', '邻里守望 · 紧急帮助') : ''}${row('#/about', 'home', '关于邻里圈')}${row('#/rules', 'check', '社区守则')}${row('privacy.html', 'shield', '隐私政策')}${row('support.html', 'help', '帮助与联系')}<button id="stInv">${icon('share')}<span>邀请邻居</span></button></nav>
     ${on ? `<nav class="rows"><button id="stOut" class="danger">${icon('logout')}<span>退出登录</span></button><button id="stOutAll">${icon('phone')}<span>退出所有设备<small>手机丢了，或在别人的电脑上登录过时用</small></span></button></nav><p class="p-meta set-mail">登录邮箱：${esc(state.session.user.email || '')}</p>` : '<button class="btn big" id="stIn">登录 / 注册</button>'}</div>`;
   $('#stLang').onclick = toggleLang; $('#stInv').onclick = inviteNeighbor; $('#stCity').onclick = () => openCity(() => { lists.clear(); route(); });
+  if (on) sb.rpc('linli_my_phone').then(({ data }) => { const e = $('#stPh'); if (e && data) e.outerHTML = T(`<div class="st-ph">${icon('phone')}<span>已验证手机<small>${data.last2 ? `号码最后两位是 ${esc(data.last2)}，` : ''}其他用户看不到号码</small></span></div>`); });
   if (on) { $('#stOut').onclick = () => logout(); $('#stOutAll').onclick = () => logout(true); myBusinesses().then((l) => { const e = $('#stBiz'); if (e) e.outerHTML = l.map((x) => row('#/ba/' + x.id, 'store', esc(x.name))).join(''); }); } else $('#stIn').onclick = () => askLogin('', null, '/');
 }
 function renderEditProfile() {
@@ -2149,7 +2162,7 @@ async function renderBizClaimForm(id) {
     go.disabled = true; go.textContent = T('正在提交…');
     try {
       const proof_url = file ? await uploadImage(file, 1600) : null;
-      const { error } = await sb.from('linli_biz_claims').insert({ business_id: b.id, contact_name: $('#clName').value.trim(), contact_phone: $('#clPhone').value.trim(), role: $('#clRole').value, note: $('#clNote').value.trim() || null, proof_url });
+      const { error } = await gated(() => sb.from('linli_biz_claims').insert({ business_id: b.id, contact_name: $('#clName').value.trim(), contact_phone: $('#clPhone').value.trim(), role: $('#clRole').value, note: $('#clNote').value.trim() || null, proof_url }));
       if (error) throw error;
       toast('申请已提交，核实后会通知你'); redirect(`/b/${b.id}`);
     } catch (e) { toast(/duplicate|unique/i.test(e.message || '') ? '你已经提交过申请，正在审核中' : zhError(e)); go.disabled = false; go.textContent = T('提交认领申请'); }
@@ -2236,7 +2249,7 @@ function renderBizNew(step) {
       let pos = d.picked && d.picked.lat != null ? d.picked : null;
       if (!pos && d.address) { try { pos = (await lookupOnce(d.address, 1))[0] || null; } catch { pos = null; } }
       if (pos) { row.lat = +pos.lat; row.lon = +pos.lon; }
-      const { data, error } = await sb.from('linli_businesses').insert(row).select('id').single();
+      const { data, error } = await gated(() => sb.from('linli_businesses').insert(row).select('id').single());
       if (error) throw error;
       renderBizNew._file = null; sessionStorage.removeItem('bizDraft');
       state.myBiz = null; toast('商家页面创建好了！'); redirect(`/ba/${data.id}`);
@@ -2855,6 +2868,7 @@ async function renderEvent(id) {
     ${e.description ? `<p class="body">${linkify(e.description)}</p>` : ''}
     <div class="ev-acts">${goingHTML(e)}<button class="btn small ghost" id="evShare">${icon('share', 's')}邀请朋友</button>${mine ? '' : `<button class="btn small ghost" id="evAsk">${icon('chat', 's')}问发起人</button>`}<button class="iconbtn" id="evMore" aria-label="更多">${icon('dots')}</button></div></article>`;
   if (isOnline(e)) showLink(e);
+  markPhone(e.created_by, $('.ev-host small'));
   if (where) bizMiniMap($('#evMap'), where, esc).catch(() => $('#evMap')?.remove());
   bindGoing(v, [e], () => renderEvent(id));
   if ($('#evPic')) $('#evPic').onclick = () => openViewer([e.image_url]);
@@ -3034,13 +3048,14 @@ async function renderMessages(otherId) {
     if (unread.length) { await sb.from('linli_messages').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
     return true;
   };
+  markPhone(otherId, $('#chatMain .chat-head .muted'));
   await drawThread(); if (!here2()) return;
   const tick = async () => { if (await drawThread()) setTimeout(tick, 8000); };
   setTimeout(tick, 8000);
   const sendRow = async (more) => {
     const row = { recipient_id: otherId, ...more };
     if (ctx && !sessionStorage.getItem('dmCtxSent')) { row.post_id = ctx.post_id || null; row.business_id = ctx.business_id || null; }
-    const { error } = await sb.from('linli_messages').insert(row);
+    const { error } = await gated(() => sb.from('linli_messages').insert(row));
     if (!error) sessionStorage.removeItem('dmCtx');
     return error;
   };
@@ -3372,7 +3387,7 @@ async function loadSettings() {
   try {
     const { data } = await Promise.race([sb.from('linli_settings').select('key,value'), sleep(4000).then(() => ({ data: null }))]);
     const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-    state.watchOn = m.watch_enabled === true; state.social = m.social === true; state.fastShare = m.fast_share === true;
+    state.watchOn = m.watch_enabled === true; state.social = m.social === true; state.fastShare = m.fast_share === true; state.phoneGate = m.phone_gate;
     state.mapGoogle = m.map_google === true; state.gmapsKey = typeof m.google_maps_key === 'string' ? m.google_maps_key : '';
   } catch { state.watchOn = false; state.mapGoogle = false; }
   settled(); setMapProvider({ google: state.mapGoogle, key: state.gmapsKey });
@@ -3537,6 +3552,9 @@ async function renderAdmin(tab = 'overview') {
       <div><b>邻里守望（紧急求助、事件追踪、声援）</b><p class="muted small" style="margin:4px 0 0">关闭时：导航、顶栏“紧急帮助”、首页介绍和菜单里都看不到，访问链接会回到首页。打开后所有人立即可见。</p></div>
       <label class="row" style="gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="ftWatch" ${state.watchOn ? 'checked' : ''} style="width:22px;height:22px"> <b id="ftWatchTxt">${state.watchOn ? '已开启' : '已关闭'}</b></label></div>
       <p class="muted small" style="margin-top:10px">管理员关闭时也可以先 <a href="#/watch">预览</a>。</p></div>
+    ${state.phoneGate ? `<div class="card adm-card"><b>手机短信验证</b>
+      <p class="muted small" style="margin:4px 0 10px">发二手或求助、第一次私信陌生人、发起活动、认领或添加店铺之前，要验证一次手机号。每验证一个人大约 7 到 8 美分。</p>
+      ${[['off', '关闭', '谁都不用验证'], ['test', '只有我测试', '只有管理员会被要求验证，其他人没有变化'], ['on', '对所有人打开', '管理员不用验证']].map(([k, l, d]) => `<label class="row" style="gap:8px;align-items:center;flex-wrap:nowrap;cursor:pointer;margin-bottom:6px"><input type="radio" name="ftPhone" value="${k}" ${state.phoneGate === k ? 'checked' : ''} style="width:20px;height:20px;flex:none"> <span><b>${l}</b><span class="muted small">　${d}</span></span></label>`).join('')}</div>` : ''}
     <div class="card adm-card"><b>商家地图用哪种地图</b>
       <p class="muted small" style="margin:4px 0 10px">「本地好店」地图和商家页小地图用的地图。导航按钮一直是打开 Google 地图，跟这里的选择无关。</p>
       <label class="row" style="gap:8px;align-items:center;cursor:pointer;margin-bottom:6px"><input type="radio" name="ftMap" value="osm" ${state.mapGoogle ? '' : 'checked'} style="width:20px;height:20px"> <span><b>免费地图（OpenStreetMap）</b><span class="muted small">　不花钱，现在用这个</span></span></label>
@@ -3555,6 +3573,13 @@ async function renderAdmin(tab = 'overview') {
       if (error) return toast('保存失败：' + zhError(error));
       toast(google ? '已换成 Google 地图' : '已使用免费地图'); renderAdmin('features');
     };
+    body.querySelectorAll('[name=ftPhone]').forEach((i) => i.onchange = async () => {
+      const k = i.value, back = () => { body.querySelector(`[name=ftPhone][value="${state.phoneGate}"]`).checked = true; };
+      if (!confirm(T({ on: '确定对所有人打开手机验证吗？每验证一个人都会产生短信费。', test: '确定打开测试吗？只有管理员会被要求验证。', off: '确定关闭手机验证吗？' }[k]))) return back();
+      const { error } = await sb.from('linli_settings').upsert({ key: 'phone_gate', value: k, updated_at: new Date().toISOString() });
+      if (error) { back(); return toast('保存失败：' + zhError(error)); }
+      state.phoneGate = k; toast('已保存');
+    });
     $('#ftWatch').onchange = async (e) => {
       const on = e.target.checked;
       if (!confirm(T(on ? '确定对所有人开启“邻里守望”吗？' : '确定隐藏“邻里守望”吗？'))) { e.target.checked = !on; return; }
@@ -3666,6 +3691,7 @@ async function renderAdmin(tab = 'overview') {
   if (tab === 'users') {
     const { data: users, error } = await sb.rpc('linli_admin_users');
     if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
+    const ph = state.phoneGate ? new Map(((await sb.rpc('linli_admin_phones')).data || []).map((x) => [x.user_id, x.method])) : null;
     const regions = [...new Set(users.map((u) => u.neighborhood || '未填写'))].sort();
     const f = { q: '', type: '', region: sessionStorage.getItem('admRegion') || '', status: '' };
     sessionStorage.removeItem('admRegion');
@@ -3692,7 +3718,13 @@ async function renderAdmin(tab = 'overview') {
         <td data-l="类别">${u.is_admin ? '<em class="st">管理员</em> ' : ''}${u.businesses > 0 ? `<em class="st active" title="${esc(u.business_names || '')}">商家 ${u.businesses}</em>` : '<span class="muted small">普通用户</span>'}</td>
         <td data-l="帖子">${u.posts}</td><td class="small" data-l="注册">${d(u.created_at)}</td><td class="small" data-l="最近登录">${u.last_sign_in_at ? timeAgo(u.last_sign_in_at) : '—'}</td>
         <td data-l="状态">${u.banned_at ? `<em class="st rejected" title="${esc(u.ban_reason || '')}">已封禁</em>` : u.reports ? `<em class="st pending">被举报 ${u.reports}</em>` : '<span class="muted small">正常</span>'}</td>
-        <td>${u.is_admin ? '' : `<button class="btn small ${u.banned_at ? '' : 'gray'}" data-ban="${u.banned_at ? 0 : 1}">${u.banned_at ? '解封' : '封禁'}</button>`}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">没有符合条件的邻居</td></tr>';
+        <td>${u.is_admin ? '' : `<button class="btn small ${u.banned_at ? '' : 'gray'}" data-ban="${u.banned_at ? 0 : 1}">${u.banned_at ? '解封' : '封禁'}</button>`}${ph ? `<button class="btn small ghost" data-ph="${ph.has(u.id) ? 0 : 1}">${ph.has(u.id) ? '取消手机验证' : '手机验证通过'}</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">没有符合条件的邻居</td></tr>';
+      $('#auBody').querySelectorAll('[data-ph]').forEach((b) => b.onclick = async () => {
+        const uid = b.closest('tr').dataset.id, pass = b.dataset.ph === '1', name = users.find((x) => x.id === uid).nickname;
+        if (!confirm(T(pass ? `确定让「${name}」不用短信，直接通过手机验证吗？` : `确定取消「${name}」的手机验证吗？TA 以后要重新验证。`))) return;
+        const { error: e } = await sb.rpc('linli_admin_set_phone', { target: uid, pass }); if (e) return toast(zhError(e));
+        if (pass) ph.set(uid, 'manual'); else ph.delete(uid); toast('已保存'); draw();
+      });
       $('#auBody').querySelectorAll('[data-ban]').forEach((b) => b.onclick = async () => {
         const uid = b.closest('tr').dataset.id, ban = b.dataset.ban === '1';
         let reason = null;

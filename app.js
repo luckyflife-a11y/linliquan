@@ -1582,14 +1582,15 @@ function photoGrid(box, files, max, label, after) {
 }
 // 活动海报：没有图片时可以让 AI 画一张。改了名称、时间、地点，海报上的字会跟着改
 function bindPoster({ box, files, read, redraw, save, was }) {
-  let busy = false, left = null, tm, seq = 0;
+  let busy = false, left = null, tm, seq = 0, last = '';
   const seen = (x) => JSON.stringify([x.title, x.at, x.loc]);
   const show = () => {
     const f = files[0], mine = f?.art; box.classList.toggle('busy', busy); $('#cpPics').hidden = busy || !!mine;
     const btn = (l) => `<button type="button" class="btn small ghost" id="cpAi">${icon('spark', 's')}${l}</button>`;
-    box.innerHTML = T(busy ? `<div class="po-wait" role="status">${icon('spark')}<b>正在画海报…</b><span>大约要几秒到十几秒，可以接着填别的</span></div>`
+    const html = T(busy ? `<div class="po-wait" role="status">${icon('spark')}<b>正在画海报…</b><span>大约要几秒到十几秒，可以接着填别的</span></div>`
       : mine ? `<button type="button" class="po-pic" id="cpAiSee" aria-label="看大图"><img src="${URL.createObjectURL(f)}" alt="AI 画的活动海报"></button><div class="po-acts">${left === 0 ? '' : btn('换一张')}<button type="button" class="btn small ghost" id="cpAiX">不用这张</button><small>${left == null ? '' : left ? `今天还能画 ${left} 张。` : '今天的次数用完了。'}改了名称、时间或地点，海报会自动更新。</small></div>`
         : f ? (was && typeof f === 'string' && seen(read()) !== was ? '<p class="po-tip">图片上如果写了名称、时间或地点，不会自动更改。需要的话请换一张图。</p>' : '') : `${btn('AI 帮我画海报')}<small>免费。填好活动名称就能画，也可以上传自己的图片。</small>`);
+    if (html === last) return; box.innerHTML = last = html; // 没变就不重画，免得正要点按钮时按钮被换掉
     if ($('#cpAi')) $('#cpAi').onclick = make;
     if ($('#cpAiX')) $('#cpAiX').onclick = () => { files.length = 0; redraw(); };
     if ($('#cpAiSee')) $('#cpAiSee').onclick = () => openViewer([URL.createObjectURL(files[0])]);

@@ -1,14 +1,13 @@
 // 邻里圈：给 iPhone App 发推送通知（苹果 APNs）。
 // 数据库在 linli_notifications / linli_messages 新增一行时，由触发器（pg_net）调用这里。
-// 需要的密钥（在 Supabase → Edge Functions → Secrets 里设置，不写进代码）：
-//   APNS_KEY_P8     苹果开发者后台下载的 .p8 文件全文
-//   APNS_KEY_ID     这个密钥的 Key ID（10 位）
-//   APNS_TEAM_ID    苹果开发者账号的 Team ID（10 位）
-//   APNS_BUNDLE_ID  com.fongbee.linliquan
-//   PUSH_HOOK_SECRET 触发器调用时带的暗号，防止别人乱调用
+// 唯一需要的保密设置：Supabase → Edge Functions → Secrets 里的 APNS_KEY_P8（.p8 文件全文）。
+// Key ID / Team ID / Bundle ID 不是机密，写在下面。
+// 触发器调用时带的暗号存在表 linli_private_config（k='push_hook_secret'），外人读不到。
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const env = (k: string) => Deno.env.get(k) ?? '';
+const DEFAULTS: Record<string, string> = { APNS_KEY_ID: 'LHFDXG25XR', APNS_TEAM_ID: '5H62FFH99G', APNS_BUNDLE_ID: 'com.fongbee.linliquan' };
+// 注意：本项目已有游戏用的同名 Secret APNS_KEY_ID（另一把钥匙），所以这三项固定用上面的值，不读 Secret。
+const env = (k: string) => DEFAULTS[k] || Deno.env.get(k) || '';
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
 
 function b64url(buf: ArrayBuffer | Uint8Array | string) {
@@ -57,8 +56,12 @@ async function describe(table: string, r: Record<string, any>) {
     rsvp: ['报名了你的活动', `#/e/${r.event_id}`],
     group_request: ['申请加入你的小组', `#/g/${r.group_id}/manage`],
     group_approved: ['通过了你的入组申请', `#/g/${r.group_id}`],
+    claim_ok: ['', `#/b/${r.business_id}`],
+    claim_no: ['', `#/b/${r.business_id}`],
   };
   const [what, url] = map[r.type] || ['有新动态', '#/notifications'];
+  if (r.type === 'claim_ok') return { to: r.user_id, title: '邻里圈', body: '你的商家认领申请已通过', url };
+  if (r.type === 'claim_no') return { to: r.user_id, title: '邻里圈', body: '你的商家认领申请没有通过', url };
   return { to: r.user_id, title: '邻里圈', body: `${who} ${what}`, url };
 }
 
@@ -68,6 +71,7 @@ async function sendTo(userId: string, title: string, body: string, url: string) 
   const { count } = await sb.from('linli_notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null);
   const jwt = await apnsJwt();
   let sent = 0;
+  const errors: string[] = [];
   for (const { token } of tokens) {
     const res = await fetch(`https://api.push.apple.com/3/device/${token}`, {
       method: 'POST',
@@ -84,21 +88,35 @@ async function sendTo(userId: string, title: string, body: string, url: string) 
       const err = await res.text();
       // 手机卸载了 App 或令牌失效：删掉，下次不再发
       if (res.status === 410 || /BadDeviceToken|Unregistered|DeviceTokenNotForTopic/.test(err)) await sb.from('linli_push_tokens').delete().eq('token', token);
-      else console.error('apns', res.status, err);
+      else {
+        console.error('apns', res.status, err);
+        errors.push(`${res.status} ${err}`);
+        if (/InvalidProviderToken|ExpiredProviderToken/.test(err)) cachedJwt = { token: '', at: 0 }; // 下次重新签
+      }
     }
   }
-  return sent;
+  return { sent, errors };
+}
+
+let hookSecret = '';
+async function getHookSecret() {
+  if (hookSecret) return hookSecret;
+  const { data } = await sb.from('linli_private_config').select('v').eq('k', 'push_hook_secret').maybeSingle();
+  hookSecret = data?.v || '';
+  return hookSecret;
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get('x-push-secret') !== env('PUSH_HOOK_SECRET') || !env('PUSH_HOOK_SECRET')) return new Response('forbidden', { status: 403 });
+  const secret = await getHookSecret();
+  if (!secret || req.headers.get('x-push-secret') !== secret) return new Response('forbidden', { status: 403 });
+  if (!env('APNS_KEY_P8')) return Response.json({ ok: false, error: 'APNS_KEY_P8 not set' }, { status: 500 });
   try {
     const { table, record } = await req.json();
     if (!record) return Response.json({ ok: true, skipped: 'no record' });
     const d = await describe(table, record);
     if (!d.to) return Response.json({ ok: true, skipped: 'no recipient' });
-    const sent = await sendTo(d.to, d.title, d.body, d.url);
-    return Response.json({ ok: true, sent });
+    const r = await sendTo(d.to, d.title, d.body, d.url);
+    return Response.json({ ok: true, ...(typeof r === 'number' ? { sent: r } : r) });
   } catch (e) {
     console.error(e);
     return Response.json({ ok: false, error: String(e) }, { status: 500 });

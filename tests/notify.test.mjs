@@ -1,7 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as A from '../supabase/functions/linli-notify/areas.js'; import * as B from '../modules/areas.js';
 import { digestDue, digestSince, pickPosts, digestPush, digestMail, unreadMail } from '../supabase/functions/linli-notify/mail.js';
 const T = '11111111-1111-4111-8111-111111111111', at = (s) => new Date(s);
-test('地区列表和网站的一样', () => assert.equal(readFileSync('supabase/functions/linli-notify/areas.js', 'utf8'), readFileSync('modules/areas.js', 'utf8')));
+test('地区列表和网站的一样', () => {
+  assert.deepEqual(A.AREA_GROUPS, B.AREA_GROUPS);
+  for (const v of [...B.AREA_GROUPS.flatMap((g) => g.items.map(([a]) => a)), 'Devonshire', '']) assert.deepEqual([A.areaName(v), A.provOf(v), A.metroOf(v)], [B.areaName(v), B.provOf(v), B.metroOf(v)]);
+});
 test('App 汇总：当地中午以后，每天一次', () => {
   assert.equal(digestDue('push', 'Guelph', null, at('2026-12-30T16:50:00Z')), false); // 11:50
   assert.equal(digestDue('push', 'Guelph', null, at('2026-12-30T17:07:00Z')), true);

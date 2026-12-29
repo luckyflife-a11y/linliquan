@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>邻里圈 · 退订邮件</title><style>body{margin:0;font:16.5px/1.7 "PingFang SC",system-ui,-apple-system,"Microsoft YaHei",sans-serif;color:#1d2a25;background:#fbfaf3}main{max-width:820px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 18px 40px}a{color:#106348}h1{font-size:26px;color:#123f32;margin:10px 0}h2{font-size:20px;color:#123f32;margin:26px 0 6px;border-bottom:2px solid #e3e0d5;padding-bottom:4px}.m{color:#55605b;font-size:14.5px}.en{margin-top:34px;padding-top:12px;border-top:3px solid #e3e0d5}.top a{display:inline-flex;min-height:44px;align-items:center}button{font:inherit;font-weight:600;min-height:50px;padding:8px 22px;border-radius:10px;border:1px solid #106348;background:#106348;color:#fff;cursor:pointer;margin:6px 8px 6px 0}button.b{background:none;color:#106348}</style><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"></head><body><main>
+<p class="top"><a href="./">← 返回邻里圈</a></p>
+<h1>退订邮件</h1>
+<div id="box"><p id="ask"></p><p><button id="one"></button><button id="all" class="b">所有提醒邮件都不收</button></p></div><p id="msg" role="status"></p>
+<p class="m">退订后，注册、找回密码的邮件还会照常发送。想重新打开，登录后到 设置 → 提醒设置。</p>
+</main><script type="module">
+const q = new URLSearchParams(location.search), t = q.get('t') || '', k = ['dm', 'act', 'new'].includes(q.get('k')) ? q.get('k') : 'all', $ = (i) => document.getElementById(i);
+const N = { dm: '私信提醒邮件', act: '评论和互动邮件', new: '每周汇总邮件', all: '所有提醒邮件' };
+$('ask').textContent = `你不想再收到${N[k]}吗？`; $('one').textContent = `退订${N[k]}`; $('all').hidden = k === 'all';
+if (!/^[0-9a-f-]{36}$/i.test(t)) { $('box').hidden = true; $('msg').textContent = '这个退订链接不完整。请从邮件里重新点一次，或登录后到 设置 → 提醒设置 里关闭。'; }
+async function go(kind) {
+  $('one').disabled = $('all').disabled = true; $('msg').textContent = '正在处理…';
+  try {
+    const r = await fetch('https://vthuysxkirpaewgudaok.supabase.co/rest/v1/rpc/linli_unsubscribe', { method: 'POST', headers: { apikey: 'sb_publishable_1w-vADw8v8uJYIUKfUAqWg_MnO_ZEdU', 'Content-Type': 'application/json' }, body: JSON.stringify({ p_token: t, p_kind: kind }) });
+    if (!r.ok) throw 0;
+    if (await r.json()) { $('box').hidden = true; $('msg').textContent = `已退订${N[kind]}。`; return; }
+    $('msg').textContent = '这个链接已经失效。请登录后到 设置 → 提醒设置 里关闭。';
+  } catch { $('msg').textContent = '没有成功，请过一会儿再试。'; }
+  $('one').disabled = $('all').disabled = false;
+}
+$('one').onclick = () => go(k); $('all').onclick = () => go('all');
+</script></body></html>

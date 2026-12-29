@@ -1,7 +1,7 @@
 // 私信里的照片、位置、语音：录音、播放、选位置，以及它们在聊天里的样子。
 import { suggest, reverse } from './geocode.js?v=97';
-import { placeLabel, blur } from './place.js?v=109';
-import { pickMap, bizMiniMap, navUrl, hasPos } from './bizmap.js?v=109';
+import { placeLabel, blur } from './place.js?v=110';
+import { pickMap, bizMiniMap, navUrl, hasPos } from './bizmap.js?v=110';
 
 export const DM_BUCKET = 'linli-dm', MAX_SEC = 60;
 const num = (n) => (Number.isFinite(+n) ? +n : 0), clamp = (n, a, b) => Math.min(b, Math.max(a, n));

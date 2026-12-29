@@ -1,7 +1,7 @@
 // 发起活动时的“地点”：边写边提示匹配的地方，选好后显示小地图，可以拖动标记；找不到的地方只写文字也行。
 import { suggest } from './geocode.js?v=97';
 import { shortAddr } from './location-labels.js';
-import { pickMap, hasPos, distKm } from './bizmap.js?v=109';
+import { pickMap, hasPos, distKm } from './bizmap.js?v=110';
 
 const HAN = /[\u3400-\u9fff]/;
 // “Exhibition Park 野餐区”：用英文部分去查地图，中文部分是补充说明，选好以后留着

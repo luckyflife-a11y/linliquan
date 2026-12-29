@@ -94,6 +94,22 @@ export function initKeyboard() {
   const K = plugin('Keyboard');
   if (K && K.setAccessoryBarVisible) K.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
   const typing = (el) => el && el.matches && el.matches('input,textarea,select,[contenteditable],[contenteditable] *');
+  // App 里网页自己感觉不到键盘，由键盘插件告诉我们键盘多高：底部输入栏抬到键盘上面，正在填的框不被挡住
+  if (K && K.addListener) {
+    const root = document.documentElement;
+    const setKb = (h) => {
+      const shrunk = h > 0 && window.innerHeight < screen.height - h / 2; // 万一页面已经自己缩短了，就不用再抬
+      const kb = h > 0 && !shrunk ? Math.round(h) : 0;
+      root.style.setProperty('--kb', kb + 'px'); root.classList.toggle('kb', kb > 0); root.classList.toggle('kb-app', kb > 0);
+      if (kb) setTimeout(() => {
+        const a = document.activeElement; if (!typing(a) || a.closest('.replybar,.chat-send')) return;
+        const r = a.getBoundingClientRect(), lim = window.innerHeight - kb - 16;
+        if (r.bottom > lim) window.scrollBy({ top: r.bottom - lim, behavior: 'smooth' });
+      }, 60);
+    };
+    K.addListener('keyboardWillShow', (e) => setKb((e && e.keyboardHeight) || 0));
+    K.addListener('keyboardWillHide', () => setKb(0));
+  }
   document.addEventListener('touchstart', (e) => {
     const a = document.activeElement;
     if (!typing(a)) return;

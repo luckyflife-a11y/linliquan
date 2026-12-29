@@ -439,6 +439,7 @@ body.wide{padding:0;width:auto}
   .replybar:focus-within::after,.kb .replybar::after{content:"";position:absolute;top:100%;left:0;right:0;max-width:none;height:50vh;background:var(--bg)}
   .replybar>*{max-width:608px;margin-inline:auto}
   .comments{padding-bottom:96px}.kb .comments{padding-bottom:calc(var(--kb) + 96px)}
+  .kb-app body{padding-bottom:var(--kb)}.kb-app .is-chat .chat{height:calc(100dvh - var(--kb))}
   .composer2{display:none}
   .center>#gtab>.card,#gtab>.composer{border-width:0 0 1px;border-radius:0}
   .is-desk .center{padding:10px 12px 24px}.is-desk .center .page-title{margin-left:0;padding-left:0}.is-desk .center>.card{border-width:1px;border-radius:12px;margin-bottom:12px}.is-watch .center{padding:0 var(--side)}

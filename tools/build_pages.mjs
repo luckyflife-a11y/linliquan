@@ -1,4 +1,6 @@
 // 给每条公开帖子生成一个真正的网页 /p/<id>/index.html，再生成 sitemap.xml 和 robots.txt。
+// 活动 /e/<id>/、店铺 /b/<id>/、小组 /g/<id>/ 是很小的转发网页：微信等读得到标题、图片和介绍，人点开就直接进网站。
+// 线上活动的会议链接不能写进来（那张表要登录才能读，这里也读不到）。
 // 目的：Google 能收录每条帖子；转发到微信时能显示帖子的标题和图片。
 // 用法：node tools/build_pages.mjs            （从 Supabase 读公开帖子）
 //       node tools/build_pages.mjs fixture.json （用本地测试数据）
@@ -10,22 +12,40 @@ const SITE = 'https://fongbee.com';
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = ROOT + 'p/';
 const DEFAULT_IMG = SITE + '/icons/icon-512.png';
+const cover = (k) => `${SITE}/icons/share/${k}.jpg`; // 没有照片时用的图
 
-const FIELDS = 'id,category,topic,title,content,price,sold,neighborhood,image_urls,created_at,group_id,linli_profiles!linli_posts_user_id_fkey(nickname),linli_comments(count)';
+const FIELDS = 'id,category,topic,title,content,price,sold,negotiable,neighborhood,image_urls,created_at,group_id,linli_profiles!linli_posts_user_id_fkey(nickname),linli_comments(count)';
 
-async function loadPosts() {
-  if (process.argv[2]) return JSON.parse(await readFile(process.argv[2], 'utf8'));
-  const url = `${SUPABASE_URL}/rest/v1/linli_posts?select=${encodeURIComponent(FIELDS)}&group_id=is.null&order=id.desc&limit=2000`;
-  const r = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
-  if (!r.ok) throw new Error(`读取帖子失败 ${r.status}: ${await r.text()}`);
-  return r.json();
+const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+// 数据库一次最多给 1000 行：先问总数，再把每一批同时取回来
+async function loadAll(table, select) {
+  const get = async (from) => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${encodeURIComponent(select)}&order=id.desc`, { headers: { ...headers, Range: `${from}-${from + 999}`, Prefer: 'count=exact' } });
+    if (!r.ok) throw new Error(`读取 ${table} 失败 ${r.status}: ${await r.text()}`);
+    return [await r.json(), Number((r.headers.get('content-range') || '').split('/')[1]) || 0];
+  };
+  const [first, total] = await get(0);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(total / 1000) - 1) }, (_, i) => get((i + 1) * 1000)));
+  const rows = [...new Map([first, ...rest.map((x) => x[0])].flat().map((x) => [x.id, x])).values()];
+  if (rows.length < total * 0.98) throw new Error(`${table} 只读到 ${rows.length} / ${total}，先不更新，免得误删网页`);
+  return rows;
+}
+async function loadData() {
+  if (process.argv[2]) { const d = JSON.parse(await readFile(process.argv[2], 'utf8')); return Array.isArray(d) ? { posts: d } : d; }
+  const [posts, events, shops, groups] = await Promise.all([loadAll('linli_posts', FIELDS),
+    loadAll('linli_events', 'id,title,description,type,starts_at,location,neighborhood,image_url,lat,lon'),
+    loadAll('linli_businesses', 'id,name,category,categories,description,neighborhood,cover_url,photo_urls'),
+    loadAll('linli_groups', 'id,name,topic,description,join_mode')]);
+  return { posts, events, shops, groups };
 }
 
+const PROV = {};
 async function loadAreas() {
   try {
     const src = await readFile(ROOT + 'modules/areas.js', 'utf8');
     const map = {};
-    for (const m of src.matchAll(/\['([^']+)',\s*'([^']+)'/g)) map[m[1]] = m[2];
+    for (const m of src.matchAll(/\['([^']+)',\s*'([^']+)'(?:,\s*'([^']+)')?/g)) { map[m[1]] = m[2]; if (m[3]) PROV[m[1]] = m[3]; }
+    for (const g of src.split(/\{\s*g:/).slice(1)) { const pr = g.match(/^[^\[]*?p:\s*'(\w+)'/)?.[1]; if (pr) for (const m of g.matchAll(/\['([^']+)',\s*'[^']+'/g)) PROV[m[1]] ||= pr; }
     return map;
   } catch { return {}; }
 }
@@ -57,18 +77,65 @@ const indexable = (p) => p.topic !== '新邻居' && plain(p.content).length >= 8
 
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; };
 
+// 有小图就用小图：微信、WhatsApp 读得快（大图常常超过它们的上限）
+const small = (u) => u.replace(/_s\.jpg$/, '_s.sm.jpg');
+const coverOf = (p) => cover(p.topic === '本地新闻' ? 'news' : p.topic === '安全提醒' ? 'safe' : { 二手: 'market', 求助: 'help', 商家推荐: 'shop' }[p.category] || 'post');
+const priceOf = (p) => (p.category !== '二手' ? '' : (p.price == null ? '价格面议' : Number(p.price) === 0 ? '免费' : '$' + Number(p.price).toLocaleString('en-US')) + (p.sold ? (Number(p.price) === 0 && p.price != null ? '（已送出）' : '（已售出）') : p.negotiable && Number(p.price) > 0 ? '（可议价）' : ''));
+const postDesc = (p, area) => clip([priceOf(p), priceOf(p) && area, plain(p.content)].filter(Boolean).join(' · '), 110);
+
+// 活动时间要写当地时间。看城市在哪个省 / 州；不认识的城市看经度，靠近时区分界线就不写时间，免得写错
+const ZONES = { 'America/Toronto': '东部 ON QC NY NJ CT MA PA MD VA DC GA FL NC SC OH MI NH RI DE ME VT WV', 'America/Chicago': '中部 IL TX MN WI MO LA IA AL MS AR OK MB', 'America/Regina': '中部 SK', 'America/Denver': '山地 CO UT NM MT WY AB', 'America/Phoenix': '山地 AZ', 'America/Los_Angeles': '太平洋 CA WA OR NV BC', 'America/Halifax': '大西洋 NS NB PE' };
+const zoneOfProv = (pr) => Object.keys(ZONES).find((z) => ZONES[z].split(' ').slice(1).includes(pr));
+export function zoneOf(e) {
+  const z = zoneOfProv(PROV[e.neighborhood]); if (z) return z;
+  const x = e.lon; if (x == null) return null;
+  return x > -83 && x < -70 ? 'America/Toronto' : x > -97 && x < -89 ? 'America/Chicago' : x > -125 && x < -117 ? 'America/Los_Angeles' : null;
+}
+function eventWhen(e) {
+  const z = zoneOf(e); if (!z) return '';
+  const t = Object.fromEntries(new Intl.DateTimeFormat('zh-CN', { timeZone: z, month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(e.starts_at)).map((x) => [x.type, x.value]));
+  return `${t.month}月${t.day}日 ${t.weekday} ${t.hour}:${t.minute}${e.location === '线上' ? `（北美${ZONES[z].split(' ')[0]}时间）` : ''}`;
+}
+const both = (t, a) => (a && !String(t || '').includes(a) ? [t, a].filter(Boolean).join(' · ') : t || '');
+const CARDS = {
+  e: (e, area) => ({ title: e.title, desc: [eventWhen(e), e.location === '线上' ? '线上活动' : both(e.location, area), plain(e.description)], img: e.image_url, cover: 'event', path: '/e/' + e.id, go: '看活动详情、报名' }),
+  b: (b, area) => ({ title: b.name, desc: [(b.categories?.length ? b.categories.slice(0, 3) : [b.category]).filter(Boolean).join('、'), area, plain(b.description) || '在邻里圈看电话、位置和邻居的推荐'], img: b.cover_url || b.photo_urls?.[0], cover: 'shop', path: '/b/' + b.id, go: '看这家店' }),
+  g: (g) => ({ title: g.name, desc: [plain(g.description) || g.topic, g.join_mode === 'approval' ? '需审核加入' : '公开小组，欢迎加入'], img: null, cover: 'group', path: '/g/' + g.id, go: '看看这个小组' }),
+  p: (p, area) => ({ title: p.title, desc: [postDesc(p, area)], img: (p.image_urls || [])[0], cover: null, path: '/post/' + p.id, go: '看这条帖子', fallback: coverOf(p) }),
+};
+function card(kind, x, areas) {
+  const c = CARDS[kind](x, areas[x.neighborhood] || x.neighborhood || ''), title = clip(plain(c.title), 80), desc = clip(c.desc.filter(Boolean).join(' · '), 110);
+  const pic = safeUrl(c.img || '') ? small(c.img) : c.fallback || cover(c.cover), app = `/#${c.path}`;
+  return `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} | 邻里圈</title>
+<meta name="description" content="${esc(desc)}"><meta name="robots" content="noindex">
+<meta property="og:type" content="website"><meta property="og:site_name" content="邻里圈">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${esc(pic)}">
+<meta property="og:url" content="${SITE}/${kind}/${x.id}/">
+<meta name="twitter:card" content="summary_large_image">
+<meta itemprop="name" content="${esc(title)}"><meta itemprop="description" content="${esc(desc)}"><meta itemprop="image" content="${esc(pic)}">
+<link rel="icon" href="/icons/icon-192.png">
+<script>location.replace('${app}')</script>
+<style>body{margin:0;padding:32px 20px;background:#fff;color:#1f2a24;font:18px/1.7 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;max-width:640px;margin:auto}h1{font-size:25px;line-height:1.4}a{color:#106348;font-weight:700}</style>
+</head><body><h1>${esc(title)}</h1><p>${esc(desc)}</p><p><a href="${app}">${c.go}</a></p></body></html>
+`;
+}
+
 function page(p, areas, recent) {
   const url = `${SITE}/p/${p.id}/`;
   const app = `${SITE}/#/post/${p.id}`;
   const area = areas[p.neighborhood] || p.neighborhood || '';
-  const desc = clip(plain(p.content), 110);
+  const desc = postDesc(p, area);
   const imgs = (p.image_urls || []).map(safeUrl).filter(Boolean);
-  const img = imgs[0] || DEFAULT_IMG;
+  const img = imgs[0] ? small(imgs[0]) : coverOf(p);
   const who = p.linli_profiles?.nickname || '邻居';
   const comments = p.linli_comments?.[0]?.count || 0;
   const label = p.topic || p.category || '动态';
   const titleFull = `${p.title}${area ? ' - ' + area : ''} | 邻里圈`;
-  const price = p.category === '二手' && p.price != null ? `<div class="price">${Number(p.price) === 0 ? '免费' : '$' + esc(p.price)}${p.sold ? ' · 已售出' : ''}</div>` : '';
+  const price = priceOf(p) ? `<div class="price">${esc(priceOf(p))}</div>` : '';
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: clip(p.title, 110), description: desc, image: [img], datePublished: p.created_at, author: { '@type': 'Person', name: who }, publisher: { '@type': 'Organization', name: '邻里圈', logo: { '@type': 'ImageObject', url: DEFAULT_IMG } }, mainEntityOfPage: url };
   const more = recent.filter((r) => r.id !== p.id).slice(0, 6).map((r) => `<li><a href="/p/${r.id}/">${esc(r.title)}</a></li>`).join('');
   return `<!DOCTYPE html>
@@ -124,10 +191,16 @@ ${more ? `<section class="more"><h2>附近邻居还在聊</h2><ul>${more}</ul></
 `;
 }
 
-const posts = (await loadPosts()).filter((p) => !p.group_id && p.id && p.title);
+const data = await loadData(), all = data.posts.filter((p) => p.id && p.title);
+const posts = all.filter((p) => !p.group_id);
 const areas = await loadAreas();
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
+// 小组里的帖子（只有不登录也能看的小组才读得到）用小的转发网页，不进搜索引擎
+for (const [kind, rows] of [['p', all.filter((p) => p.group_id)], ['e', data.events || []], ['b', data.shops || []], ['g', data.groups || []]]) {
+  if (kind !== 'p') await rm(`${ROOT}${kind}/`, { recursive: true, force: true });
+  for (const x of rows) { if (!CARDS[kind](x, '').title) continue; await mkdir(`${ROOT}${kind}/${x.id}`, { recursive: true }); await writeFile(`${ROOT}${kind}/${x.id}/index.html`, card(kind, x, areas)); }
+}
 const recentIdx = posts.filter(indexable).sort((a, b) => b.created_at.localeCompare(a.created_at));
 for (const p of posts) {
   await mkdir(OUT + p.id, { recursive: true });
@@ -174,4 +247,4 @@ ${latest}
 - 联系 Contact: hello@fongbee.ca
 `;
 await writeFile(ROOT + 'llms.txt', llms);
-console.log(`生成 ${posts.length} 个帖子网页，其中 ${recentIdx.length} 个放进网站地图`);
+console.log(`生成 ${posts.length} 个帖子网页、${(data.events || []).length} 个活动、${(data.shops || []).length} 家店、${(data.groups || []).length} 个小组，其中 ${recentIdx.length} 个放进网站地图`);

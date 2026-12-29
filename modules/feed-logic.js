@@ -77,3 +77,7 @@ export function readPending(raw, now = Date.now()) {
     return p && typeof p.path === 'string' && p.path.startsWith('/') && now - p.t < PENDING_MS && now >= p.t - 6e4 ? p : null;
   } catch { return null; }
 }
+
+// 发到小红书的文字：小红书不让留网址和电话，先去掉
+export const noContact = (s) => String(s || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/[^\s，。；、）)]+/g, '').replace(/((电话|手机|联系方式)(是|号码)?[:： ]*)?(\+?1[ .-]?)?\(?\b\d{3}\)?[ .-]\d{3}[ .-]?\d{4}\b/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+export const noteText = (n) => [n.title, [n.price, ...(n.facts || [])].filter(Boolean).join('\n'), n.text, [...new Set((n.tags || []).filter(Boolean).map((t) => '#' + t.replace(/（.*?）|[\s·&]/g, '')))].join(' ')].filter(Boolean).join('\n\n');

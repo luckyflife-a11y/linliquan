@@ -3,16 +3,16 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb } from './modules/feed-logic.js?v=90';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=108';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=104';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
-import { drawInvite } from './modules/invite.js?v=107';
+import { drawInvite, drawNote } from './modules/invite.js?v=108';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, canSavePic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=107';
+import { isApp, canSavePic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=108';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -83,7 +83,7 @@ const TOPICS = ['二手买卖', '本地商家', '工作招聘', '本地活动', 
 const TOPIC_CAT = { 二手买卖: '二手', 本地商家: '商家推荐', 美食餐厅: '商家推荐', 装修维修: '商家推荐' };
 const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
 const COLORS = ['#c46a3c', '#2f6b52', '#5b7f8f', '#966b1c', '#7a5a7e', '#3d7a6a'];
-const POST_FIELDS = 'id,group_id,category,sold,orig_price,market_cat,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
+const POST_FIELDS = 'id,group_id,category,sold,negotiable,orig_price,market_cat,topic,title,content,price,neighborhood,image_urls,created_at,user_id,linli_profiles!linli_posts_user_id_fkey(nickname,avatar_url),linli_comments(count),linli_reactions(emoji,user_id)';
 
 const state = { session: null, profile: null, saved: new Set(), onlyMine: localStorage.getItem('onlyMine') === '1', lang: localStorage.getItem('lang') || 'zh-CN' };
 
@@ -885,7 +885,7 @@ async function renderGroup(id, tab) {
       <div class="gtabs">${[['posts', '讨论'], ['about', '关于'], ['members', `成员 ${n}`]].map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <div id="gtab"></div>`;
   bindJoin(v, joined, [g]);
-  $('#gShare').onclick = async () => { const link = location.origin + location.pathname + '#/g/' + id; try { await navigator.clipboard.writeText(link); toast('小组链接已复制，可以发给朋友'); } catch { prompt(T('复制这个链接：'), link); } };
+  checkPage('g', g); $('#gShare').onclick = () => openMenu($('#gShare'), [['share', '分享给朋友', () => shareItem('g', g)], ['photo', '做成图片，发小红书', () => notePic({ tag: '邻里小组', title: g.name, facts: [], text: noContact(g.description), tags: ['华人邻居', g.topic] })], ['link', '复制链接', () => copyText(linkOf('g', g), '小组链接已复制，可以发给朋友')]]);
   if ($('#gRep')) $('#gRep').onclick = () => openReport('group', g.id, g.created_by, `${g.name}\n${g.description || ''}`);
   v.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { sessionStorage.setItem('gTab' + id, b.dataset.tab); v.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b)); drawTab(b.dataset.tab); });
   const person = (uid, extra = '') => { const p = pm[uid] || { nickname: '邻居' }; return `<a class="gperson" href="#/u/${uid}">${avatar(p, uid, 'sm')}<div><b>${esc(p.nickname || '邻居')}</b>${extra}<br><span class="muted small">${esc(p.neighborhood || '')}</span></div></a>`; };
@@ -1007,6 +1007,8 @@ const CAT_WORD = { 求助: '求助', 二手: '二手', 商家推荐: '推荐好�
 const plain = (s) => String(s || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
 const priceWord = (p) => (p.price == null ? '价格面议' : money(p.price));
 const isFree = (p) => p.price != null && +p.price === 0;
+const nego = (p) => !!p.negotiable && +p.price > 0 && !p.sold; // 卖家说可以讲价
+const canOffer = (p) => p.category === '二手' && !p.sold && (p.price == null || nego(p));
 const soldWord = (p) => (isFree(p) ? '已送出' : '已售出');
 
 function actionBar(p) {
@@ -1042,7 +1044,7 @@ function postCard(p, full) {
         <button class="iconbtn more" aria-label="更多">${icon('dots')}</button></header>
       ${word || topic ? `<div class="p-tag">${word ? `<b>${esc(word)}</b>` : ''}${topic ? `<a href="#/t/${encodeURIComponent(topic)}">${esc(topic)}</a>` : ''}</div>` : ''}
       ${showTitle ? `<${H} class="ptitle">${full ? esc(p.title) : `<a href="#/post/${p.id}">${esc(p.title)}</a>`}</${H}>` : ''}
-      ${trade ? `<div class="p-price">${priceWord(p)}${p.orig_price != null && p.price != null && +p.orig_price > +p.price ? `<s>${money(p.orig_price)}</s>` : ''}${p.sold ? `<em>${soldWord(p)}</em>` : ''}</div>` : ''}
+      ${trade ? `<div class="p-price">${priceWord(p)}${nego(p) ? '<i class="nego">可议价</i>' : ''}${p.orig_price != null && p.price != null && +p.orig_price > +p.price ? `<s>${money(p.orig_price)}</s>` : ''}${p.sold ? `<em>${soldWord(p)}</em>` : ''}</div>` : ''}
       ${isNews(p) ? media : ''}
       ${body ? `<div class="body-wrap"><p class="body ${full ? '' : 'clip'}">${linkify(body)}</p>${full ? '' : '<button class="seemore" hidden>展开</button>'}</div>` : ''}
       ${isNews(p) ? '' : media}
@@ -1068,17 +1070,34 @@ async function deletePost(p, el) {
   dropPost(p.id); toast('已删除');
   if (currentPath().startsWith('/post/')) goBack(); else el?.remove();
 }
-// 每条帖子的正式网页 /p/编号/ 由 GitHub 定时生成，新帖子可能要等几个小时。网页还没有时，微信读不到内容，点了就没反应，
-// 所以新帖子先查一下网页在不在；不在（或小组帖子，本来就没有网页）就分享网站里的地址。提前查好，点分享时才不用等。
-const pageOk = new Map(), DAYS2 = 2 * 864e5;
-const isNewPost = (p) => Date.now() - new Date(p.created_at) < DAYS2;
-function checkPage(p) {
-  if (!IS_PROD || p.group_id || !p.title || !isNewPost(p) || pageOk.get(p.id)) return;
-  pageOk.set(p.id, false);
-  fetch(`/p/${p.id}/`, { method: 'HEAD', cache: 'no-store' }).then((r) => pageOk.set(p.id, r.ok)).catch(() => {});
+// 帖子、活动、店铺、小组各有一个转发用的网页（/p/ /e/ /b/ /g/ 加编号），微信等从那里读标题、图片和介绍。
+// 网页由 GitHub 生成，刚发布的要等一分钟左右（自动通知没开时要等几个小时）。网页还没有时，微信读不到内容，点了就没反应，
+// 所以新内容先查一下网页在不在；不在就分享网站里的地址。提前查好，点分享时才不用等。
+const pageOk = new Map(), DAYS2 = 2 * 864e5, PAGE_HASH = { p: 'post', e: 'e', b: 'b', g: 'g' };
+const age = (x) => Date.now() - new Date(x.created_at), needCheck = (k, x) => k === 'p' && !!x.group_id || !(age(x) > DAYS2);
+const hasPage = (k, x) => !!(x.title || x.name) && (!needCheck(k, x) || !!pageOk.get(k + x.id));
+async function checkPage(k, x) {
+  if (!IS_PROD || !(x.title || x.name) || hasPage(k, x)) return hasPage(k, x);
+  try { if ((await fetch(`/${k}/${x.id}/`, { method: 'HEAD', cache: 'no-store' })).ok) pageOk.set(k + x.id, true); } catch { /* 断网：当作还没有 */ }
+  return hasPage(k, x);
 }
-const hasPage = (p) => !p.group_id && !!p.title && (!isNewPost(p) || !!pageOk.get(p.id));
-const postLink = (p) => (IS_PROD && hasPage(p) ? `${location.origin}/p/${p.id}/` : `${location.origin}${location.pathname}#/post/${p.id}`);
+const justMade = (k, x) => IS_PROD && state.fastShare && age(x) < 6e5 && !hasPage(k, x);
+async function whenPage(k, x, alive) { for (let i = 0; i < 40 && alive(); i++) { if (await checkPage(k, x)) return true; await sleep(5000); } return false; }
+const linkOf = (k, x) => (IS_PROD && hasPage(k, x) ? `${location.origin}/${k}/${x.id}/` : `${location.origin}${location.pathname}#/${PAGE_HASH[k]}/${x.id}`);
+const postLink = (p) => linkOf('p', p);
+// 刚发布就分享：等网页生成好再发，发出去才有图片和介绍；不想等也可以先发链接
+function shareItem(k, x, img) {
+  const send = () => share(x.title || x.name || '邻里圈', linkOf(k, x), img);
+  if (!justMade(k, x)) return send();
+  let open = true;
+  const s = openSheet(`<div class="sh-wait" role="status"><i class="spin" aria-hidden="true"></i><h2>正在准备图片和介绍</h2><p>刚发布的内容要等一分钟左右，发出去才会带图片和文字。</p></div><div class="iv-acts"><button type="button" class="btn big" id="shNow" disabled>分享</button><button type="button" class="btn big ghost" id="shLink">不等了，只发链接</button></div>`, { label: '准备分享', cls: 'sheet-share', onClose: () => { open = false; } });
+  s.el.querySelector('#shNow').onclick = s.el.querySelector('#shLink').onclick = () => { s.close('ok'); send(); };
+  whenPage(k, x, () => open).then((ok) => {
+    if (!open) return; const w = s.el.querySelector('.sh-wait');
+    w.innerHTML = ok ? '<h2>准备好了</h2><p>现在分享，会带上图片和文字介绍。</p>' : '<h2>还没有准备好</h2><p>可以先发链接，或者过几分钟再来分享。</p>'; convertTree(w);
+    if (ok) { s.el.querySelector('#shNow').disabled = false; s.el.querySelector('#shLink').remove(); } else s.el.querySelector('#shNow').remove();
+  });
+}
 async function copyText(text, ok) { try { await navigator.clipboard.writeText(text); toast(ok); } catch { prompt(T('复制这个链接：'), text); } }
 // 分享：手机上直接打开手机自己的分享面板；在微信里或手机没有这个面板时，用我们自己的；电脑上直接复制。
 const LOGOS = {
@@ -1131,6 +1150,7 @@ function openMenu(btn, items) {
 function postMenu(p, el) {
   const own = meId() === p.user_id, admin = state.isAdmin || (p.group_id && state.gManage === p.group_id);
   const l = [['link', '复制链接', () => copyText(postLink(p), '链接已复制，可以发给朋友')]];
+  if (!p.group_id && p.title) l.push(['photo', '做成图片，发小红书', () => notePic(postNote(p))]);
   if (own && p.category === '二手') l.push(['check', p.sold ? '重新上架' : '标记为' + soldWord(p), () => markSold(p)]);
   if (!own) l.push(['warn', '举报', () => openReport('post', p.id, p.user_id, `${p.title}\n${p.content || ''}`)], ['ban', '屏蔽这个人', () => (state.session ? blockUser(p.user_id) : askLogin('登录后可以屏蔽'))]);
   if (!own && state.social && !isBlocked(p.user_id)) l.unshift([follows(p.user_id) ? 'check' : 'plus', follows(p.user_id) ? '取消关注' : `关注${p.linli_profiles?.nickname ? ' ' + esc(p.linli_profiles.nickname) : '这个人'}`, () => setFollow(p.user_id, !follows(p.user_id))]);
@@ -1176,8 +1196,8 @@ function bindPosts(root, posts) {
     btn.oncontextmenu = (e) => e.preventDefault();
     picker.querySelectorAll('button').forEach((b) => b.onclick = (e) => { e.stopPropagation(); setReaction(b.dataset.e); });
     bindSave(el.querySelector('.save'), p);
-    checkPage(p);
-    el.querySelector('.share').onclick = () => share(p.title || '邻里圈', postLink(p), p.image_urls?.[0]);
+    checkPage('p', p);
+    el.querySelector('.share').onclick = () => shareItem('p', p, p.image_urls?.[0]);
     const body = el.querySelector('.body.clip'), sm = el.querySelector('.seemore');
     if (sm && body.scrollHeight > body.clientHeight + 4) {
       sm.hidden = false;
@@ -1471,14 +1491,30 @@ async function renderPost(id) {
   }
   const mine = meId() === p.user_id, trade = p.category === '二手';
   v.innerHTML = postCard(p, true)
-    + (trade && !mine && !p.sold ? `<div class="deal"><span><b>${priceWord(p)}</b><small>当面验货再付款，不要提前转账</small></span><button class="btn" id="dmBtn">${icon('chat', 's')}私信卖家</button></div>` : '')
+    + (trade && !mine && !p.sold ? `<div class="deal${canOffer(p) ? ' two' : ''}"><span><b>${priceWord(p)}${nego(p) ? '<i class="nego">可议价</i>' : ''}</b><small>当面验货再付款，不要提前转账</small></span>${canOffer(p) ? `<button class="btn ghost" id="offBtn">${icon('sale', 's')}出价</button>` : ''}<button class="btn" id="dmBtn">${icon('chat', 's')}私信卖家</button></div>` : '')
     + (trade && mine ? `<div class="deal"><span><b>${p.sold ? soldWord(p) : isFree(p) ? '还在送' : '还在卖'}</b><small>${isFree(p) ? '送出' : '卖掉'}以后标记一下，邻居就不会再问了</small></span><button class="btn ghost" id="soldBtn">${p.sold ? '重新上架' : '标记为' + soldWord(p)}</button></div>` : '')
     + `<section class="comments" aria-label="评论"><h2>评论 <span id="cN">${nCom(p) || ''}</span></h2><div id="clist">${nCom(p) ? skeleton('row', 2) : ''}</div></section>
     <form class="replybar" id="cform"><div class="rb-to" id="rbTo" hidden></div><div class="rb-in">${state.session ? avatar(state.profile, meId(), 'sm') : ''}<textarea id="ctext" rows="1" maxlength="1900" placeholder="说点什么…" aria-label="写评论"></textarea><button class="btn small" id="csend" disabled>发送</button></div></form>`;
   bindPosts(v, [p]);
   if ($('#soldBtn')) $('#soldBtn').onclick = () => markSold(p);
   if ($('#dmBtn')) $('#dmBtn').onclick = () => startDM(p.user_id, { post_id: p.id });
+  if ($('#offBtn')) $('#offBtn').onclick = () => makeOffer(p);
   bindReply(p); loadComments(p);
+}
+// 出价：填一个数，变成一条私信发给卖家
+function makeOffer(p) {
+  if (!state.session) return askLogin('登录后就能出价');
+  if (isBlocked(p.user_id)) return toast('你屏蔽了这个人，不能出价');
+  const s = openSheet(`<h2>你想出多少钱？</h2><p class="p-meta">${esc(p.title)}<br>卖家标价：${priceWord(p)}</p><form id="ofF"><label class="cp-money of-in"><span>我出 $</span><input type="number" inputmode="decimal" id="ofP" min="1" step="0.01" autocomplete="off"></label><button class="btn big wide" id="ofGo">发给卖家</button></form><p class="p-meta">会用私信发给卖家。对方同意后，再约时间当面看货、付款。</p>`, { label: '出价', cls: 'sheet-offer' });
+  const inp = s.el.querySelector('#ofP'), go = s.el.querySelector('#ofGo'); inp.focus();
+  s.el.querySelector('#ofF').onsubmit = async (e) => {
+    e.preventDefault(); if (go.disabled) return; const n = Math.round(Number(inp.value) * 100) / 100;
+    if (!(n > 0) || n > 1e7) { inp.focus(); return toast('请填写你想出的价钱'); }
+    go.disabled = true;
+    const { error } = await sb.from('linli_messages').insert({ recipient_id: p.user_id, body: T(`你好，我想出 $${n.toLocaleString('en-US')} 买“${p.title}”，可以吗？`), post_id: p.id });
+    go.disabled = false; if (error) return toast(zhError(error));
+    s.close('ok'); toast('出价已发给卖家'); startDM(p.user_id, { post_id: p.id });
+  };
 }
 let replyTo = null;
 function bindReply(p) {
@@ -1574,7 +1610,7 @@ async function renderEdit(kind, id) {
   if (isEv) return renderCompose('event', { id, imgs: p.image_url ? [p.image_url] : [], d: { title: p.title, content: p.description, at: local(p.starts_at), online: isOnline(p), link, loc: p.location, pos: hasPos(p) ? { lat: p.lat, lon: p.lon, approx: !!p.loc_approx } : null, etype: p.type, area: p.neighborhood } });
   const trade = p.category === '二手', type = trade ? (p.price != null && +p.price === 0 ? 'free' : 'sell') : CAT_PUB[p.category] || 'life';
   return renderCompose(type, { id, imgs: [...p.image_urls], auto: titleRepeats(p.title, p.content),
-    d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
+    d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, nego: !!p.negotiable, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
 }
 // 选图片的格子：发布页和商家资料共用。files 里可以是新选的文件，也可以是已经上传的网址
 function photoGrid(box, files, max, label, after) {
@@ -1624,7 +1660,7 @@ async function renderCompose(type, edit) {
   const v = $('#view'), t = PUB[type], gid = edit ? null : +sessionStorage.getItem('postGroup') || null, recBiz = edit ? null : JSON.parse(sessionStorage.getItem('recBiz') || 'null');
   const ctx = gid || recBiz || edit, files = edit ? edit.imgs : (composeFiles[type] ||= []), d = edit ? edit.d : ctx ? {} : draftOf(type);
   const home = homeArea(), area = d.area || home || viewArea(), topic = d.topic ?? (sessionStorage.getItem('lastTopic') || '');
-  const isEv = type === 'event', online = isEv && !!d.online, trade = type === 'sell' || type === 'free';
+  const isEv = type === 'event', online = isEv && !!d.online, trade = type === 'sell' || type === 'free', isGift = trade && (d.gift ?? type === 'free');
   const opt = (l, on) => l.map((x) => `<option ${x === on ? 'selected' : ''}>${x}</option>`).join('');
   const when = () => { const x = new Date(Date.now() + 864e5); x.setHours(18, 0, 0, 0); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
   v.innerHTML = `<form class="compose" id="cpForm"><header class="cbar"><button type="button" class="plain" id="cpX">取消</button><b>${edit ? (isEv ? '修改活动' : '修改帖子') : t.label}</b><button class="btn small" id="cpGo">${edit ? '保存' : '发布'}</button></header>
@@ -1633,7 +1669,10 @@ async function renderCompose(type, edit) {
     <div class="cp-note" id="cpDraft" hidden>${icon('pencil', 's')}<span>已恢复上次没写完的内容</span><button type="button" class="plain small" id="cpClr">清空</button></div>
     ${t.title ? `<input class="cp-title" id="cpT" maxlength="100" aria-label="${isEv ? '活动名称' : '标题'}" placeholder="${recBiz ? '标题' : t.title}" value="${esc(d.title || '')}">` : ''}
     ${type === 'shop' && !recBiz && !edit ? '<div id="cpBiz"></div>' : ''}
-    ${type === 'sell' ? `<div class="cp-two"><label class="cp-money"><span>价格 $</span><input type="number" inputmode="decimal" id="cpP" min="0" step="0.01" placeholder="不填就是面议" value="${esc(d.price ?? '')}"></label><label class="cp-money"><span>原价 $</span><input type="number" inputmode="decimal" id="cpO" min="0" step="0.01" placeholder="可以不填" value="${esc(d.orig ?? '')}"></label></div>` : ''}
+    ${trade ? `<div class="cp-deal"><div class="seg" role="radiogroup" aria-label="卖还是送">${[['1', '要卖'], ['', '免费送']].map(([k, l]) => `<label><input type="radio" name="cpSell" value="${k}" ${!!k === !isGift ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
+      <div id="cpSale" ${isGift ? 'hidden' : ''}><label class="cp-money cp-ask"><span>价格 $</span><input type="number" inputmode="decimal" id="cpP" min="0" step="0.01" placeholder="不填就是面议" value="${esc(+d.price ? d.price : '')}"></label>
+      <label class="cp-row cp-nego">${icon('chat')}<span>可以讲价</span><input type="checkbox" id="cpN" ${d.nego ? 'checked' : ''}></label>
+      <label class="cp-row"><span>原价 $</span><input type="number" inputmode="decimal" id="cpO" min="0" step="0.01" placeholder="可以不填" value="${esc(d.orig ?? '')}"></label></div></div>` : ''}
     ${isEv ? `<label class="cp-row">${icon('events')}<span>开始时间</span><input type="datetime-local" id="cpAt" value="${esc(d.at || when())}"></label><div class="cp-row cp-where">${icon(online ? 'globe' : 'pin')}<span>在哪里</span><div class="seg" role="radiogroup" aria-label="在哪里举办">${[['', '线下'], ['1', '线上']].map(([k, l]) => `<label><input type="radio" name="cpOn" value="${k}" ${!!k === online ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div id="cpOff" ${online ? 'hidden' : ''}><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc === ONLINE ? '' : d.loc || '')}"></label><div class="pl" id="cpPlace"></div></div>
       <div id="cpNet" ${online ? '' : 'hidden'}><label class="cp-row">${icon('link')}<span>链接</span><input id="cpLink" maxlength="3000" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="贴上 Zoom 等会议链接" value="${esc(d.link || '')}"></label><p class="pl-tip">登录的邻居才能看到链接。还没有链接可以先空着，之后再补，或者<a href="https://meet.google.com/new" target="_blank" rel="noopener">用 Google Meet 新建一个会议</a>。</p></div>` : ''}
@@ -1650,8 +1689,8 @@ async function renderCompose(type, edit) {
   const val = (id) => $(id)?.value.trim() ?? '', max = isEv ? 1 : 6, go = $('#cpGo');
   if (gid) sb.from('linli_groups').select('name').eq('id', gid).maybeSingle().then(({ data }) => { const e = $('#cpG'); if (e) e.textContent = data?.name || '小组'; });
   let poster = null, pos = isEv && hasPos(d.pos) ? d.pos : null; const hadPos = !!pos;
-  const net = () => !!v.querySelector('[name=cpOn]:checked')?.value;
-  const read = () => ({ online: net(), link: val('#cpLink'), title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), at: val('#cpAt'), loc: net() ? ONLINE : val('#cpLoc'), pos: net() ? null : pos, mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
+  const net = () => !!v.querySelector('[name=cpOn]:checked')?.value, gift = () => trade && !v.querySelector('[name=cpSell]:checked')?.value;
+  const read = () => ({ online: net(), link: val('#cpLink'), title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), ...(trade ? { gift: gift(), nego: !!$('#cpN')?.checked } : {}), at: val('#cpAt'), loc: net() ? ONLINE : val('#cpLoc'), pos: net() ? null : pos, mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
   const ready = () => { const x = read(); go.classList.toggle('dim', !(t.title ? x.title && (type !== 'shop' || x.content) : x.content)); };
   const save = () => { ready(); if (ctx) return; const x = read(); if (hasText(x)) localStorage.setItem('draft.' + type, JSON.stringify(x)); else localStorage.removeItem('draft.' + type); };
   const grow = (e) => { e.style.height = 'auto'; e.style.height = Math.max(e.scrollHeight, 120) + 'px'; };
@@ -1662,12 +1701,13 @@ async function renderCompose(type, edit) {
   $('#cpAreaBox').addEventListener('change', () => { const a = areaValue('cpHood'); if (a) $('#cpArea b').textContent = T(areaName(a)); });
   // 换类型时，把已经写的文字和图片带过去
   v.querySelectorAll('.cp-types [data-k]').forEach((b) => b.onclick = () => {
-    const k = b.dataset.k; if (k === type) return; const x = read(), n = draftOf(k);
+    const k = b.dataset.k; if (k === type) return; const x = read(), n = draftOf(k); delete x.gift;
     if (!hasText(n) && hasText(x)) { localStorage.setItem('draft.' + k, JSON.stringify(x)); localStorage.removeItem('draft.' + type); }
     if (files.length && !composeFiles[k]?.length) { composeFiles[k] = files.slice(0, k === 'event' ? 1 : 6); composeFiles[type] = []; }
     redirect('/new/' + k);
   });
   $('#cpX').onclick = () => { if (!ctx && hasText(read())) toast('草稿已保存，下次可以接着写'); else files.length = 0; goBack(edit ? (isEv ? '/e/' : '/post/') + edit.id : '/'); };
+  if (trade) v.querySelectorAll('[name=cpSell]').forEach((x) => x.onchange = () => { $('#cpSale').hidden = gift(); if (!gift()) $('#cpP').focus(); });
   if (isEv) v.querySelectorAll('[name=cpOn]').forEach((x) => x.onchange = () => { $('#cpOff').hidden = net(); $('#cpNet').hidden = !net(); v.querySelector('.cp-where > .i').outerHTML = icon(net() ? 'globe' : 'pin'); });
   if (isEv) $('#cpLink').onblur = (e) => { const u = pickLink(e.target.value); if (u && u !== e.target.value) { e.target.value = u; save(); } }; // 贴了整段邀请，只留下链接
   if (isEv) $('#cpLink').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } };
@@ -1676,11 +1716,19 @@ async function renderCompose(type, edit) {
   if (isEv) { poster = bindPoster({ box: $('#cpPoster'), files, read, redraw: () => drawPics(), save, was: edit ? JSON.stringify([read().title, read().at, read().loc]) : '' }); poster.show(); $('#cpForm').addEventListener('input', () => poster.changed()); $('#cpForm').addEventListener('change', () => poster.changed()); }
   ready(); grow($('#cpC'));
   let biz = recBiz; if (type === 'shop' && !recBiz && !edit) biz = bindShopPick((b) => { biz = b; ready(); });
+  let giftSure = false; // 选了免费送，文字却像要卖：先问一句
+  const askGift = () => {
+    const s = openSheet('<h2>这件东西是免费送吗？</h2><p>你写的内容像是要卖钱，但现在选的是“免费送”。</p><div class="iv-acts"><button type="button" class="btn big" id="gfNo">要卖，去填价格</button><button type="button" class="btn big ghost" id="gfYes">对，免费送</button></div>', { label: '确认价格' });
+    s.el.querySelector('#gfNo').onclick = () => { s.close('ok'); v.querySelector('[name=cpSell][value="1"]').click(); $('#cpP').scrollIntoView({ block: 'center' }); };
+    s.el.querySelector('#gfYes').onclick = () => { giftSure = true; s.close('ok'); $('#cpForm').requestSubmit(); };
+  };
   $('#cpForm').onsubmit = async (e) => {
     e.preventDefault(); if (state.publishing) return;
     const x = read();
     if (t.title && !x.title) { $('#cpT').focus(); return toast(isEv ? '请填写活动名称' : type === 'shop' ? '请填写店名' : '请写一下是什么东西'); }
     if ((!t.title || type === 'shop') && !x.content) { $('#cpC').focus(); return toast(type === 'shop' ? '写一句为什么推荐吧' : '写点内容再发布吧'); }
+    if (x.gift && !giftSure && /出售|低价|售价|要价|便宜卖|\$\s*\d/.test(x.title + x.content)) return askGift();
+    if (trade && !x.gift && x.price !== '' && !(+x.price > 0)) { $('#cpP').focus(); return toast('价格要大于 0。不要钱的话，请选“免费送”'); }
     if (isEv && !x.at) return toast('请选择开始时间');
     const url = x.online ? pickLink(x.link) : ''; if (x.online && x.link && !url) { $('#cpLink').focus(); return toast('这个链接好像不对，请重新复制一次'); }
     if (poster?.busy()) return toast('海报还在画，画好就能发布');
@@ -1695,7 +1743,7 @@ async function renderCompose(type, edit) {
       const num = (s) => (s === '' ? null : Math.max(0, Number(s) || 0));
       const row = isEv ? { title: x.title, type: x.etype, starts_at: new Date(x.at).toISOString(), location: x.loc || null, ...(x.pos && x.loc ? { lat: x.pos.lat, lon: x.pos.lon, loc_approx: x.pos.approx } : hadPos ? { lat: null, lon: null, loc_approx: false } : {}), neighborhood, description: x.content || null, image_url: urls[0] || null }
         : { topic: x.topic || null, title: t.title ? x.title : edit && !edit.auto ? edit.d.title : deriveTitle(x.content), content: x.content || x.title, neighborhood, image_urls: urls,
-          price: type === 'free' ? 0 : type === 'sell' ? num(x.price) : null, orig_price: type === 'sell' ? num(x.orig) : null, market_cat: trade ? x.mcat : null };
+          price: !trade ? null : x.gift ? 0 : num(x.price), orig_price: trade && !x.gift ? num(x.orig) : null, market_cat: trade ? x.mcat : null, ...(trade ? { negotiable: !x.gift && x.nego && +x.price > 0 } : {}) };
       const tb = sb.from(isEv ? 'linli_events' : 'linli_posts');
       const { data, error } = await (edit ? tb.update(row).eq('id', edit.id) : tb.insert(isEv ? row : { ...row, business_id: biz?.id || null, group_id: gid, category: t.cat })).select('id').single();
       if (error) throw error;
@@ -2272,6 +2320,7 @@ async function renderBiz(id) {
           : `<b>这是你的店吗？</b><p>免费认领后可以修改资料、上传照片、回复邻居、投放广告。${myClaim?.status === 'rejected' ? '（你上次的申请没有通过，可以再试一次）' : ''}</p><a class="btn" href="#/b/${b.id}/claim" id="bpClaim">免费认领这家店</a>`}</div>` : ''}
         ${b.source ? `<div class="muted small bp-src">${b.claimed_at ? '部分资料最初来自公开地图数据。' : '资料来自公开地图数据（Overture Maps、OpenStreetMap 贡献者），可能有出入，以店主确认的为准。'}</div>` : ''}
         ${mine ? `<div class="row" style="margin-top:10px"><a class="btn small" href="#/ba/${b.id}">进入商家后台</a><a class="btn small gray" href="#/b/${b.id}/edit">编辑商家资料</a><button class="btn small gray" id="bpDel">删除这个商家页面</button></div>` : ''}
+        <button class="plain small bp-rep" id="bpNote">${icon('photo', 's')} 做成图片，发小红书</button>
         ${!mine && !unclaimed ? `<button class="plain small bp-rep" id="bpRep">${icon('warn', 's')} 举报这个商家</button>` : ''}
         ${state.isAdmin && !mine ? '<div><button class="btn small danger" id="bpDel">删除这个商家页面（管理员）</button></div>' : ''}</div></div>
     <div class="bp-recs-head"><h2 class="page-title" style="margin:0">邻居的推荐 <span class="muted">${mentions || 0}</span></h2>
@@ -2284,7 +2333,8 @@ async function renderBiz(id) {
   if ($('#bpMsg')) $('#bpMsg').onclick = () => { if (mine) return toast('这是你自己的商家'); startDM(b.owner_id, { business_id: b.id }); };
   if ($('#bpClaim') && !state.session) $('#bpClaim').onclick = (e) => { e.preventDefault(); askLogin('先登录，再认领这家店', null, `/b/${b.id}/claim`); };
   if ($('#bpRep')) $('#bpRep').onclick = () => openReport('business', b.id, b.owner_id, `${b.name}\n${b.description || ''}`);
-  $('#bpShare').onclick = () => share(b.name, location.href, b.cover_url);
+  checkPage('b', b); $('#bpShare').onclick = () => shareItem('b', b, b.cover_url);
+  $('#bpNote').onclick = () => notePic({ tag: b.categories?.[0] || '本地好店', title: b.name, facts: [(b.categories || []).slice(0, 3).join(' · '), areaName(b.neighborhood)].filter(Boolean), text: noContact(b.description), image: b.cover_url || b.photo_urls?.[0], tags: ['华人好店', areaName(b.neighborhood), b.categories?.[0]] });
   $('#bpFave').onclick = async () => {
     if (!state.session) return askLogin('登录后就能收藏好店', { act: 'fave', id });
     const r = faved ? await sb.from('linli_business_faves').delete().eq('business_id', id).eq('user_id', meId())
@@ -2457,7 +2507,7 @@ function marketCard(p) {
   return `<article class="mcard ${p.sold ? 'sold' : ''}" data-id="${p.id}"><a href="#/post/${p.id}"><div class="mimg ${img ? '' : 'txt ' + tint(p.market_cat || p.title)}" style="aspect-ratio:${tileRatio(p).toFixed(3)}">${img ? `<img src="${esc(thumb(img))}" alt="" loading="lazy" decoding="async">` : `<small>${esc(p.market_cat || (trade ? '闲置' : '好店'))}</small><b>${esc(p.title)}</b>`}
       ${p.sold ? `<em class="msold">${soldWord(p)}</em>` : trade && isFree(p) ? '<em class="mfree">免费</em>' : disc ? `<em class="moff">省 ${money(+p.orig_price - +p.price)}</em>` : ''}</div>
     ${img ? `<h3 class="mtitle">${esc(p.title)}</h3>` : ''}${trade ? '' : `<p class="msum">${esc(plain(p.content).slice(0, 46))}</p>`}</a>
-    <div class="mfoot">${trade ? `<b class="mprice ${isFree(p) ? 'free' : ''}">${priceWord(p)}</b>` : ''}<span class="p-meta">${esc(areaName(p.neighborhood))} · ${timeAgo(p.created_at)}</span>${saveBtn(p.id)}</div></article>`;
+    <div class="mfoot">${trade ? `<b class="mprice ${isFree(p) ? 'free' : ''}">${priceWord(p)}${nego(p) ? '<i class="nego">可议价</i>' : ''}</b>` : ''}<span class="p-meta">${esc(areaName(p.neighborhood))} · ${timeAgo(p.created_at)}</span>${saveBtn(p.id)}</div></article>`;
 }
 const colCount = () => (window.innerWidth < 640 ? 2 : window.innerWidth < 1000 ? 3 : 4);
 function drawWaterfall(body, items, st) {
@@ -2508,7 +2558,7 @@ async function renderMarket() {
   return pagedList($('#list'), `mk:${JSON.stringify(mk)}:${va}`, { load, draw: drawWaterfall, sk: 'tile', empty: (r) => {
     if (mk.tab !== 'all') r.innerHTML = any ? emptyHTML('没有符合条件的商品', '换个分类或放宽筛选条件看看。') : mk.tab === 'saved' ? emptyHTML('还没有收藏商品', '看到喜欢的，点一下收藏图标，下次好找。', '', 'saved') : emptyHTML('你还没有发布商品', '', '<a class="btn small" href="#/new/sell">发布二手</a>');
     else if (any) r.innerHTML = emptyHTML('没有符合条件的商品', '换个分类或放宽筛选条件看看。');
-    else emptyArea(r, { title: '还没有二手和免费物品', text: '家里用不上的东西，可能正好有邻居需要。', type: 'free', label: '送出第一件' });
+    else emptyArea(r, { title: '还没有二手和免费物品', text: '家里用不上的东西，可能正好有邻居需要。', ...(mk.free ? { type: 'free', label: '送出第一件' } : { type: 'sell', label: '发布第一件' }) });
   } });
 }
 
@@ -2649,32 +2699,54 @@ function evTime(iso) {
 const zoneName = (iso) => { try { return new Intl.DateTimeFormat('zh-CN', { timeZoneName: 'longGeneric' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName').value.replace(/（.*）/, ''); } catch { return ''; } };
 const evWhen = (e) => evTime(e.starts_at) + (isOnline(e) && zoneName(e.starts_at) ? `（${zoneName(e.starts_at)}）` : '');
 // 邀请朋友：写好一段话，选发到哪里。微信放第一个；朋友圈和 Instagram 点不开网址，所以发带二维码的图片
-function inviteTo(e, link, fresh) {
-  const on = isOnline(e), lead = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}`), text = lead + T(`\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link;
-  const phone = isPhone(), inWx = inWeChat(), q = encodeURIComponent(text), out = 'target="_blank" rel="noopener"';
-  const to = [['wx', '微信', logo('wx')], ['pyq', '朋友圈', icon('photo')], ...(inWx ? [] : [['ig', 'Instagram', logo('ig')], ['th', 'Threads', logo('th'), `https://www.threads.com/intent/post?text=${q}`], ['wa', 'WhatsApp', logo('wa'), `https://wa.me/?text=${q}`], ['x', 'X', logo('x'), `https://x.com/intent/post?text=${q}`],
-    ...(phone ? [['sms', '短信', icon('comment'), `sms:?&body=${q}`], ['more', '更多', icon('dots')]] : [['mail', '邮件', icon('mail'), `mailto:?subject=${encodeURIComponent(T('邀请你参加：') + e.title)}&body=${q}`]])])];
-  const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="sh-to">${to.map(([k, n, ic, href]) => (href ? `<a data-s="${k}" href="${esc(href)}" ${href.startsWith('http') ? out : ''}>` : `<button type="button" data-s="${k}">`) + `<i class="${k}">${ic}</i>${n}` + (href ? '</a>' : '</button>')).join('')}</div>
+function inviteTo(e, fresh) {
+  let link = linkOf('e', e), open = true; const on = isOnline(e), lead = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}`), words = () => lead + T(`\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link; let text = words();
+  const phone = isPhone(), inWx = inWeChat(), sys = phone && !inWx && (isApp() || !!navigator.share), out = 'target="_blank" rel="noopener"';
+  const to = [['wx', '微信', logo('wx')], ['pyq', '朋友圈', icon('photo')], ['xhs', '小红书', '<b>小红书</b>'], ...(inWx ? [] : [['ig', 'Instagram', logo('ig')], ['th', 'Threads', logo('th'), (q) => `https://www.threads.com/intent/post?text=${q}`], ['wa', 'WhatsApp', logo('wa'), (q) => `https://wa.me/?text=${q}`], ['x', 'X', logo('x'), (q) => `https://x.com/intent/post?text=${q}`],
+    ...(phone ? [['sms', '短信', icon('comment'), (q) => `sms:?&body=${q}`], ['more', '更多', icon('dots')]] : [['mail', '邮件', icon('mail'), (q) => `mailto:?subject=${encodeURIComponent(T('邀请你参加：') + e.title)}&body=${q}`]])])];
+  const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="sh-to">${to.map(([k, n, ic, href]) => (href ? `<a data-s="${k}" href="${esc(href(encodeURIComponent(text)))}" ${/^(sms|mail)$/.test(k) ? '' : out}>` : `<button type="button" data-s="${k}">`) + `<i class="${k}">${ic}</i>${n}` + (href ? '</a>' : '</button>')).join('')}</div>
     <div class="iv-text" data-noconv>${esc(text)}</div>${on ? '<p class="p-meta iv-tip">会议链接没有写在里面。朋友登录后，在活动页上就能看到。</p>' : ''}
-    <div class="iv-acts"><button type="button" class="btn big ghost" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share' });
+    <div class="iv-acts"><button type="button" class="btn big ghost" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share', onClose: () => { open = false; } });
+  // 刚发布时网页还没好：好了以后，把文字和按钮里的地址换成带图片的那个
+  if (justMade('e', e)) whenPage('e', e, () => open).then((ok) => { if (!ok || !open) return; link = linkOf('e', e); text = words(); s.el.querySelector('.iv-text').textContent = text; for (const [k, , , href] of to) if (href) s.el.querySelector(`[data-s=${k}]`).href = href(encodeURIComponent(text)); });
   s.el.querySelector('#ivCopy').onclick = () => { s.close('ok'); copyText(text, '已复制，可以贴到微信群里'); };
-  const act = { wx: () => sendWx(text), pyq: () => invitePic(e, link, 'pyq'), ig: () => invitePic(e, link, 'ig'), more: () => share(e.title, link, e.image_url) };
+  const act = { wx: () => (sys ? shareItem('e', e, e.image_url) : sendWx(text)), pyq: () => invitePic(e, link, 'pyq'), ig: () => invitePic(e, link, 'ig'), xhs: () => notePic(eventNote(e)), more: () => shareItem('e', e, e.image_url) };
   s.el.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { s.close('ok'); act[b.dataset.s]?.(); }));
 }
+// 小红书不收网址和二维码：做一张图片，再配一段可以粘贴的文字
+const postNote = (p) => ({ tag: p.topic || p.category, title: p.title, price: p.category === '二手' ? priceWord(p) + (p.sold ? ' · ' + soldWord(p) : nego(p) ? '（可议价）' : '') : '', facts: [areaName(p.neighborhood)].filter(Boolean), text: noContact(p.content), image: p.image_urls?.[0], tags: ['华人邻居', areaName(p.neighborhood), p.topic || p.category] });
+const eventNote = (e) => ({ tag: e.type || '活动', title: e.title, facts: [`时间：${evWhen(e)}`, `地点：${evWhere(e)}`], text: noContact(e.description), image: e.image_url, tags: ['华人活动', areaName(e.neighborhood), e.type] });
+async function notePic(n) {
+  const text = T(noteText(n)), s = openSheet(`<h2>发到小红书</h2><div class="iv-pic"><p class="p-meta">正在做图片…</p></div><div class="iv-foot"></div><div class="iv-text" data-noconv>${esc(text)}</div><p class="p-meta iv-tip">小红书不让留网址、电话和微信号，发之前看一下文字里有没有。</p><div class="iv-acts"><button type="button" class="btn big ghost" id="ntCopy">复制文字</button></div>`, { label: '发到小红书', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
+  s.el.querySelector('#ntCopy').onclick = () => copyText(text, '文字已复制，到小红书里粘贴');
+  try {
+    const f = await drawNote({ ...n, title: noContact(n.title) }, T), src = await fileSrc(f); if (!s.el.isConnected) return;
+    box.innerHTML = `<img src="${src}" alt="${esc(T('图片：') + n.title)}">`;
+    if (await canSendPic(f)) {
+      foot.innerHTML = '<ol class="sh-steps"><li>点“发送图片”，选小红书。文字会自动复制</li><li>没看到小红书，就选“存储图像”，再到小红书里发这张图</li><li>在小红书写正文的地方按住不放，点“粘贴”</li></ol><button type="button" class="btn big" id="ivPic">发送图片</button>';
+      foot.querySelector('#ivPic').onclick = () => { navigator.clipboard?.writeText(text).catch(() => {}); sendPic(f); };
+    } else foot.innerHTML = isPhone() ? `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张图' : '按住图片不放，保存到手机'}</li><li>点下面的“复制文字”</li><li>打开小红书，选这张图，再粘贴文字</li></ol>`
+      : `<ol class="sh-steps"><li>保存图片，再复制下面的文字</li><li>打开小红书，选这张图，粘贴文字</li></ol><a class="btn big" id="ivPic" href="${src}" download="linliquan.jpg">保存图片</a>`;
+    convertTree(foot);
+  } catch (x) { console.warn('小红书图片', x); box.innerHTML = '<p>图片没有做成，请关掉再试一次。</p>'; }
+}
+const fileSrc = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }); // 不用 blob 地址，微信里才能长按保存
+const canSendPic = async (f) => !inWeChat() && isPhone() && await canSavePic() && !!navigator.canShare && navigator.canShare({ files: [f] });
+const sendPic = (f) => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
 async function invitePic(e, link, to) {
   const name = to === 'ig' ? 'Instagram' : '微信';
   const s = openSheet(`<h2>${to === 'ig' ? '发到 Instagram' : '发到朋友圈'}</h2><div class="iv-pic"><p class="p-meta">正在做邀请图片…</p></div><div class="iv-foot"></div>`, { label: '邀请图片', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
   try {
     if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
     const f = await drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);
-    const src = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }); // 不用 blob 地址，微信里才能长按保存
+    const src = await fileSrc(f);
     if (!s.el.isConnected) return;
     box.innerHTML = `<img src="${src}" alt="${esc(T('邀请图片：') + e.title)}">`;
-    const send = !inWeChat() && isPhone() && await canSavePic() && !!navigator.canShare && navigator.canShare({ files: [f] });
+    const send = await canSendPic(f);
     const go = to === 'ig' ? '发到动态或快拍' : '发到朋友圈';
     if (send) {
       foot.innerHTML = `<ol class="sh-steps"><li>点“发送图片”，选${name}</li><li>没看到${name}，就选“存储图像”，再到${name}里${go}</li></ol><button type="button" class="btn big" id="ivPic">发送图片</button>`;
-      foot.querySelector('#ivPic').onclick = () => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
+      foot.querySelector('#ivPic').onclick = () => sendPic(f);
     } else if (isPhone()) foot.innerHTML = `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张图' : '按住图片不放，保存到手机'}</li><li>打开${name}，选这张图${go}</li></ol>`;
     else foot.innerHTML = `<ol class="sh-steps"><li>先保存图片</li><li>打开${name}，选这张图${go}</li></ol><a class="btn big" id="ivPic" href="${src}" download="linliquan-event.jpg">保存图片</a>`;
   } catch (x) { console.warn('邀请图片', x); box.innerHTML = '<p>图片没有做成，请关掉再试一次。</p>'; }
@@ -2744,7 +2816,7 @@ async function renderEvent(id) {
   const { data: e, error: bad } = await sb.from('linli_events').select('*,linli_event_rsvps(user_id),linli_profiles!linli_events_created_by_fkey(nickname,avatar_url)').eq('id', id).maybeSingle();
   if (currentPath() !== '/e/' + id) return; if (bad) return loadFailed(bad);
   if (!e) { v.innerHTML = emptyHTML('找不到这个活动', '可能已经被取消了。', '<a class="btn small" href="#/events">看其他活动</a>'); return; }
-  const mine = e.created_by === meId(), n = e.linli_event_rsvps?.length || 0, link = location.origin + location.pathname + '#/e/' + id;
+  const mine = e.created_by === meId(), n = e.linli_event_rsvps?.length || 0, link = () => linkOf('e', e); checkPage('e', e);
   const where = hasPos(e) ? { lat: e.lat, lon: e.lon, name: '活动', show_address: !e.loc_approx } : null;
   v.innerHTML = `<article class="ev-page">${e.image_url ? `<button class="ev-hero${imgRatio(e.image_url, 1) < 0.95 ? ' tall' : ''}" id="evPic" aria-label="看大图"><img src="${esc(e.image_url)}" alt=""></button>` : ''}
     <p class="p-tag"><b>${esc(e.type || '活动')}</b></p><h1>${esc(e.title)}</h1>
@@ -2758,10 +2830,10 @@ async function renderEvent(id) {
   if (where) bizMiniMap($('#evMap'), where, esc).catch(() => $('#evMap')?.remove());
   bindGoing(v, [e], () => renderEvent(id));
   if ($('#evPic')) $('#evPic').onclick = () => openViewer([e.image_url]);
-  $('#evShare').onclick = () => inviteTo(e, link);
-  if (mine && sessionStorage.getItem('newEvent') === String(id)) { sessionStorage.removeItem('newEvent'); inviteTo(e, link, true); }
+  $('#evShare').onclick = () => inviteTo(e);
+  if (mine && sessionStorage.getItem('newEvent') === String(id)) { sessionStorage.removeItem('newEvent'); inviteTo(e, true); }
   if ($('#evAsk')) $('#evAsk').onclick = () => startDM(e.created_by);
-  $('#evMore').onclick = () => openMenu($('#evMore'), [['link', '复制链接', () => copyText(link, '链接已复制，可以发给朋友')], ...(mine ? [['pencil', '修改活动', () => { location.hash = `#/e/${id}/edit`; }]] : [['warn', '举报', () => openReport('event', e.id, e.created_by, `${e.title}\n${e.description || ''}`)]]),
+  $('#evMore').onclick = () => openMenu($('#evMore'), [['link', '复制链接', () => copyText(link(), '链接已复制，可以发给朋友')], ...(mine ? [['pencil', '修改活动', () => { location.hash = `#/e/${id}/edit`; }]] : [['warn', '举报', () => openReport('event', e.id, e.created_by, `${e.title}\n${e.description || ''}`)]]),
     ...(mine || state.isAdmin ? [['trash', mine ? '取消活动' : '删除活动', async () => {
       if (!confirm(T('确定取消这个活动吗？取消后活动页面会删除，不能恢复。'))) return;
       const { error } = await sb.from('linli_events').delete().eq('id', id);
@@ -2852,7 +2924,7 @@ async function renderMessages(otherId) {
   const other = P[otherId] || {};
   const ctx = JSON.parse(sessionStorage.getItem('dmCtx') || 'null');
   let ctxHtml = '';
-  if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(thumb(p.image_urls[0]))}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${Number(p.price) === 0 ? '免费' : money(p.price)}</span>` : ''}</div></a>`; }
+  if (ctx?.post_id) { const { data: p } = await sb.from('linli_posts').select('id,title,price,sold,negotiable,image_urls').eq('id', ctx.post_id).maybeSingle(); if (p) ctxHtml = `<a class="chat-ctx" href="#/post/${p.id}">${p.image_urls?.[0] ? `<img src="${esc(thumb(p.image_urls[0]))}" alt="">` : icon('sale')}<div><span class="muted small">关于这个商品</span><b>${esc(p.title)}</b>${p.price != null ? `<span>${money(p.price)}${nego(p) ? '（可议价）' : ''}</span>` : ''}</div></a>`; }
   if (ctx?.business_id) { const { data: b } = await sb.from('linli_businesses').select('id,name').eq('id', ctx.business_id).maybeSingle(); if (b) ctxHtml = `<a class="chat-ctx" href="#/b/${b.id}">${icon('store')}<div><span class="muted small">联系商家</span><b>${esc(b.name)}</b></div></a>`; }
   $('#chatMain').innerHTML = `<header class="chat-head"><button type="button" class="iconbtn back-btn" data-back="/messages" aria-label="返回">${icon('left')}</button><a href="#/u/${otherId}">${avatar(other, otherId, 'sm')}</a>
       <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(areaName(other.neighborhood))}</span></div></header>
@@ -3153,7 +3225,7 @@ async function loadSettings() {
   try {
     const { data } = await Promise.race([sb.from('linli_settings').select('key,value'), sleep(4000).then(() => ({ data: null }))]);
     const m = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-    state.watchOn = m.watch_enabled === true; state.social = m.social === true;
+    state.watchOn = m.watch_enabled === true; state.social = m.social === true; state.fastShare = m.fast_share === true;
     state.mapGoogle = m.map_google === true; state.gmapsKey = typeof m.google_maps_key === 'string' ? m.google_maps_key : '';
   } catch { state.watchOn = false; state.mapGoogle = false; }
   settled(); setMapProvider({ google: state.mapGoogle, key: state.gmapsKey });

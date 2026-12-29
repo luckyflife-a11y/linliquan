@@ -39,3 +39,26 @@ export async function drawInvite(e, url, T = (s) => s) {
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); if (!blob) throw new Error('图片没有生成');
   return new File([blob], 'linliquan-event.jpg', { type: 'image/jpeg' });
 }
+// 小红书用的图片（3:4）：上面照片，下面标题、价格和介绍。小红书不让放二维码、网址和别的平台的名字，所以这里都不写
+export async function drawNote(n, T = (s) => s) {
+  const H = 1440, pic = n.image ? await loadPic(n.image) : null, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.textBaseline = 'top'; g.fillStyle = pic ? '#fff' : '#FDF4E0'; g.fillRect(0, 0, W, H);
+  let y = 110;
+  if (pic) {
+    const h = Math.min(960, Math.max(760, Math.round(W * pic.height / pic.width))), k = Math.max(W / pic.width, h / pic.height), w = pic.width * k, t = pic.height * k;
+    g.save(); g.beginPath(); g.rect(0, 0, W, h); g.clip(); g.drawImage(pic, (W - w) / 2, (h - t) / 2, w, t); g.restore(); y = h + 44;
+  }
+  const line = (text, size, min, weight, color, max, gap) => {
+    if (!text) return; const t = fit(g, T(text), (s) => `${weight} ${s}px ${SANS}`, size, min, W - PAD * 2, max); g.fillStyle = color; g.font = `${weight} ${t.size}px ${SANS}`;
+    t.lines.forEach((l) => { g.fillText(l.trim(), PAD, y); y += Math.round(t.size * 1.38); }); y += gap;
+  };
+  if (!pic) line(n.tag, 42, 34, 700, '#A84A12', 1, 24);
+  line(n.title, pic ? 62 : 104, pic ? 50 : 68, 800, '#17442F', pic ? 2 : 4, pic ? 8 : 30);
+  line(n.price, pic ? 54 : 72, 40, 800, '#C2571A', 1, 6);
+  for (const f of n.facts || []) line(f, 44, 32, 500, '#3B4A42', 1, 0);
+  y += 12; const room = (s) => Math.floor((H - 56 - y) / Math.round(s * 1.38)); let size = 56; // 字少就写大一点
+  while (size > 38 && n.text && (() => { g.font = `400 ${size}px ${SANS}`; return wrapText(T(n.text), (t) => g.measureText(t.trim()).width <= W - PAD * 2).length > room(size); })()) size -= 2;
+  if (room(size) > 0) line(n.text, size, size, 400, '#1F2A24', room(size), 0);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9)); if (!blob) throw new Error('图片没有生成');
+  return new File([blob], 'linliquan.jpg', { type: 'image/jpeg' });
+}

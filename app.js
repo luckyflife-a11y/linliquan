@@ -8,7 +8,7 @@ import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=104';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
-import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=105';
+import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=104';
@@ -1597,7 +1597,7 @@ function bindPoster({ box, files, read, redraw, save, was }) {
     if ($('#cpAiX')) $('#cpAiX').onclick = () => { files.length = 0; redraw(); };
     if ($('#cpAiSee')) $('#cpAiSee').onclick = () => openViewer([URL.createObjectURL(files[0])]);
   };
-  const paint = async (art) => { const my = ++seq, x = read(), f = await drawPoster(art, { ...x, type: x.etype }, T); if (my === seq) files[0] = f; };
+  const paint = async (art) => { const my = ++seq, x = read(), f = await drawPoster(art, { ...x, type: x.etype, zone: x.online && x.at ? zoneName(x.at) : '' }, T); if (my === seq) files[0] = f; };
   async function make() {
     if (busy) return; const x = read();
     if (!x.title) { $('#cpT').focus(); return toast('请先填写活动名称，AI 才知道画什么'); }
@@ -1628,7 +1628,7 @@ async function renderCompose(type, edit) {
     ${type === 'sell' ? `<div class="cp-two"><label class="cp-money"><span>价格 $</span><input type="number" inputmode="decimal" id="cpP" min="0" step="0.01" placeholder="不填就是面议" value="${esc(d.price ?? '')}"></label><label class="cp-money"><span>原价 $</span><input type="number" inputmode="decimal" id="cpO" min="0" step="0.01" placeholder="可以不填" value="${esc(d.orig ?? '')}"></label></div>` : ''}
     ${isEv ? `<label class="cp-row">${icon('events')}<span>开始时间</span><input type="datetime-local" id="cpAt" value="${esc(d.at || when())}"></label><div class="cp-row cp-where">${icon(online ? 'globe' : 'pin')}<span>在哪里</span><div class="seg" role="radiogroup" aria-label="在哪里举办">${[['', '线下'], ['1', '线上']].map(([k, l]) => `<label><input type="radio" name="cpOn" value="${k}" ${!!k === online ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div id="cpOff" ${online ? 'hidden' : ''}><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc === ONLINE ? '' : d.loc || '')}"></label><div class="pl" id="cpPlace"></div></div>
-      <div id="cpNet" ${online ? '' : 'hidden'}><label class="cp-row">${icon('link')}<span>链接</span><input id="cpLink" maxlength="3000" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="贴上 Zoom 等会议链接" value="${esc(d.link || '')}"></label><p class="pl-tip">登录的邻居才能看到链接。还没有链接可以先空着，之后再补。</p></div>` : ''}
+      <div id="cpNet" ${online ? '' : 'hidden'}><label class="cp-row">${icon('link')}<span>链接</span><input id="cpLink" maxlength="3000" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="贴上 Zoom 等会议链接" value="${esc(d.link || '')}"></label><p class="pl-tip">登录的邻居才能看到链接。还没有链接可以先空着，之后再补，或者<a href="https://meet.google.com/new" target="_blank" rel="noopener">用 Google Meet 新建一个会议</a>。</p></div>` : ''}
     <textarea class="cp-text" id="cpC" maxlength="${isEv ? 3000 : 5000}" aria-label="内容" placeholder="${t.ph}">${esc(d.content || '')}</textarea>
     <div class="cp-pics" id="cpPics"></div>${isEv ? '<div class="cp-poster" id="cpPoster"></div>' : ''}
     <div class="cp-rows">
@@ -1696,7 +1696,7 @@ async function renderCompose(type, edit) {
         if (bad) { if (!edit) await sb.from('linli_events').delete().eq('id', data.id); throw bad; }
       }
       if (!edit) { ['postGroup', 'recBiz'].forEach((k) => sessionStorage.removeItem(k)); localStorage.removeItem('draft.' + type); files.length = 0; }
-      lists.clear();
+      lists.clear(); if (isEv && !edit) sessionStorage.setItem('newEvent', data.id);
       state.publishing = false; toast(edit ? '已保存' : isEv ? '活动已发布！' : '发布成功！'); redirect((isEv ? '/e/' : '/post/') + data.id);
     } catch (err) { state.publishing = false; toast(zhError(err)); go.disabled = false; go.textContent = T(edit ? '保存' : '发布'); }
   };
@@ -2637,13 +2637,25 @@ function evTime(iso) {
   const w = '日一二三四五六'[d.getDay()];
   return `${d.getMonth() + 1}月${d.getDate()}日 周${w} ${d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
 }
+// 线上活动的人在不同时区：每个人看到的都是自己当地的时间，后面写明是哪里的时间
+const zoneName = (iso) => { try { return new Intl.DateTimeFormat('zh-CN', { timeZoneName: 'longGeneric' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName').value.replace(/（.*）/, ''); } catch { return ''; } };
+const evWhen = (e) => evTime(e.starts_at) + (isOnline(e) && zoneName(e.starts_at) ? `（${zoneName(e.starts_at)}）` : '');
+// 邀请朋友：写好一段话，复制就能发到微信群；手机上也可以直接选人发送
+function inviteTo(e, link, fresh) {
+  const on = isOnline(e), text = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link;
+  const phone = isApp() || /iPhone|iPad|Android/i.test(navigator.userAgent);
+  const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="iv-text" data-noconv>${esc(text)}</div>${on ? '<p class="p-meta iv-tip">会议链接没有写在里面。朋友登录后，在活动页上就能看到。</p>' : ''}
+    <div class="iv-acts">${phone ? '<button type="button" class="btn big" id="ivSend">发给朋友</button>' : ''}<button type="button" class="btn big ${phone ? 'ghost' : ''}" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share' });
+  s.el.querySelector('#ivCopy').onclick = () => { s.close('ok'); copyText(text, '已复制，可以贴到微信群里'); };
+  if (phone) s.el.querySelector('#ivSend').onclick = () => { s.close('ok'); share(e.title, link, e.image_url); };
+}
 const goingHTML = (e) => { const on = e.linli_event_rsvps?.some((r) => r.user_id === meId()); return `<button class="btn small egoing ${on ? 'on' : 'ghost'}" data-id="${e.id}" aria-pressed="${!!on}">${on ? '已感兴趣' : '感兴趣'}</button>`; };
 const evWhere = (e) => (isOnline(e) ? '线上活动' : [e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定');
 function eventCard(e) {
   const d = new Date(e.starts_at), n = e.linli_event_rsvps?.length || 0, past = d < Date.now() - 3 * 36e5;
   return `<article class="ecard" data-id="${e.id}">${e.image_url ? `<a href="#/e/${e.id}" class="eimg${imgRatio(e.image_url, 1) < 0.95 ? ' tall' : ''}" tabindex="-1" aria-hidden="true"><img src="${esc(thumb(e.image_url))}" alt="" loading="lazy" decoding="async"></a>` : ''}
     <div class="e-in"><a class="e-date" href="#/e/${e.id}" tabindex="-1" aria-hidden="true"><b>${d.getDate()}</b><small>${d.getMonth() + 1}月</small></a>
-    <a class="e-tx" href="#/e/${e.id}"><h3>${esc(e.title)}</h3><span>${evTime(e.starts_at)}</span><span>${esc(evWhere(e))}</span></a></div>
+    <a class="e-tx" href="#/e/${e.id}"><h3>${esc(e.title)}</h3><span>${evWhen(e)}</span><span>${esc(evWhere(e))}</span></a></div>
     <div class="e-foot"><span class="p-meta">${esc(e.type || '活动')} · ${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span>${past ? '<span class="p-meta">已结束</span>' : goingHTML(e)}</div></article>`;
 }
 function drawEvents(body, items) { const d = document.createElement('div'); d.className = 'events'; d.innerHTML = items.map(eventCard).join(''); body.append(d); bindGoing(d, items); }
@@ -2681,7 +2693,7 @@ async function renderEvents() {
       if (ev.when) q = q.lte('starts_at', new Date(+now + (ev.when === 'week' ? 7 : 30) * 864e5).toISOString());
     }
     if (ev.type) q = q.eq('type', ev.type);
-    if (va && !ev.mine) q = q.in('neighborhood', metroOf(va));
+    if (va && !ev.mine) q = q.or(`neighborhood.in.(${metroOf(va).map((x) => `"${x.replace(/["\\]/g, '')}"`).join(',')}),location.eq.${ONLINE}`); // 线上活动不限地区，哪里都能看到
     if (ev.mine === 'hosting') q = q.eq('created_by', meId());
     if (ev.mine === 'going') { const { data } = await sb.from('linli_event_rsvps').select('event_id').eq('user_id', meId()); q = q.in('id', (data || []).map((x) => x.event_id).concat(-1)); }
     return take(pageOf(q, pg));
@@ -2706,17 +2718,18 @@ async function renderEvent(id) {
   const where = hasPos(e) ? { lat: e.lat, lon: e.lon, name: '活动', show_address: !e.loc_approx } : null;
   v.innerHTML = `<article class="ev-page">${e.image_url ? `<button class="ev-hero${imgRatio(e.image_url, 1) < 0.95 ? ' tall' : ''}" id="evPic" aria-label="看大图"><img src="${esc(e.image_url)}" alt=""></button>` : ''}
     <p class="p-tag"><b>${esc(e.type || '活动')}</b></p><h1>${esc(e.title)}</h1>
-    <div class="facts"><div>${icon('events')}<span>${evTime(e.starts_at)}</span></div><div>${icon(isOnline(e) ? 'globe' : 'pin')}<span>${esc(evWhere(e))}</span></div><div>${icon('groups')}<span>${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span></div></div>
+    <div class="facts"><div>${icon('events')}<span>${evWhen(e)}</span></div><div>${icon(isOnline(e) ? 'globe' : 'pin')}<span>${esc(evWhere(e))}</span></div><div>${icon('groups')}<span>${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span></div></div>
     ${isOnline(e) ? '<div class="ev-net" id="evNet"></div>' : ''}
     ${where ? `<div class="ev-where"><div class="bp-map" id="evMap"></div>${exact(where) ? `<a class="btn small" href="${navUrl(where)}" target="_blank" rel="noopener">${icon('locate', 's')}导航</a>` : '<p class="p-meta">地图上是大概位置，详细地址请私信问发起人</p>'}</div>` : ''}
     <a class="ev-host" href="#/u/${e.created_by}">${avatar(e.linli_profiles, e.created_by, 'sm')}<span>${esc(e.linli_profiles?.nickname || '邻居')}<small>发起人</small></span></a>
     ${e.description ? `<p class="body">${linkify(e.description)}</p>` : ''}
-    <div class="ev-acts">${goingHTML(e)}<button class="btn small ghost" id="evShare">${icon('share', 's')}分享</button>${mine ? '' : `<button class="btn small ghost" id="evAsk">${icon('chat', 's')}问发起人</button>`}<button class="iconbtn" id="evMore" aria-label="更多">${icon('dots')}</button></div></article>`;
+    <div class="ev-acts">${goingHTML(e)}<button class="btn small ghost" id="evShare">${icon('share', 's')}邀请朋友</button>${mine ? '' : `<button class="btn small ghost" id="evAsk">${icon('chat', 's')}问发起人</button>`}<button class="iconbtn" id="evMore" aria-label="更多">${icon('dots')}</button></div></article>`;
   if (isOnline(e)) showLink(e);
   if (where) bizMiniMap($('#evMap'), where, esc).catch(() => $('#evMap')?.remove());
   bindGoing(v, [e], () => renderEvent(id));
   if ($('#evPic')) $('#evPic').onclick = () => openViewer([e.image_url]);
-  $('#evShare').onclick = () => share(e.title, link, e.image_url);
+  $('#evShare').onclick = () => inviteTo(e, link);
+  if (mine && sessionStorage.getItem('newEvent') === String(id)) { sessionStorage.removeItem('newEvent'); inviteTo(e, link, true); }
   if ($('#evAsk')) $('#evAsk').onclick = () => startDM(e.created_by);
   $('#evMore').onclick = () => openMenu($('#evMore'), [['link', '复制链接', () => copyText(link, '链接已复制，可以发给朋友')], ...(mine ? [['pencil', '修改活动', () => { location.hash = `#/e/${id}/edit`; }]] : [['warn', '举报', () => openReport('event', e.id, e.created_by, `${e.title}\n${e.description || ''}`)]]),
     ...(mine || state.isAdmin ? [['trash', mine ? '取消活动' : '删除活动', async () => {

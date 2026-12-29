@@ -30,7 +30,7 @@ const toBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 export const posterArt = (b64) => createImageBitmap(new Blob([toBytes(b64)], { type: b64.startsWith('iVBOR') ? 'image/png' : b64.startsWith('UklG') ? 'image/webp' : 'image/jpeg' }));
 
 // 画出成品。art 是 AI 底图，T 把文字转成用户选的简体或繁体
-export async function drawPoster(art, { title, type, at, loc }, T = (s) => s) {
+export async function drawPoster(art, { title, type, at, loc, zone }, T = (s) => s) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   title = title || T('邻居活动');
   await Promise.race([document.fonts?.load(`900 100px "Noto Serif SC"`, title).catch(() => {}), new Promise((r) => setTimeout(r, 4000))]); // 字体下载不到就用手机自带的
@@ -43,7 +43,8 @@ export async function drawPoster(art, { title, type, at, loc }, T = (s) => s) {
   g.textBaseline = 'top'; g.fillStyle = '#A84A12'; g.font = `700 40px ${SANS}`; g.fillText(T(type || '活动'), PAD, 86);
   g.fillStyle = '#17442F'; g.font = `900 ${t.size}px ${SERIF}`; t.lines.forEach((l, i) => g.fillText(l, PAD, y0 + lh * i));
   g.fillStyle = '#17634B'; g.fillRect(0, PIC, W, PANEL); g.fillStyle = '#fff';
-  g.font = `700 54px ${SANS}`; g.fillText(T(posterTime(at)), PAD, PIC + 40);
+  g.font = `700 54px ${SANS}`; const when = T(posterTime(at)); g.fillText(when, PAD, PIC + 40);
+  if (zone) { const x = PAD + g.measureText(when).width + 20; g.font = `400 34px ${SANS}`; g.fillText(T(zone), x, PIC + 56); }
   if (loc) { const p = lay(g, loc, (s) => `400 ${s}px ${SANS}`, 40, 34, W - PAD * 2, 2); g.font = `400 ${p.size}px ${SANS}`; p.lines.forEach((l, i) => g.fillText(l, PAD, PIC + 116 + i * p.size * 1.3)); }
   g.font = `400 28px ${SANS}`; g.fillStyle = '#D5E7DE'; g.fillText(T('邻里圈 fongbee.com'), PAD, H - 54);
   g.textAlign = 'right'; g.fillText(T('插图由 AI 绘制'), W - PAD, H - 54);

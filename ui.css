@@ -648,3 +648,11 @@ body.wide{padding:0;width:auto}
 .po-pic{flex:0 0 44%;max-width:200px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--surface);cursor:zoom-in}.po-pic img{display:block;width:100%}
 .po-acts{flex:1 1 130px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}.po-acts small{flex:none}
 .po-tip{margin:0;font-size:16px;line-height:1.45;color:var(--ink2)}
+
+/* ---------- 线上活动 ---------- */
+#cpOff[hidden],#cpNet[hidden]{display:none}#cpNet{border-bottom:1px solid var(--line)}#cpNet .cp-row{border-bottom:0}
+.seg{margin-left:auto;display:flex;background:var(--surface);border-radius:12px;padding:3px}
+.seg label{position:relative;cursor:pointer}.seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;min-height:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-width:70px;min-height:42px;padding:0 14px;border-radius:10px;font-size:17px;color:var(--ink2)}
+.seg input:checked+span{background:var(--brand);color:#fff;font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.ev-net{margin-top:16px}.ev-net .btn.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;color:#fff}.ev-net .p-meta{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:6px 0 0}.ev-net .plain{min-height:44px;color:var(--brand)}

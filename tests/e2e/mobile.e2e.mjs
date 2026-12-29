@@ -225,6 +225,23 @@ const T = {
     await go(p, '#/new/life'); ok(!await p.locator('#cpPoster').count(), '普通帖子没有这个按钮');
     const { page: g } = await open({ base, db: testDB(), hash: '#/new/event' }); await g.fill('#cpT', '（测试）散步'); await g.click('#cpAi'); ok(await g.locator('.sheet-join').count() === 1, '没登录先请登录'); ok(!await g.evaluate(() => window.__CALLS), '没登录不会去画');
   },
+  async '线上活动：填链接、发布、登录后才看到、修改'() {
+    const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${n}.png` });
+    const { page: p } = await open({ base, db: testDB(), uid: U, hash: '#/new/event' });
+    ok(await p.locator('#cpLoc').isVisible() && !await p.locator('#cpLink').isVisible(), '一开始是线下'); await p.locator('.seg label').nth(1).click();
+    ok(!await p.locator('#cpLoc').isVisible() && await p.locator('#cpLink').isVisible(), '选线上后换成链接栏');
+    await p.fill('#cpT', '（测试）线上读书会'); await p.fill('#cpC', '（测试）一起聊书'); await p.fill('#cpLink', '晚点发'); await p.click('#cpGo'); await p.waitForTimeout(200); ok(/链接好像不对/.test(await p.locator('body').innerText()), '链接不对有提示');
+    await p.fill('#cpLink', '邀请您参加会议 https://us02web.zoom.us/j/123?pwd=abc 会议号 123'); await p.waitForTimeout(3500); await shot(p, 'on-1');
+    await p.click('#cpGo'); await p.waitForTimeout(900); const w = await writes(p), ev = w.filter(([t]) => t === 'linli_events').at(-1)?.[2] || {}, lk = w.filter(([t]) => t === 'linli_event_links').at(-1)?.[2] || {};
+    ok(ev.location === '线上' && !ev.lat && !JSON.stringify(ev).includes('zoom'), '活动里只写线上，不带链接'); ok(lk.url === 'https://us02web.zoom.us/j/123?pwd=abc' && lk.event_id, '链接另外存：' + lk.url);
+    await p.waitForTimeout(3500); ok(await p.locator('#evNet a.btn').getAttribute('href') === lk.url, '有加入按钮'); ok(/线上活动/.test(await txt(p, '.facts')) && !/贵湖/.test(await txt(p, '.facts')), '地点写线上活动'); await shot(p, 'on-2');
+    await go(p, (await p.evaluate(() => location.hash)) + '/edit', 600); ok(await p.inputValue('#cpLink') === lk.url && await p.locator('#cpLink').isVisible(), '修改时链接还在');
+    await p.locator('.seg label').nth(0).click(); ok(await p.inputValue('#cpLoc') === '', '换回线下，地点是空的'); await p.fill('#cpLoc', '测试公园'); await p.click('#cpGo'); await p.waitForTimeout(700); ok(!await p.locator('#evNet').count() && /测试公园/.test(await txt(p, '.facts')), '改成线下后没有链接'); ok(!p.errors.length, '没有报错：' + p.errors);
+    const d = testDB(); d.linli_events[0].location = '线上'; d.linli_event_links = [{ event_id: 71, url: 'https://zoom.us/j/1' }];
+    const { page: g } = await open({ base, db: d, hash: '#/e/71' }); ok(/登录后查看链接/.test(await txt(g, '#evNet')) && !(await g.content()).includes('zoom.us'), '没登录看不到链接'); await g.click('#evIn'); ok(await g.locator('.sheet-join').count() === 1, '请先登录'); await go(g, '#/events'); await shot(g, 'on-3');
+    d.linli_event_links = []; const { page: h } = await open({ base, db: d, uid: U, hash: '#/e/71' }); ok(/还没有放链接/.test(await txt(h, '#evNet')), '没有链接时说清楚');
+    await go(h, '#/new/event'); await h.evaluate(() => { window.__FAIL = ['linli_event_links:upsert']; }); await h.locator('.seg label').nth(1).click(); await h.fill('#cpT', '（测试）失败'); await h.fill('#cpLink', 'zoom.us/j/2'); await h.click('#cpGo'); await h.waitForTimeout(700); ok(await h.evaluate(() => location.hash) === '#/new/event' && !await h.evaluate(() => window.__DB.linli_events.some((e) => e.title.includes('失败'))), '链接没存上就不发布');
+  },
   async '五种宽度：不左右晃动、按钮够大'() {
     const pages = ['#/', '#/c/求助', '#/c/二手', '#/c/商家推荐', '#/news', '#/groups', '#/events', '#/post/901', '#/post/902', '#/e/71', '#/messages', '#/messages/t1', '#/notifications', '#/new/sell', '#/new/event', '#/settings', '#/search', '#/s/测试', '#/u/t1', '#/me', '#/blocked', '#/about', '#/business', '#/biz/claim', '#/login', '#/signup'];
     await Promise.all([[375, 667], [390, 844], [430, 932], [768, 1024], [1440, 900]].flatMap(([width, height]) => [null, U].map(async (uid) => {

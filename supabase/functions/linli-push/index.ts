@@ -40,6 +40,7 @@ async function nick(id: string | null) {
 
 // 把数据库里的一行变成通知文字和点开后要去的页面
 async function describe(table: string, r: Record<string, any>) {
+  if (table === 'digest') return { to: r.to, title: String(r.title), body: String(r.body), url: String(r.url) }; // 新帖汇总，文字由 linli-notify 写好
   if (table === 'linli_messages') {
     const who = await nick(r.sender_id);
     const text = String(r.body ?? r.content ?? '').slice(0, 80) || '发来一条私信';

@@ -3,16 +3,16 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=108';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=109';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=104';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
-import { drawInvite, drawNote } from './modules/invite.js?v=108';
+import { drawInvite, drawNote } from './modules/invite.js?v=109';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, canSavePic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=108';
+import { isApp, canSavePic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=109';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -309,7 +309,7 @@ function barOf(h) {
   if (h === '/messages' || h.startsWith('/notifications')) return ['消息', null];
   if (h === me) return ['我的', null];
   if (h === '/login') return ['登录', '/'];
-  const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings', '设置', me], ['/following', '关注', me], ['/followers', '关注', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
+  const hit = [['/messages/', '私信', '/messages'], ['/post/', '帖子', '/'], ['/u/', '邻居主页', '/'], ['/me', '编辑资料', me], ['/settings/notify', '提醒设置', '/settings'], ['/settings', '设置', me], ['/following', '关注', me], ['/followers', '关注', me], ['/blocked', '屏蔽名单', '/settings'], ['/g/', '小组', '/groups'],
     ['/e/', '活动详情', '/events'], ['/ba/', '商家后台', '/settings'], ['/b/', '商家', '/c/商家推荐'], ['/admin', '管理后台', '/settings'], ['/watch/', '邻里守望', '/watch'], ['/watch', '邻里守望', '/'], ['/t/', h.slice(3), '/'], ['/c/', catLabel(h.slice(3)), '/'],
     ['/rules', '社区守则', '/'], ['/signup', '注册', '/login'], ['/forgot', '忘记密码', '/login'], ['/reset', '设置新密码', '/login']].find(([p]) => h.startsWith(p));
   return hit ? hit.slice(1) : ['邻里圈', '/'];
@@ -1818,9 +1818,30 @@ async function renderProfile(uid, tab = 'posts') {
 function drawReplies(body, items) {
   body.insertAdjacentHTML('beforeend', items.map((c) => { const { to, text } = parseReply(c.content); return `<a class="rp-row" href="#/post/${c.post_id}"><span class="p-meta">评论了「${esc(c.linli_posts?.title || '已删除的帖子')}」 · ${timeAgo(c.created_at)}</span><p>${to ? `<span class="c-to">回复 ${esc(to)}：</span>` : ''}${esc(text)}</p></a>`; }).join(''));
 }
+// 提醒设置：三类内容，App 和邮件分开开关。点一下马上保存
+const NOTIFY_KINDS = [['act', '评论和互动', '评论、回复、点赞、活动报名等。点赞和关注不发邮件'], ['dm', '私信', '邮件里只写谁发来的，不写内容'], ['new', '本地新内容', 'App 每天最多一次，邮件每周最多一封']];
+async function renderNotifySettings() {
+  if (!state.session) return askLogin('登录后才能改提醒设置', null, '/settings/notify');
+  const v = $('#view'); v.innerHTML = `<div class="set-page">${skeleton('row', 3)}</div>`;
+  const cols = NOTIFY_KINDS.flatMap(([k]) => ['push_' + k, 'mail_' + k]);
+  const [{ data, error }, perm] = await Promise.all([sb.from('linli_notify_prefs').select(cols.join(',')).eq('user_id', meId()).maybeSingle(), pushState()]);
+  if (currentPath() !== '/settings/notify') return;
+  if (error) return loadFailed(error);
+  const cur = Object.fromEntries(cols.map((c) => [c, data ? data[c] : true]));
+  const sw = (c, l) => `<label class="nf-sw"><span>${l}</span><input type="checkbox" role="switch" data-c="${c}" ${cur[c] ? 'checked' : ''}><i></i></label>`;
+  v.innerHTML = `<div class="set-page nf">
+    ${perm === 'denied' ? '<p class="nf-tip">这台手机关掉了邻里圈的通知，App 提醒收不到。要打开，请到 iPhone 的 设置 → 通知 → 邻里圈，打开“允许通知”。</p>' : ''}
+    ${NOTIFY_KINDS.map(([k, t, d]) => `<section><h2 class="sec-t">${t}</h2><p class="p-meta">${d}</p>${sw('push_' + k, 'App 提醒')}${sw('mail_' + k, '邮件提醒')}</section>`).join('')}
+    <p class="p-meta nf-foot">能收到 App 提醒时，不会再发邮件。收不到 App 提醒，才会发到你的登录邮箱：${esc(state.session.user.email || '')}</p></div>`;
+  v.querySelectorAll('[data-c]').forEach((i) => i.onchange = async () => {
+    i.disabled = true; cur[i.dataset.c] = i.checked;
+    const { error: e } = await sb.from('linli_notify_prefs').upsert({ user_id: meId(), ...cur }, { onConflict: 'user_id' });
+    i.disabled = false; if (e) { i.checked = !i.checked; cur[i.dataset.c] = i.checked; toast(zhError(e)); }
+  });
+}
 function renderSettings() {
   const on = !!state.session, row = (h, i, l) => `<a href="${h}">${icon(i)}<span>${l}</span>${icon('right', 's')}</a>`;
-  $('#view').innerHTML = `<div class="set-page">${on ? `<h2 class="sec-t">账号</h2><nav class="rows">${row('#/me', 'user', '编辑资料、删除账号')}${row('#/blocked', 'ban', '屏蔽名单')}${row('#/notifications', 'bell', '通知')}</nav>` : ''}
+  $('#view').innerHTML = `<div class="set-page">${on ? `<h2 class="sec-t">账号</h2><nav class="rows">${row('#/me', 'user', '编辑资料、删除账号')}${row('#/blocked', 'ban', '屏蔽名单')}${row('#/settings/notify', 'bell', '提醒设置（App 和邮件）')}</nav>` : ''}
     <h2 class="sec-t">显示</h2><nav class="rows"><button id="stLang" data-noconv>${icon('globe')}<span>${state.lang === 'zh-TW' ? '切换到简体' : '切換到繁體'}</span></button><button id="stCity">${icon('pin')}<span>正在看：${esc(viewArea() ? areaName(viewArea()) : '所有地区')}</span>${icon('right', 's')}</button></nav>
     <h2 class="sec-t">商家</h2><nav class="rows"><span id="stBiz"></span>${row(on ? '#/biz/claim' : '#/business', 'store', on ? '创建商家页面' : '商家中心')}</nav>
     ${state.isAdmin ? `<h2 class="sec-t">网站管理</h2><nav class="rows">${row('#/admin', 'shield', '管理后台')}</nav>` : ''}
@@ -3648,7 +3669,7 @@ function paint(h, keep) {
   if (!h.startsWith('/new')) { sessionStorage.removeItem('recBiz'); if (!h.startsWith('/g/')) sessionStorage.removeItem('postGroup'); }
   const landing = h === '/about';
   const needHood = state.session && state.profile && state.profile.neighborhood === '未填写';
-  const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules', '/reset', '/settings', '/about'].includes(h)));
+  const onboard = state.session && (h === '/welcome' || (needHood && !['/me', '/login', '/rules', '/reset', '/settings', '/settings/notify', '/about'].includes(h)));
   document.body.classList.toggle('is-landing', landing);
   document.body.classList.toggle('is-onboard', !!onboard);
   document.body.classList.toggle('wide', ['/c/二手', '/c/商家推荐'].includes(h) || h.startsWith('/messages') || h.startsWith('/admin'));
@@ -3667,6 +3688,7 @@ function paint(h, keep) {
   renderChrome();
   if (landing) return renderLanding();
   if (h === '/settings') return renderSettings();
+  if (h === '/settings/notify') return renderNotifySettings();
   if (h === '/search') return renderSearch('');
   if (h === '/notifications' || h.startsWith('/notifications/')) return renderNotifications(INBOX.some(([k]) => k !== 'dm' && k === h.slice(15)) ? h.slice(15) : 'all');
   if (h === '/blocked') return renderBlocked();

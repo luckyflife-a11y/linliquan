@@ -28,6 +28,7 @@ export async function initPush(sb, go) {
   pushReady = true;
   try {
     await Push.addListener('registration', async (t) => {
+      try { localStorage.setItem('pushToken', t.value); } catch {}
       const { error } = await sb.rpc('linli_save_push_token', { p_token: t.value, p_platform: 'ios' });
       if (error) console.warn('push token', error.message);
     });
@@ -39,7 +40,19 @@ export async function initPush(sb, go) {
     let p = await Push.checkPermissions();
     if (p.receive === 'prompt' || p.receive === 'prompt-with-rationale') p = await Push.requestPermissions();
     if (p.receive === 'granted') await Push.register();
+    else await dropToken(sb); // 在手机设置里关了通知：删掉这台手机的令牌，网站就知道要改用邮件
   } catch (e) { console.warn('push', e); }
+}
+
+async function dropToken(sb) {
+  const t = localStorage.getItem('pushToken'); if (!t) return;
+  const { error } = await sb.from('linli_push_tokens').delete().eq('token', t);
+  if (!error) localStorage.removeItem('pushToken');
+}
+// 这台手机现在让不让发通知：'granted' / 'denied' / 'prompt'；不在 App 里返回 ''
+export async function pushState() {
+  const Push = plugin('PushNotifications'); if (!Push) return '';
+  try { return (await Push.checkPermissions()).receive; } catch { return ''; }
 }
 
 // 退出登录 / 删除账号时，把这台手机的推送令牌删掉，免得别人收到你的通知

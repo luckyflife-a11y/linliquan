@@ -10,6 +10,12 @@ export async function canSavePic() {
   try { return +(await plugin('App').getInfo()).build >= 4; } catch { return false; }
 }
 
+// 能不能录音：App 要第 6 版起才有麦克风许可，旧版一打开麦克风就会闪退
+export async function canMic() {
+  if (!isApp()) return true;
+  try { return +(await plugin('App').getInfo()).build >= 6; } catch { return false; }
+}
+
 // 分享：App 里弹出系统分享面板；浏览器里支持就用系统分享，否则返回 false 让调用方去复制链接
 export async function shareLink(title, url) {
   const Share = plugin('Share');

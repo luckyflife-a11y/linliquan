@@ -668,3 +668,30 @@ body.wide{padding:0;width:auto}
 .cp-deal{padding:14px 0 0}.cp-deal .seg{margin:0 0 8px}.cp-deal .seg label{flex:1}.cp-ask{min-height:60px}.cp-ask input{font-size:22px;font-weight:700}.cp-nego input{flex:none;margin-left:auto;width:26px;height:26px;min-height:0;accent-color:var(--brand)}
 .nego{font-style:normal;font-size:15px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:2px 9px;margin-left:8px;white-space:nowrap}.mprice .nego{font-size:14px;padding:1px 7px;margin-left:6px}
 .deal.two{flex-wrap:wrap}.deal.two>span{flex:1 0 100%}.deal.two>.btn{flex:1}.of-in{margin:16px 0}.of-in input{font-size:26px;font-weight:700}
+
+/* 私信：照片、位置、语音 */
+.chat-send .dm-ic{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}.dm-ic .i{width:27px;height:27px}.dm-ic:active{background:var(--surface)}
+#dmPlus[aria-expanded=true] .i{transform:rotate(45deg)}#dmPlus .i{transition:transform var(--t)}
+.chat-send:not(.has) #chatBtn,.chat-send.has #dmPlus,.chat-send.voice #chatBtn{display:none}.chat-send.voice #dmPlus{display:grid}
+.chat-send textarea{min-width:0;min-height:44px}.chat-send #chatBtn{flex:none;min-height:44px}
+.dm-hold{flex:1;min-width:0;min-height:44px;border:0;border-radius:22px;background:var(--surface);color:var(--ink);font:inherit;font-size:17.5px;font-weight:600;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dm-hold.on{background:var(--brand);color:#fff}.dm-hold.off{background:var(--danger)}
+.dm-rec{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 16px;border-top:1px solid var(--line);background:var(--brand-soft);font-size:16px;color:var(--ink2)}.dm-rec b{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums}.dm-rec span{flex:1}.dm-rec .btn{min-height:44px}
+.dm-rec.off{background:#fbeceb}.dm-dot{width:12px;height:12px;border-radius:50%;background:var(--danger);animation:dmdot 1s ease-in-out infinite alternate}@keyframes dmdot{to{opacity:.25}}
+.dm-panel{display:flex;gap:26px;padding:16px 24px calc(18px + var(--tab-b))}.dm-panel button{border:0;background:none;padding:0;font:inherit;font-size:16px;color:var(--ink2);display:grid;justify-items:center;gap:7px;cursor:pointer}
+.dm-panel i{width:64px;height:64px;border-radius:16px;background:var(--surface);color:var(--ink);display:grid;place-items:center}.dm-panel .i{width:29px;height:29px}.dm-panel button:active i{background:var(--line)}
+.msg .dm-pic{border:0;padding:0;border-radius:14px;overflow:hidden;background:var(--surface);cursor:zoom-in;max-width:100%;display:block}.dm-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.dm-pic.bad{display:grid;place-items:center}.dm-pic.bad::after{content:"照片打不开";font-size:15px;color:var(--ink2)}
+.msg .dm-voice{border:0;font:inherit;font-size:17.5px;color:var(--ink);display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;cursor:pointer}.dm-voice b{font-weight:500}.msg.me .dm-voice{flex-direction:row-reverse;color:#fff}.msg.me .wave{transform:scaleX(-1)}
+.dm-voice.on .wave path{animation:dmwave 1.2s steps(1) infinite}.dm-voice.on .wave path:nth-child(2){animation-delay:.2s}.dm-voice.on .wave path:nth-child(3){animation-delay:.4s}@keyframes dmwave{0%{opacity:1}70%{opacity:.15}}
+.msg .dm-loc{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:0;overflow:hidden;width:242px;max-width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;display:block}
+.dm-loc strong{display:block;font-size:17px;font-weight:600;line-height:1.35;padding:9px 12px 0;overflow-wrap:anywhere}.dm-loc small{display:block;font-size:15px;line-height:1.4;color:var(--ink2);padding:1px 12px 0;overflow-wrap:anywhere}
+.msg .dm-map{position:relative;display:block;height:120px;margin-top:8px;overflow:hidden;background:var(--brand-soft)}.dm-map img{position:absolute;width:256px;height:256px;max-width:none}
+.dm-map .i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-33px 0 0 -18px;fill:var(--brand);color:#fff;stroke-width:1.4}.dm-map .ring{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px solid var(--brand);background:#17634b2e}
+.dm-map em{position:absolute;right:0;bottom:0;font-style:normal;font-size:14px;line-height:1.35;padding:0 5px;background:#ffffffd9;color:#333}
+.msg.wait>:first-child{opacity:.65}.msg.fail .plain{color:var(--danger);font-size:16px;padding:0}
+.dl-q{position:relative;margin:8px 0 10px}.dl-q .i{position:absolute;left:14px;top:14px;color:var(--muted)}.dl-q input{width:100%;height:46px;border:0;border-radius:23px;background:var(--surface);padding:0 14px 0 42px;font:inherit;font-size:18px;color:inherit}
+.dl-at{min-height:52px;margin:10px 0;font-size:16px;line-height:1.45;color:var(--ink2)}.dl-at b{display:block;font-size:18px;font-weight:600;color:var(--ink)}.dl-seg{margin:0 0 14px}.dl-seg button{flex:1}.sheet-loc .btn.big{width:100%;justify-content:center;gap:8px}
+.sheet-loc .pl-map{height:min(34vh,260px)}.sheet-loc .dl-big{height:min(46vh,380px);margin:10px 0 14px}.dl-ad{margin:0;font-size:16px;color:var(--ink2)}
+@media (max-width:760px){.is-chat .chat-send.open{padding-bottom:10px}}
+@media (prefers-reduced-motion:reduce){.dm-dot,.dm-voice.on .wave path{animation:none}.dm-voice.on{outline:2px solid var(--accent)}}

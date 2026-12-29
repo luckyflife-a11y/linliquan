@@ -7,6 +7,7 @@ function zhError(e) {
   if (/Password should be/i.test(m)) return '密码至少需要 6 位';
   if (/rate limit|发得太快了/i.test(m)) return '发得太快了，请稍后再试';
   if (/valid email|invalid format/i.test(m)) return '邮箱格式不对';
+  if (/mime type/i.test(m)) return '这种文件发不了，请换一张照片';
   if (/exceeded the maximum allowed size|too large/i.test(m)) return '图片太大了';
   if (/not banned/i.test(m)) return '你的账号已被限制，暂时不能发布。如有疑问，请联系管理员';
   if (/msg not blocked/i.test(m)) return '暂时不能给这位邻居发私信';

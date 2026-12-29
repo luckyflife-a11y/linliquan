@@ -191,13 +191,13 @@ async function osmMiniMap(el, b, esc) {
 }
 
 // 发活动时确认地点的小地图：标记可以拖动；大概位置只画一个圈，不能拖
-async function pickMap(el, pos, onMove) {
+async function pickMap(el, pos, onMove, mark = '活动') {
   const L = await loadLeaflet(), ll = [pos.lat, pos.lon];
   const map = L.map(el, { scrollWheelZoom: false, dragging: !L.Browser.mobile });
   tiles(L, map); map.setView(ll, pos.approx ? 13 : 16);
   if (pos.approx) L.circle(ll, { radius: 900, color: '#17634B', weight: 1.5, fillOpacity: 0.12 }).addTo(map);
   else {
-    const m = L.marker(ll, { icon: pinIcon(L, { name: '活动' }, String), draggable: true, autoPan: true, title: '拖动标记', alt: '活动地点' }).addTo(map);
+    const m = L.marker(ll, { icon: pinIcon(L, { name: mark }, String), draggable: true, autoPan: true, title: '拖动标记', alt: mark === '活动' ? '活动地点' : '选中的位置' }).addTo(map);
     m.on('dragend', () => { const p = m.getLatLng(); onMove({ lat: +p.lat.toFixed(6), lon: +p.lng.toFixed(6), approx: false }); });
   }
   return map;

@@ -6,13 +6,14 @@ import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lock
 import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=108';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=104';
-import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
-import { bindPlace } from './modules/place.js?v=102';
+import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=109';
+import { bindPlace } from './modules/place.js?v=109';
+import { DM_BUCKET, dmHTML, playVoice, stopVoice, canRecord, audioExt, bindVoice, pickLocation, showLocation } from './modules/dm.js?v=109';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
 import { drawInvite, drawNote } from './modules/invite.js?v=108';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, canSavePic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=108';
+import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=109';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -180,7 +181,7 @@ async function shrink(file, max = 1600, q = 0.85) {
   const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); // 透明的地方垫白色，不然会变黑
   return await new Promise((r) => c.toBlob((b) => { if (b) b.size2 = `_${c.width}x${c.height}`; r(b || file); }, 'image/jpeg', q));
 }
 async function uploadImage(file, max) {
@@ -274,6 +275,9 @@ const ICONS = {
   brief: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>',
   ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10"/>',
   spark: '<path d="M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.2-1.8zM18.5 3v4M16.5 5h4M18.5 16v4M16.5 18h4"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/>',
+  camera: '<path d="M4 8h3.5L9 5h6l1.5 3H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.8"/>',
+  keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -2877,7 +2881,7 @@ function renderBizLanding() {
 }
 
 // ================= 私信 =================
-const MSG_FIELDS = 'id,sender_id,recipient_id,body,post_id,business_id,read_at,created_at';
+const MSG_FIELDS = 'id,sender_id,recipient_id,body,kind,media,post_id,business_id,read_at,created_at';
 async function refreshBadges() {
   if (!state.session) return;
   const [m, n] = await Promise.all([
@@ -2929,36 +2933,131 @@ async function renderMessages(otherId) {
   $('#chatMain').innerHTML = `<header class="chat-head"><button type="button" class="iconbtn back-btn" data-back="/messages" aria-label="返回">${icon('left')}</button><a href="#/u/${otherId}">${avatar(other, otherId, 'sm')}</a>
       <div><b>${esc(other.nickname || '邻居')}</b><span class="muted small">${esc(areaName(other.neighborhood))}</span></div></header>
     ${ctxHtml}<div class="chat-thread" id="thread"></div>
-    <form class="chat-send" id="chatForm"><textarea id="chatText" rows="1" maxlength="2000" placeholder="写私信…"></textarea><button class="btn" id="chatBtn">发送</button></form>`;
+    <div class="dm-rec" id="dmRec" hidden></div>
+    <form class="chat-send" id="chatForm">${canRecord() ? `<button type="button" class="dm-ic" id="dmMic" aria-label="发语音">${icon('mic')}</button>` : ''}
+      <textarea id="chatText" rows="1" maxlength="2000" placeholder="写私信…"></textarea><button type="button" class="dm-hold" id="dmHold" data-noconv hidden></button>
+      <button type="button" class="dm-ic" id="dmPlus" aria-label="发照片或位置" aria-expanded="false" aria-controls="dmPanel">${icon('plus')}</button><button class="btn" id="chatBtn">发送</button></form>
+    <div class="dm-panel" id="dmPanel" hidden><button type="button" data-p="pic"><i>${icon('photo')}</i>照片</button>${matchMedia('(pointer:coarse)').matches ? `<button type="button" data-p="cam"><i>${icon('camera')}</i>拍照</button>` : ''}<button type="button" data-p="loc"><i>${icon('pin')}</i>位置</button></div>
+    <input type="file" id="dmPic" accept="image/*" multiple hidden><input type="file" id="dmCam" accept="image/*" capture="environment" hidden>`;
+  const kit = { esc, icon, openSheet }, thread = $('#thread'), here2 = () => currentPath() === '/messages/' + otherId && thread.isConnected;
+  const rows = new Map(), urls = new Map(); // 已经画好的消息；文件的临时地址（一小时有效）
+  const urlOf = (path) => { const u = urls.get(path); return u && u.until > Date.now() ? u.url : ''; };
+  async function sign(paths) {
+    const need = [...new Set(paths)].filter((p) => !(urls.get(p)?.until > Date.now() + 6e5)); if (!need.length) return;
+    const { data } = await sb.storage.from(DM_BUCKET).createSignedUrls(need, 3600);
+    for (const x of data || []) if (x.signedUrl) urls.set(x.path, { url: x.signedUrl, until: Date.now() + 35e5 });
+  }
+  function showPic(b) {
+    const img = b.querySelector('img'), u = urlOf(b.dataset.path); if (!u || img.getAttribute('src')) return;
+    img.onload = () => { img.hidden = false; }; img.onerror = () => { b.classList.add('bad'); }; img.src = u;
+  }
+  let stick = true; // 本来就在最下面：键盘、录音条弹出来时跟着往上，最后一条不被挡住
+  const bottom = () => { thread.scrollTop = thread.scrollHeight; stick = true; };
+  thread.addEventListener('scroll', () => { stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 60; }, { passive: true });
+  new ResizeObserver(() => { if (stick) bottom(); }).observe(thread);
+  thread.onclick = async (e) => {
+    const pic = e.target.closest('.dm-pic[data-path]'), v = e.target.closest('[data-voice]'), loc = e.target.closest('.dm-loc');
+    if (pic) { const all = [...thread.querySelectorAll('.dm-pic[data-path]')].filter((b) => urlOf(b.dataset.path)); if (all.includes(pic)) openViewer(all.map((b) => urlOf(b.dataset.path)), all.indexOf(pic)); }
+    if (v) { if (!urlOf(v.dataset.voice)) await sign([v.dataset.voice]); const u = urlOf(v.dataset.voice), bad = () => toast('这条语音现在放不出来，请检查网络后再试'); if (u) playVoice(v, u, bad); else bad(); }
+    if (loc) { const m = rows.get(+loc.closest('.msg').dataset.id)?.m; if (m) showLocation(m.media, kit); }
+  };
+  thread.addEventListener('error', (e) => { if (e.target.closest?.('.dm-map')) e.target.remove(); }, true); // 地图图片没打开：只留底色和标记
   const drawThread = async () => {
-    if (currentPath() !== '/messages/' + otherId) return false;
-    const { data } = await sb.from('linli_messages').select(MSG_FIELDS).or(`and(sender_id.eq.${meId()},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${meId()})`).order('created_at').limit(300);
-    const t = $('#thread'); if (!t) return false;
+    if (!here2()) return false;
+    const { data: got } = await sb.from('linli_messages').select(MSG_FIELDS).or(`and(sender_id.eq.${meId()},recipient_id.eq.${otherId}),and(sender_id.eq.${otherId},recipient_id.eq.${meId()})`).order('created_at', { ascending: false }).limit(300);
+    if (!here2()) return false; if (!got) return true; // 网络断了：已经显示的不动，下次再取
+    const data = got.reverse(), t = thread;
     const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 60;
-    t.innerHTML = (data || []).length ? data.map((m) => `<div class="msg ${m.sender_id === meId() ? 'me' : ''}"><div class="bub">${esc(m.body)}</div><span>${timeAgo(m.created_at)}${m.sender_id === meId() && m.read_at ? ' · 已读' : ''}</span></div>`).join('')
-      : `<p class="muted" style="text-align:center">给 ${esc(other.nickname || '邻居')} 打个招呼吧 👋</p>`;
-    if (atBottom || !drawThread.done) t.scrollTop = t.scrollHeight;
+    // 只加新的，旧的不重画：正在听的语音不会断，照片不会闪
+    for (const m of data) {
+      let r = rows.get(m.id);
+      if (!r) {
+        const el = document.createElement('div'); el.className = `msg ${m.sender_id === meId() ? 'me' : ''}`; el.dataset.id = m.id;
+        el.innerHTML = dmHTML(m, kit) + '<span></span>'; r = { el, m }; rows.set(m.id, r);
+        t.insertBefore(el, t.querySelector('.msg.wait'));
+      }
+      const s = timeAgo(m.created_at) + (m.sender_id === meId() && m.read_at ? ' · 已读' : ''), sp = r.el.lastElementChild; if (r.s !== s) sp.textContent = r.s = s;
+    }
+    const hi = t.querySelector('.dm-hi'); if (data.length) hi?.remove(); else if (!hi && !t.querySelector('.msg')) t.innerHTML = `<p class="muted dm-hi" style="text-align:center">给 ${esc(other.nickname || '邻居')} 打个招呼吧 👋</p>`;
+    if (atBottom || !drawThread.done) bottom();
     drawThread.done = true;
-    const unread = (data || []).filter((m) => m.recipient_id === meId() && !m.read_at).map((m) => m.id);
+    sign(data.map((m) => m.media?.path).filter(Boolean)).then(() => t.querySelectorAll('.dm-pic[data-path]').forEach(showPic));
+    const unread = data.filter((m) => m.recipient_id === meId() && !m.read_at).map((m) => m.id);
     if (unread.length) { await sb.from('linli_messages').update({ read_at: new Date().toISOString() }).in('id', unread); refreshBadges(); }
     return true;
   };
-  await drawThread();
+  await drawThread(); if (!here2()) return;
   const tick = async () => { if (await drawThread()) setTimeout(tick, 8000); };
   setTimeout(tick, 8000);
-  const ta = $('#chatText'); ta.focus();
+  const sendRow = async (more) => {
+    const row = { recipient_id: otherId, ...more };
+    if (ctx && !sessionStorage.getItem('dmCtxSent')) { row.post_id = ctx.post_id || null; row.business_id = ctx.business_id || null; }
+    const { error } = await sb.from('linli_messages').insert(row);
+    if (!error) sessionStorage.removeItem('dmCtx');
+    return error;
+  };
+  // 照片、语音、位置：先在聊天里显示“发送中”，没发出去可以点一下重发。一条一条发，顺序不会乱
+  let line = Promise.resolve();
+  function post(m, file) {
+    const el = document.createElement('div'); el.className = 'msg me wait'; el.innerHTML = dmHTML({ ...m, media: { path: 'x', ...m.media } }, kit) + '<span></span>';
+    el.querySelectorAll('[data-path],[data-voice]').forEach((x) => { x.removeAttribute('data-path'); x.removeAttribute('data-voice'); });
+    let local = ''; if (m.kind === 'image') { local = URL.createObjectURL(file); const i = el.querySelector('img'); i.src = local; i.hidden = false; }
+    thread.querySelector('.dm-hi')?.remove(); thread.append(el); bottom();
+    const note = el.lastElementChild; let path = '';
+    const go = async () => {
+      note.textContent = '发送中…'; el.classList.remove('fail');
+      let error = null;
+      try {
+        if (file && !path) {
+          const p = `${meId()}/${otherId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${m.kind === 'voice' ? audioExt(file.type) : (file.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`;
+          ({ error } = await sb.storage.from(DM_BUCKET).upload(p, file, { contentType: file.type, cacheControl: '3600', upsert: false }));
+          if (!error) path = p; else if (/row-level|policy/i.test(error.message)) error = new Error('msg not blocked');
+        }
+        if (!error) error = await sendRow({ kind: m.kind, body: m.body, media: path ? { ...m.media, path } : m.media });
+      } catch (e) { error = e; }
+      if (!error) { el.remove(); drawThread.done = false; await drawThread(); if (local) setTimeout(() => URL.revokeObjectURL(local), 1000); return; }
+      el.classList.add('fail'); note.innerHTML = '<button type="button" class="plain">没发出去，点这里重发</button>'; toast(zhError(error));
+      note.firstElementChild.onclick = () => { line = line.then(go); };
+    };
+    line = line.then(go);
+  }
+  async function sendPics(files) {
+    const l = [...files].filter((f) => /^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name)); if (l.length > 9) toast('一次最多发 9 张');
+    for (const f of l.slice(0, 9)) {
+      const b = await shrink(f, 1600, 0.82), [, w, h] = (b.size2 || '').match(/_(\d+)x(\d+)/) || [];
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(b.type)) { toast('这张照片打不开，请换一张'); continue; }
+      if (b.size > 10485760) { toast('这张照片太大了，请换一张'); continue; }
+      if (here2()) post({ kind: 'image', body: '[图片]', media: { w: +w || 0, h: +h || 0 } }, b);
+    }
+  }
+  const ta = $('#chatText'), form = $('#chatForm'), panel = $('#dmPanel'), plus = $('#dmPlus'), mic = $('#dmMic'), hold = $('#dmHold');
+  const fit = () => form.classList.toggle('has', !!ta.value.trim()), openPanel = (on) => { panel.hidden = !on; plus.setAttribute('aria-expanded', on); form.classList.toggle('open', on); if (on) ta.blur(); };
+  plus.onclick = () => openPanel(panel.hidden); ta.addEventListener('focus', () => openPanel(false)); ta.addEventListener('input', fit);
+  panel.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { openPanel(false); if (b.dataset.p === 'pic') $('#dmPic').click(); else if (b.dataset.p === 'cam') $('#dmCam').click(); else pickLocation({ ...kit, send: (x) => post({ kind: 'location', body: `[位置] ${x.name}`, media: x }) }); });
+  for (const id of ['#dmPic', '#dmCam']) $(id).onchange = (e) => { const l = [...e.target.files]; e.target.value = ''; sendPics(l); };
+  ta.addEventListener('paste', (e) => { const l = [...(e.clipboardData?.files || [])]; if (l.length) { e.preventDefault(); sendPics(l); } });
+  if (mic) {
+    const voice = bindVoice({ hold, box: $('#dmRec'), toast, send: (blob, sec) => post({ kind: 'voice', body: `[语音] ${sec} 秒`, media: { sec } }, blob) });
+    const setMic = (on) => { hold.hidden = !on; ta.hidden = on; form.classList.toggle('voice', on); mic.innerHTML = icon(on ? 'keyboard' : 'mic'); mic.setAttribute('aria-label', on ? '改成打字' : '发语音'); };
+    mic.onclick = async () => {
+      if (!hold.hidden) { voice.cancel(); setMic(false); return ta.focus(); }
+      if (!await canMic()) return toast('这个版本的 App 还不能发语音，更新 App 后就可以了');
+      openPanel(false); setMic(true);
+    };
+    const leave = () => { voice.cancel(); stopVoice(); };
+    const gone = () => { if (!here2()) { leave(); removeEventListener('hashchange', gone); document.removeEventListener('visibilitychange', hide); } }, hide = () => { if (document.hidden) leave(); };
+    addEventListener('hashchange', gone); document.addEventListener('visibilitychange', hide);
+  }
+  ta.focus();
   ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
   $('#chatForm').onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('#chatBtn'), body = ta.value.trim(); if (!body || btn.disabled) return; // 连按回车也只发一次
     btn.disabled = true;
-    const row = { recipient_id: otherId, body };
-    if (ctx && !sessionStorage.getItem('dmCtxSent')) { row.post_id = ctx.post_id || null; row.business_id = ctx.business_id || null; }
-    const { error } = await sb.from('linli_messages').insert(row);
+    const error = await sendRow({ body });
     btn.disabled = false;
     if (error) return toast(zhError(error));
-    sessionStorage.removeItem('dmCtx');
-    ta.value = ''; drawThread.done = false; await drawThread();
+    ta.value = ''; fit(); drawThread.done = false; await drawThread();
   };
 }
 

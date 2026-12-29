@@ -1,4 +1,4 @@
-# 每半小时把公开帖子生成正式网页（/p/<id>/）和网站地图，让 Google 能收录、微信转发能显示标题和图片。
+# 把公开帖子、活动、店铺、小组生成网页（/p/ /e/ /b/ /g/）和网站地图；有新内容时由数据库叫它马上运行，平时定时补一次，让 Google 能收录、微信转发能显示标题和图片。
 name: 生成帖子网页
 on:
   schedule:
@@ -20,7 +20,8 @@ jobs:
       - run: node tools/build_pages.mjs
       - name: 有变化才提交
         run: |
-          git add -A p sitemap.xml robots.txt llms.txt
+          for d in e b g; do mkdir -p $d; done
+          git add -A p e b g sitemap.xml robots.txt llms.txt
           if git diff --cached --quiet; then echo "没有变化"; exit 0; fi
           git config user.name "linli-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

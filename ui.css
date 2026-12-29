@@ -660,3 +660,11 @@ body.wide{padding:0;width:auto}
 .pl-tip a{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .sh-to{row-gap:14px}.sh-to .pyq{background:#07C160;color:#fff}.sh-to .ig{background:linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff}.sh-to .th,.sh-to .x{background:#111;color:#fff}.sh-to .x .lg{width:25px;height:25px}
 .iv-pic{display:grid;place-items:center;min-height:120px;margin:10px 0 14px}.iv-pic img{max-width:100%;max-height:46vh;border-radius:12px;border:1px solid var(--line)}.iv-foot .btn{width:100%}
+
+/* 分享：小红书图标、刚发布时等图片准备好 */
+.sh-to .xhs{background:#FF2442;color:#fff}.sh-to .xhs b{font-size:15px;font-weight:800}.sh-wait{text-align:center;padding:10px 0 4px}.sh-wait h2{margin:10px 0 6px}.sh-wait p{margin:0}.sh-wait .spin{display:inline-block;width:38px;height:38px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--brand,#17634B);animation:shspin 1s linear infinite}@keyframes shspin{to{transform:rotate(360deg)}}
+.iv-foot+.iv-text{margin-top:16px;max-height:200px;overflow:auto}
+/* 二手：卖或送、价格、可议价、出价 */
+.cp-deal{padding:14px 0 0}.cp-deal .seg{margin:0 0 8px}.cp-deal .seg label{flex:1}.cp-ask{min-height:60px}.cp-ask input{font-size:22px;font-weight:700}.cp-nego input{flex:none;margin-left:auto;width:26px;height:26px;min-height:0;accent-color:var(--brand)}
+.nego{font-style:normal;font-size:15px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:999px;padding:2px 9px;margin-left:8px;white-space:nowrap}.mprice .nego{font-size:14px;padding:1px 7px;margin-left:6px}
+.deal.two{flex-wrap:wrap}.deal.two>span{flex:1 0 100%}.deal.two>.btn{flex:1}.of-in{margin:16px 0}.of-in input{font-size:26px;font-weight:700}

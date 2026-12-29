@@ -16,12 +16,10 @@ export function wrapText(text, fits) {
   }
   push(); return lines;
 }
-function lay(g, text, font, size, min, width, max) { // 从大到小试，直到行数够用
-  let lines = [];
-  for (let s = size; ; s -= 4) {
-    g.font = font(s); lines = wrapText(text, (t) => g.measureText(t.trim()).width <= width);
-    if (lines.length <= max || s <= min) { if (lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = lines[max - 1].slice(0, -1) + '…'; } return { size: s, lines }; }
-  }
+function lay(g, text, font, size, min, width, max) { // 先试一行，字缩得太小才换成两行、三行，避免最后一行只剩一个字
+  const at = (s) => { g.font = font(s); return wrapText(text, (t) => g.measureText(t.trim()).width <= width); };
+  for (let n = 1; n <= max; n++) for (let s = size, low = n === max ? min : Math.max(min, size * (n === 1 ? 0.8 : 0.68)); s >= low; s -= 2) { const lines = at(s); if (lines.length <= n) return { size: s, lines }; }
+  const lines = at(min).slice(0, max); lines[max - 1] = lines[max - 1].slice(0, -1) + '…'; return { size: min, lines };
 }
 export const posterTime = (local) => { // local：2027-05-16T16:00
   const d = new Date(local); if (isNaN(d)) return ''; const h = d.getHours(), m = d.getMinutes();

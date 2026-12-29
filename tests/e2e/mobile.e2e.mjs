@@ -133,7 +133,7 @@ const T = {
     const init = () => { window.__clip = []; window.__sys = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { if (window.__noclip) throw new Error('no'); window.__clip.push(t); } } }); Object.defineProperty(navigator, 'share', { value: sessionStorage.__noshare ? undefined : async (d) => { window.__sys.push(d); }, configurable: true }); window.prompt = (a, b) => { window.__ask = b; }; };
     const noShare = new Function(`sessionStorage.__noshare = 1; (${init})()`);
     const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
-    const hit = async (x, btn) => { await x.locator(btn).first().tap(); if (btn === '#evShare') { await x.waitForSelector('#ivSend'); await x.waitForTimeout(350); await x.tap('#ivSend'); } }; // 活动先看到邀请文字，再选怎么发
+    const hit = async (x, btn) => { await x.locator(btn).first().tap(); if (btn === '#evShare') { await x.waitForSelector('[data-s=more]'); await x.waitForTimeout(350); await x.tap('[data-s=more]'); await x.waitForTimeout(350); } }; // 活动先选发到哪里，点“更多”才是手机的面板
     for (const [hash, btn] of [['#/post/902', '.share'], ['#/e/71', '#evShare'], ['#/b/88', '#bpShare']]) {
       const db = testDB(); db.linli_businesses.push({ id: 88, name: '【测试】小店', description: '（测试）', categories: ['餐馆'], owner_id: 't1', created_at: '2026-12-16T03:30:28Z', neighborhood: 'Guelph' });
       const { page: p } = await open({ base, db, uid: U, hash, init: noShare, ua: IOS }); await p.waitForSelector(btn);
@@ -242,6 +242,28 @@ const T = {
     const { page: g } = await open({ base, db: d, hash: '#/e/71' }); ok(/登录后查看链接/.test(await txt(g, '#evNet')) && !(await g.content()).includes('zoom.us'), '没登录看不到链接'); await g.click('#evIn'); ok(await g.locator('.sheet-join').count() === 1, '请先登录'); await go(g, '#/events'); await shot(g, 'on-3');
     d.linli_event_links = []; const { page: h } = await open({ base, db: d, uid: U, hash: '#/e/71' }); ok(/还没有放链接/.test(await txt(h, '#evNet')), '没有链接时说清楚');
     await go(h, '#/new/event'); await h.evaluate(() => { window.__FAIL = ['linli_event_links:upsert']; }); await h.locator('.seg label').nth(1).click(); await h.fill('#cpT', '（测试）失败'); await h.fill('#cpLink', 'zoom.us/j/2'); await h.click('#cpGo'); await h.waitForTimeout(700); ok(await h.evaluate(() => location.hash) === '#/new/event' && !await h.evaluate(() => window.__DB.linli_events.some((e) => e.title.includes('失败'))), '链接没存上就不发布');
+  },
+  async '邀请朋友：微信、朋友圈、Instagram、Threads 等按钮'() {
+    const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', MAC = 'Mozilla/5.0 (Macintosh) Chrome/140 Safari/537.36';
+    const init = () => { window.__clip = []; window.__sys = []; const def = (k, value) => Object.defineProperty(navigator, k, { value, configurable: true }); def('clipboard', { writeText: async (t) => { window.__clip.push(t); } }); def('share', async (d) => { window.__sys.push(d.files ? { file: d.files[0].type, size: d.files[0].size } : d); }); def('canShare', () => true); };
+    const old = new Function(`(${init})(); window.Capacitor = { isNativePlatform: () => true, Plugins: { App: { getInfo: async () => ({ build: '3' }), addListener() {} } } };`);
+    const list = (p) => p.$$eval('.sh-to [data-s]', (l) => l.map((e) => e.dataset.s).join());
+    const at = new Date(Date.now() + 5 * 864e5).toISOString(), db = testDB(); db.linli_events.push({ id: 73, created_by: 't1', title: '【测试】线上读书会 A&B "好"', description: '', type: '文化艺术', starts_at: at, location: '线上', neighborhood: 'Vancouver', image_url: null }); db.linli_event_links = [];
+    const go1 = async (ua, i = init) => { const { page: p } = await open({ base, db, uid: U, hash: '#/e/73', init: i, ua }); await p.waitForSelector('#evShare'); await p.click('#evShare'); await p.waitForSelector('.sh-to'); await p.waitForTimeout(400); return p; };
+    const again = async (p, k) => { await p.click('.sheet-x'); await p.waitForTimeout(400); await p.click('#evShare'); await p.waitForTimeout(400); await p.click(`[data-s=${k}]`); };
+    const p = await go1(IOS); ok(await list(p) === 'wx,pyq,ig,th,wa,x,sms,more', '手机：八个入口，微信第一'); const text = await txt(p, '.iv-text');
+    const g = await p.evaluate(() => ({ over: [...document.querySelectorAll('.sh-to>*')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.dataset.s), wide: document.documentElement.scrollWidth > innerWidth, th: document.querySelector('[data-s=th]').href, x: document.querySelector('[data-s=x]').href, wa: document.querySelector('[data-s=wa]').href, sms: document.querySelector('[data-s=sms]').href })); ok(!g.over.length && !g.wide, '按钮放得下 ' + g.over);
+    ok(g.th.startsWith('https://www.threads.com/intent/post?') && g.x.startsWith('https://x.com/intent/post?') && [g.th, g.x, g.wa].every((u) => new URL(u).searchParams.get('text') === text) && decodeURIComponent(g.sms).endsWith(text), '每个入口都带着完整的邀请文字'); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/sh-1.png' });
+    await p.click('[data-s=wx]'); await p.waitForSelector('.wx-go'); ok(await p.evaluate(() => window.__clip[0]) === text, '微信：邀请文字已复制'); await p.waitForTimeout(400); if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/sh-2.png' });
+    for (const k of ['pyq', 'ig']) {
+      await again(p, k); await p.waitForSelector('.iv-pic img'); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => { const i = document.querySelector('.iv-pic img'), b = document.querySelector('#ivPic').getBoundingClientRect(); return { w: i.naturalWidth, h: i.naturalHeight, seen: b.bottom <= innerHeight, h1: document.querySelector('.sheet h2').textContent }; }); ok(r.w === 1080 && r.h === 1200 && r.seen, k + ' 图片做好，按钮看得见 ' + JSON.stringify(r));
+      await p.click('#ivPic'); await p.waitForTimeout(200); ok(await p.evaluate(() => { const f = window.__sys.at(-1); return f.file === 'image/jpeg' && f.size > 20000; }), k + ' 把图片交给手机面板'); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/sh-${k}.png` });
+    }
+    ok(!p.errors.length, '没有报错：' + p.errors);
+    const m = await go1(MAC); ok(await list(m) === 'wx,pyq,ig,th,wa,x,mail', '电脑：没有短信和更多'); await m.click('[data-s=wx]'); await m.waitForSelector('.sh-steps'); ok(!await m.locator('.wx-go').count(), '电脑不放“打开微信”'); await again(m, 'pyq'); await m.waitForSelector('#ivPic'); ok(await m.getAttribute('#ivPic', 'download') === 'linliquan-event.jpg', '电脑可以保存图片'); ok(!m.errors.length, '没有报错：' + m.errors);
+    const w = await go1(IOS + ' MicroMessenger/8.0.50'); ok(await list(w) === 'wx,pyq', '在微信里只留微信和朋友圈'); await w.click('[data-s=pyq]'); await w.waitForSelector('.iv-pic img'); ok(!await w.locator('#ivPic').count() && (await txt(w, '.iv-foot')).includes('按住图片'), '在微信里长按保存');
+    const a = await go1(IOS, old); await a.click('[data-s=pyq]'); await a.waitForSelector('.iv-foot li'); ok(!await a.locator('#ivPic').count() && (await txt(a, '.iv-foot')).includes('截屏'), '旧版 App 改用截屏，不会闪退');
   },
   async '线上活动不限城市；邀请朋友；时区'() {
     const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }), init = () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__clip.push(t); } } }); };

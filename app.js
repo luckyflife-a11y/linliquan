@@ -9,9 +9,10 @@ import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, qui
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
+import { drawInvite } from './modules/invite.js?v=107';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=104';
+import { isApp, canSavePic, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=107';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -1083,8 +1084,18 @@ async function copyText(text, ok) { try { await navigator.clipboard.writeText(te
 const LOGOS = {
   wx: 'M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z',
   wa: 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z',
+  th: 'M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z',
+  ig: 'M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077',
+  x: 'M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z',
 };
 const logo = (k) => `<svg class="lg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${LOGOS[k]}"/></svg>`;
+const inWeChat = () => /MicroMessenger/i.test(navigator.userAgent), isPhone = () => isApp() || /iPhone|iPad|Android/i.test(navigator.userAgent);
+// 发到微信：微信不让网页直接选好友，所以先复制好，再打开微信粘贴
+async function sendWx(text, card = '', ready = () => {}) {
+  try { await navigator.clipboard.writeText(text); } catch { return prompt(T('复制下面的文字，粘贴到微信：'), text); }
+  const inWx = inWeChat(), phone = isPhone();
+  ready(openSheet(`<div class="sh-done"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><h2>已经复制好了</h2></div>${card}<ol class="sh-steps"><li>${inWx ? '回到微信聊天' : '打开微信'}，选一个朋友或群</li>${phone ? '<li>按住打字的地方不放</li><li>点“粘贴”，再发送</li>' : '<li>在打字的地方粘贴，再发送</li>'}</ol>${inWx || !phone ? '' : `<a class="btn wx-go" href="weixin://">${logo('wx')}打开微信</a>`}`, { label: '发到微信', cls: 'sheet-share' }).el);
+}
 async function share(title, url, img) {
   const copy = () => copyText(url, '链接已复制，可以发给朋友'), sys = async () => { if (!(await shareLink(title, url))) copy(); };
   if (isApp()) return sys();
@@ -1093,10 +1104,7 @@ async function share(title, url, img) {
   const text = `${title}\n${url}`, inWx = /MicroMessenger/i.test(ua);
   const card = `<div class="sh-card"><img src="${esc(img ? thumb(img) : 'icons/icon-192.png')}" alt=""><span><b>${esc(title)}</b><small>${esc(location.host.replace(/^www\./, ''))}</small></span></div>`;
   const pic = (el) => { const i = el.querySelector('.sh-card img'); i.onerror = () => { i.onerror = null; i.src = 'icons/icon-192.png'; }; };
-  const toWx = async () => {
-    try { await navigator.clipboard.writeText(text); } catch { return prompt(T('复制下面的文字，粘贴到微信：'), text); }
-    pic(openSheet(`<div class="sh-done"><i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><h2>已经复制好了</h2></div>${card}<ol class="sh-steps"><li>${inWx ? '回到微信聊天' : '打开微信'}，选一个朋友或群</li><li>按住打字的地方不放</li><li>点“粘贴”，再发送</li></ol>${inWx ? '' : `<a class="btn wx-go" href="weixin://">${logo('wx')}打开微信</a>`}`, { label: '发到微信', cls: 'sheet-share' }).el);
-  };
+  const toWx = () => sendWx(text, card, pic);
   if (inWx) return toWx(); // 已经在微信里：别的方式打不开，直接复制好
   const q = encodeURIComponent(text);
   const s = openSheet(`<h2>分享给朋友</h2>${card}<div class="sh-to"><button type="button" data-s="wx"><i class="wx">${logo('wx')}</i>微信</button><a data-s="wa" href="https://wa.me/?text=${q}" target="_blank" rel="noopener"><i class="wa">${logo('wa')}</i>WhatsApp</a><a data-s="sms" href="sms:?&body=${q}"><i class="sms">${icon('comment')}</i>短信</a><a data-s="mail" href="mailto:?subject=${encodeURIComponent(title)}&body=${q}"><i>${icon('mail')}</i>邮件</a></div>
@@ -2640,14 +2648,36 @@ function evTime(iso) {
 // 线上活动的人在不同时区：每个人看到的都是自己当地的时间，后面写明是哪里的时间
 const zoneName = (iso) => { try { return new Intl.DateTimeFormat('zh-CN', { timeZoneName: 'longGeneric' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName').value.replace(/（.*）/, ''); } catch { return ''; } };
 const evWhen = (e) => evTime(e.starts_at) + (isOnline(e) && zoneName(e.starts_at) ? `（${zoneName(e.starts_at)}）` : '');
-// 邀请朋友：写好一段话，复制就能发到微信群；手机上也可以直接选人发送
+// 邀请朋友：写好一段话，选发到哪里。微信放第一个；朋友圈和 Instagram 点不开网址，所以发带二维码的图片
 function inviteTo(e, link, fresh) {
-  const on = isOnline(e), text = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link;
-  const phone = isApp() || /iPhone|iPad|Android/i.test(navigator.userAgent);
-  const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="iv-text" data-noconv>${esc(text)}</div>${on ? '<p class="p-meta iv-tip">会议链接没有写在里面。朋友登录后，在活动页上就能看到。</p>' : ''}
-    <div class="iv-acts">${phone ? '<button type="button" class="btn big" id="ivSend">发给朋友</button>' : ''}<button type="button" class="btn big ${phone ? 'ghost' : ''}" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share' });
+  const on = isOnline(e), lead = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}`), text = lead + T(`\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link;
+  const phone = isPhone(), inWx = inWeChat(), q = encodeURIComponent(text), out = 'target="_blank" rel="noopener"';
+  const to = [['wx', '微信', logo('wx')], ['pyq', '朋友圈', icon('photo')], ...(inWx ? [] : [['ig', 'Instagram', logo('ig')], ['th', 'Threads', logo('th'), `https://www.threads.com/intent/post?text=${q}`], ['wa', 'WhatsApp', logo('wa'), `https://wa.me/?text=${q}`], ['x', 'X', logo('x'), `https://x.com/intent/post?text=${q}`],
+    ...(phone ? [['sms', '短信', icon('comment'), `sms:?&body=${q}`], ['more', '更多', icon('dots')]] : [['mail', '邮件', icon('mail'), `mailto:?subject=${encodeURIComponent(T('邀请你参加：') + e.title)}&body=${q}`]])])];
+  const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="sh-to">${to.map(([k, n, ic, href]) => (href ? `<a data-s="${k}" href="${esc(href)}" ${href.startsWith('http') ? out : ''}>` : `<button type="button" data-s="${k}">`) + `<i class="${k}">${ic}</i>${n}` + (href ? '</a>' : '</button>')).join('')}</div>
+    <div class="iv-text" data-noconv>${esc(text)}</div>${on ? '<p class="p-meta iv-tip">会议链接没有写在里面。朋友登录后，在活动页上就能看到。</p>' : ''}
+    <div class="iv-acts"><button type="button" class="btn big ghost" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share' });
   s.el.querySelector('#ivCopy').onclick = () => { s.close('ok'); copyText(text, '已复制，可以贴到微信群里'); };
-  if (phone) s.el.querySelector('#ivSend').onclick = () => { s.close('ok'); share(e.title, link, e.image_url); };
+  const act = { wx: () => sendWx(text), pyq: () => invitePic(e, link, 'pyq'), ig: () => invitePic(e, link, 'ig'), more: () => share(e.title, link, e.image_url) };
+  s.el.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { s.close('ok'); act[b.dataset.s]?.(); }));
+}
+async function invitePic(e, link, to) {
+  const name = to === 'ig' ? 'Instagram' : '微信';
+  const s = openSheet(`<h2>${to === 'ig' ? '发到 Instagram' : '发到朋友圈'}</h2><div class="iv-pic"><p class="p-meta">正在做邀请图片…</p></div><div class="iv-foot"></div>`, { label: '邀请图片', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
+  try {
+    if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
+    const f = await drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);
+    const src = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }); // 不用 blob 地址，微信里才能长按保存
+    if (!s.el.isConnected) return;
+    box.innerHTML = `<img src="${src}" alt="${esc(T('邀请图片：') + e.title)}">`;
+    const send = !inWeChat() && isPhone() && await canSavePic() && !!navigator.canShare && navigator.canShare({ files: [f] });
+    const go = to === 'ig' ? '发到动态或快拍' : '发到朋友圈';
+    if (send) {
+      foot.innerHTML = `<ol class="sh-steps"><li>点“发送图片”，选${name}</li><li>没看到${name}，就选“存储图像”，再到${name}里${go}</li></ol><button type="button" class="btn big" id="ivPic">发送图片</button>`;
+      foot.querySelector('#ivPic').onclick = () => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
+    } else if (isPhone()) foot.innerHTML = `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张图' : '按住图片不放，保存到手机'}</li><li>打开${name}，选这张图${go}</li></ol>`;
+    else foot.innerHTML = `<ol class="sh-steps"><li>先保存图片</li><li>打开${name}，选这张图${go}</li></ol><a class="btn big" id="ivPic" href="${src}" download="linliquan-event.jpg">保存图片</a>`;
+  } catch (x) { console.warn('邀请图片', x); box.innerHTML = '<p>图片没有做成，请关掉再试一次。</p>'; }
 }
 const goingHTML = (e) => { const on = e.linli_event_rsvps?.some((r) => r.user_id === meId()); return `<button class="btn small egoing ${on ? 'on' : 'ghost'}" data-id="${e.id}" aria-pressed="${!!on}">${on ? '已感兴趣' : '感兴趣'}</button>`; };
 const evWhere = (e) => (isOnline(e) ? '线上活动' : [e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定');

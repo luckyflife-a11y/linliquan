@@ -658,3 +658,5 @@ body.wide{padding:0;width:auto}
 .ev-net{margin-top:16px}.ev-net .btn.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;color:#fff}.ev-net .p-meta{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin:6px 0 0}.ev-net .plain{min-height:44px;color:var(--brand)}
 .iv-text{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);border-radius:12px;padding:14px;font-size:17px;line-height:1.55;margin-top:10px;user-select:text}.iv-tip{margin:10px 0 0}.iv-acts{display:grid;gap:10px;margin-top:16px}
 .pl-tip a{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.sh-to{row-gap:14px}.sh-to .pyq{background:#07C160;color:#fff}.sh-to .ig{background:linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff}.sh-to .th,.sh-to .x{background:#111;color:#fff}.sh-to .x .lg{width:25px;height:25px}
+.iv-pic{display:grid;place-items:center;min-height:120px;margin:10px 0 14px}.iv-pic img{max-width:100%;max-height:46vh;border-radius:12px;border:1px solid var(--line)}.iv-foot .btn{width:100%}

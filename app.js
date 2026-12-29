@@ -2917,6 +2917,30 @@ async function refreshBadges() {
   put('#mBadge', u.dm); put('#nBadge', n.count || 0); put('#tBadge', u.dm + (n.count || 0)); drawInboxCounts();
 }
 setInterval(() => { if (document.visibilityState === 'visible') refreshBadges(); }, 30000);
+
+// ================= 自动换成新版 =================
+// 手机上的 App 和微信会一直开着旧网页，新功能（例如私信里的地图）就显示不出来。
+// 回到页面、换页或每 10 分钟查一次；有新版就在不打扰人的时候刷新：正在打字、录音、发送、开着弹窗时先等着。
+const VER = +(new URL(import.meta.url).searchParams.get('v') || 0);
+let newVer = 0, askedAt = Date.now();
+const busyNow = () => !!document.querySelector('.sheet-bg,.modal-bg,.viewer,.msg.wait,.dm-rec:not([hidden]),.dm-voice.on') || /^\/(new|welcome|e\/new|g\/new|ba|biz|admin|me|signup|login|forgot|reset)(\/|$)|\/(edit|claim)$/.test(currentPath())
+  || [...document.querySelectorAll('textarea,input:not([type=hidden]):not([type=checkbox]):not([type=radio])')].some((e) => e.offsetParent && e.value !== e.defaultValue);
+function useNew() {
+  if (!(newVer > VER) || busyNow()) return;
+  try { if (+sessionStorage.getItem('newVer') === newVer) return; sessionStorage.setItem('newVer', newVer); } catch { return; } // 每个新版最多刷新一次，不会反复刷新
+  location.reload();
+}
+async function checkNew(gap = 6e4) {
+  if (newVer <= VER && VER && !document.hidden && Date.now() - askedAt >= gap) {
+    askedAt = Date.now();
+    try { const r = await fetch(location.pathname, { cache: 'reload' }); if (r.ok) newVer = +((await r.text()).match(/app\.js\?v=(\d+)/) || [])[1] || 0; } catch { /* 没有网络，下次再查 */ }
+  }
+  useNew();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNew(); });
+addEventListener('pageshow', (e) => { if (e.persisted) checkNew(); });
+addEventListener('hashchange', () => setTimeout(() => checkNew(), 0));
+setInterval(() => checkNew(6e5), 6e4);
 function startDM(uid, ctx) {
   if (!state.session) return askLogin('登录后就能发私信', null, '/messages/' + uid);
   if (uid === meId()) { toast('不能给自己发私信'); return; }

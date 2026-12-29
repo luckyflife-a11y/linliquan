@@ -175,6 +175,14 @@ const T = {
     await p.locator('.sheet-menu button', { hasText: '举报' }).click(); await p.waitForTimeout(400); await p.locator('.rmodal label, .rmodal input[type=radio]').first().click(); await p.locator('.rmodal .btn').last().click(); await p.waitForTimeout(400); ok((await writes(p)).some(([t, , r]) => t === 'linli_reports' && r.target_type === 'post'), '举报已提交');
     await p.evaluate(() => document.querySelectorAll('.rmodal').forEach((x) => x.closest('.modal,.rm-bg,div')?.parentElement?.closest('body>div')?.remove())); if (await p.locator('.sheet-bg').count()) await p.keyboard.press('Escape'); await go(p, '#/events'); await go(p, '#/'); await more(); await p.locator('.sheet-menu button', { hasText: '屏蔽' }).click(); await p.waitForTimeout(600); ok((await writes(p)).some(([t]) => t === 'linli_blocks'), '屏蔽已提交'); await go(p, '#/events'); await go(p, '#/'); ok(!await p.locator('article.post[data-id="901"]').count(), '屏蔽后看不到'); ok(!p.errors.length, '没有报错：' + p.errors);
   },
+  async '开着旧网页的手机会自动换成新版'() {
+    const { page: p } = await open({ base, db: testDB(), uid: U, hash: '#/messages/t1' }); let v = 999, n = 0; await p.waitForTimeout(500); p.on('load', () => n++);
+    await p.route(base, async (r) => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace(/app\.js\?v=\d+/, r.request().resourceType() === 'document' ? '$&' : 'app.js?v=' + v) }); });
+    const back = (skip = 7e4) => p.evaluate((s) => { const d = Date.now; Date.now = () => d() + s; document.dispatchEvent(new Event('visibilitychange')); Date.now = d; }, skip).then(() => p.waitForTimeout(900));
+    await back(0); ok(n === 0, '刚打开不查'); await p.fill('#chatText', '写了一半'); await back(); ok(n === 0 && await p.inputValue('#chatText') === '写了一半', '正在打字不刷新');
+    await p.fill('#chatText', ''); await back(); for (let i = 0; i < 40 && !n; i++) await p.waitForTimeout(200); await p.locator('.chat-send').waitFor({ timeout: 8000 }).catch(() => {}); ok(n === 1, '空下来以后刷新一次 ' + n); ok(await p.evaluate(() => location.hash) === '#/messages/t1' && await p.locator('.chat-send').isVisible(), '还在同一个对话');
+    await back(); await back(14e4); ok(n === 1, '同一个新版不会反复刷新 ' + n); ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async '消息分类、未读、私信、我的'() {
     const { page: p } = await open({ base, db: testDB(), uid: U }); ok(await txt(p, '#tBadge') === '3', '未读 3'); await go(p, '#/messages'); const tabs = await txt(p, '.inbox-tabs'); for (const x of ['私信', '评论与回复', '赞和关注', '活动', '系统']) ok(tabs.includes(x), '分类 ' + x);
     for (const h of ['#/', '#/news', '#/events', '#/messages', '#/notifications', '#/u/' + U, '#/settings']) { await go(p, h); ok(await p.locator('#tabbar').isVisible(), '底部菜单在：' + h); }

@@ -7,9 +7,10 @@ const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { stat
 Deno.serve(async (req) => {
   const { data: s } = await sb.from('linli_private_config').select('v').eq('k', 'pages_secret').maybeSingle();
   if (!s?.v || req.headers.get('x-pages-secret') !== s.v) return out({ err: 'no' }, 401);
-  const token = Deno.env.get('GH_PAGES_TOKEN'); if (!token) return out({ err: 'no_token' }, 503);
+  const token = (Deno.env.get('GH_PAGES_TOKEN') || '').replace(/\s+/g, ''); if (!token) return out({ err: 'no_token' }, 503);
   const r = await fetch('https://api.github.com/repos/luckyflife-a11y/linliquan/actions/workflows/post-pages.yml/dispatches', {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'linli-pages', 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
-  if (!r.ok) { console.error('github', r.status, (await r.text()).slice(0, 300)); return out({ err: 'github', status: r.status }, 502); }
+  if (!r.ok) { console.error('github', r.status, (await r.text()).slice(0, 300)); return out({ err: 'github', status: r.status, shape: { ok_start: token.startsWith('github_pat_'), length: token.length } }, 502); // 只说样子对不对（正常是 github_pat_ 开头、93 个字），不说内容
+  }
   return out({ ok: true });
 });

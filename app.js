@@ -8,6 +8,7 @@ import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=93';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
+import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=103';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth } from './modules/native.js?v=100';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
@@ -270,6 +271,7 @@ const ICONS = {
   book: '<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14"/>',
   brief: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/>',
   ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10"/>',
+  spark: '<path d="M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.2-1.8zM18.5 3v4M16.5 5h4M18.5 16v4M16.5 18h4"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -1565,7 +1567,7 @@ async function renderEdit(kind, id) {
     d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
 }
 // 选图片的格子：发布页和商家资料共用。files 里可以是新选的文件，也可以是已经上传的网址
-function photoGrid(box, files, max, label) {
+function photoGrid(box, files, max, label, after) {
   const draw = () => {
     box.innerHTML = files.map((f, i) => `<div><img src="${typeof f === 'string' ? esc(thumb(f)) : URL.createObjectURL(f)}" alt="第 ${i + 1} 张图片"><button type="button" data-i="${i}" aria-label="删掉第 ${i + 1} 张图片">${icon('x', 's')}</button></div>`).join('')
       + (files.length < max ? `<label class="cp-add">${icon('photo')}<span>${files.length ? `${files.length}/${max}` : label}</span><input type="file" accept="image/*" ${max > 1 ? 'multiple' : ''}></label>` : '');
@@ -1574,8 +1576,38 @@ function photoGrid(box, files, max, label) {
       const got = [...inp.files].filter((f) => f.type.startsWith('image/')); if (files.length + got.length > max) toast(`最多 ${max} 张图片`);
       files.push(...got.slice(0, max - files.length)); draw();
     };
+    after?.();
   };
-  draw();
+  draw(); return draw;
+}
+// 活动海报：没有图片时可以让 AI 画一张。改了名称、时间、地点，海报上的字会跟着改
+function bindPoster({ box, files, read, redraw, save, was }) {
+  let busy = false, left = null, tm, seq = 0;
+  const seen = (x) => JSON.stringify([x.title, x.at, x.loc]);
+  const show = () => {
+    const f = files[0], mine = f?.art; box.classList.toggle('busy', busy); $('#cpPics').hidden = busy || !!mine;
+    const btn = (l) => `<button type="button" class="btn small ghost" id="cpAi">${icon('spark', 's')}${l}</button>`;
+    box.innerHTML = T(busy ? `<div class="po-wait" role="status">${icon('spark')}<b>正在画海报…</b><span>大约要十几秒，可以接着填别的</span></div>`
+      : mine ? `<button type="button" class="po-pic" id="cpAiSee" aria-label="看大图"><img src="${URL.createObjectURL(f)}" alt="AI 画的活动海报"></button><div class="po-acts">${left === 0 ? '' : btn('换一张')}<button type="button" class="btn small ghost" id="cpAiX">不用这张</button><small>${left == null ? '' : left ? `今天还能画 ${left} 张。` : '今天的次数用完了。'}改了名称、时间或地点，海报会自动更新。</small></div>`
+        : f ? (was && typeof f === 'string' && seen(read()) !== was ? '<p class="po-tip">图片上如果写了名称、时间或地点，不会自动更改。需要的话请换一张图。</p>' : '') : `${btn('AI 帮我画海报')}<small>免费。填好活动名称就能画，也可以上传自己的图片。</small>`);
+    if ($('#cpAi')) $('#cpAi').onclick = make;
+    if ($('#cpAiX')) $('#cpAiX').onclick = () => { files.length = 0; redraw(); };
+    if ($('#cpAiSee')) $('#cpAiSee').onclick = () => openViewer([URL.createObjectURL(files[0])]);
+  };
+  const paint = async (art) => { const my = ++seq, x = read(), f = await drawPoster(art, { ...x, type: x.etype }, T); if (my === seq) files[0] = f; };
+  async function make() {
+    if (busy) return; const x = read();
+    if (!x.title) { $('#cpT').focus(); return toast('请先填写活动名称，AI 才知道画什么'); }
+    if (!state.session) { save(); return askLogin('登录后就能让 AI 画海报，你写的内容会保留'); }
+    busy = true; show();
+    try {
+      const { data, error } = await sb.functions.invoke('linli-poster', { body: { title: x.title, type: x.etype, about: x.content.slice(0, 300) } });
+      if (error || !data?.image) toast(posterWhy(data?.err)); else { left = data.left; await paint(await posterArt(data.image)); }
+    } catch { toast(posterWhy('busy')); }
+    busy = false; if (box.isConnected) redraw();
+  }
+  return { show, busy: () => busy, sync: () => paint(files[0].art), // 发布前再写一次字，保证和填的一样
+    changed: () => { clearTimeout(tm); tm = setTimeout(async () => { if (busy || !box.isConnected) return; if (files[0]?.art) await paint(files[0].art).catch(() => {}); if (box.isConnected && !busy) show(); }, 500); } };
 }
 async function renderCompose(type, edit) {
   const v = $('#view'), t = PUB[type], gid = edit ? null : +sessionStorage.getItem('postGroup') || null, recBiz = edit ? null : JSON.parse(sessionStorage.getItem('recBiz') || 'null');
@@ -1593,7 +1625,7 @@ async function renderCompose(type, edit) {
     ${type === 'sell' ? `<div class="cp-two"><label class="cp-money"><span>价格 $</span><input type="number" inputmode="decimal" id="cpP" min="0" step="0.01" placeholder="不填就是面议" value="${esc(d.price ?? '')}"></label><label class="cp-money"><span>原价 $</span><input type="number" inputmode="decimal" id="cpO" min="0" step="0.01" placeholder="可以不填" value="${esc(d.orig ?? '')}"></label></div>` : ''}
     ${isEv ? `<label class="cp-row">${icon('events')}<span>开始时间</span><input type="datetime-local" id="cpAt" value="${esc(d.at || when())}"></label><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc || '')}"></label><div class="pl" id="cpPlace"></div>` : ''}
     <textarea class="cp-text" id="cpC" maxlength="${isEv ? 3000 : 5000}" aria-label="内容" placeholder="${t.ph}">${esc(d.content || '')}</textarea>
-    <div class="cp-pics" id="cpPics"></div>
+    <div class="cp-pics" id="cpPics"></div>${isEv ? '<div class="cp-poster" id="cpPoster"></div>' : ''}
     <div class="cp-rows">
       <button type="button" class="cp-row" id="cpArea" aria-expanded="false">${icon('pin')}<span>发到</span><b>${esc(areaName(area) || '选择城市')}</b>${icon('right', 's')}</button><div class="cp-area" id="cpAreaBox" ${area ? 'hidden' : ''}>${areaPicker('cpHood', area, home ? { lock: lockFor(home) } : {})}</div>
       ${trade ? `<label class="cp-row">${icon('sale')}<span>物品分类</span><select id="cpM">${opt(MARKET_CATS, d.mcat || '其他')}</select></label>` : ''}
@@ -1604,7 +1636,7 @@ async function renderCompose(type, edit) {
   { const x = v.querySelector('.cp-types'); if (x) x.scrollLeft = x.querySelector('.on').offsetLeft - 120; }
   const val = (id) => $(id)?.value.trim() ?? '', max = isEv ? 1 : 6, go = $('#cpGo');
   if (gid) sb.from('linli_groups').select('name').eq('id', gid).maybeSingle().then(({ data }) => { const e = $('#cpG'); if (e) e.textContent = data?.name || '小组'; });
-  let pos = isEv && hasPos(d.pos) ? d.pos : null; const hadPos = !!pos;
+  let poster = null, pos = isEv && hasPos(d.pos) ? d.pos : null; const hadPos = !!pos;
   const read = () => ({ title: val('#cpT'), content: val('#cpC'), price: val('#cpP'), orig: val('#cpO'), at: val('#cpAt'), loc: val('#cpLoc'), pos, mcat: val('#cpM'), etype: val('#cpE'), topic: val('#cpK'), area: areaValue('cpHood') });
   const ready = () => { const x = read(); go.classList.toggle('dim', !(t.title ? x.title && (type !== 'shop' || x.content) : x.content)); };
   const save = () => { ready(); if (ctx) return; const x = read(); if (hasText(x)) localStorage.setItem('draft.' + type, JSON.stringify(x)); else localStorage.removeItem('draft.' + type); };
@@ -1622,8 +1654,9 @@ async function renderCompose(type, edit) {
     redirect('/new/' + k);
   });
   $('#cpX').onclick = () => { if (!ctx && hasText(read())) toast('草稿已保存，下次可以接着写'); else files.length = 0; goBack(edit ? (isEv ? '/e/' : '/post/') + edit.id : '/'); };
-  if (isEv) bindPlace({ input: $('#cpLoc'), box: $('#cpPlace'), pos, area: () => areaValue('cpHood') || home, change: (p) => { pos = p; save(); }, esc, icon });
-  photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片');
+  if (isEv) bindPlace({ input: $('#cpLoc'), box: $('#cpPlace'), pos, area: () => areaValue('cpHood') || home, change: (p) => { pos = p; save(); poster?.changed(); }, esc, icon });
+  const drawPics = photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片', () => poster?.show());
+  if (isEv) { poster = bindPoster({ box: $('#cpPoster'), files, read, redraw: () => drawPics(), save, was: edit ? JSON.stringify([read().title, read().at, read().loc]) : '' }); poster.show(); $('#cpForm').addEventListener('input', () => poster.changed()); $('#cpForm').addEventListener('change', () => poster.changed()); }
   ready(); grow($('#cpC'));
   let biz = recBiz; if (type === 'shop' && !recBiz && !edit) biz = bindShopPick((b) => { biz = b; ready(); });
   $('#cpForm').onsubmit = async (e) => {
@@ -1632,10 +1665,12 @@ async function renderCompose(type, edit) {
     if (t.title && !x.title) { $('#cpT').focus(); return toast(isEv ? '请填写活动名称' : type === 'shop' ? '请填写店名' : '请写一下是什么东西'); }
     if ((!t.title || type === 'shop') && !x.content) { $('#cpC').focus(); return toast(type === 'shop' ? '写一句为什么推荐吧' : '写点内容再发布吧'); }
     if (isEv && !x.at) return toast('请选择开始时间');
+    if (poster?.busy()) return toast('海报还在画，画好就能发布');
     const neighborhood = x.area || home; if (!neighborhood) { $('#cpAreaBox').hidden = false; return toast('请选择发到哪个城市'); }
     if (!state.session) { save(); return askLogin('登录后就能发布，你写的内容会保留'); }
     state.publishing = true; go.disabled = true;
     try {
+      if (files[0]?.art && isEv) await poster.sync();
       const urls = [];
       for (let i = 0; i < files.length; i++) { go.textContent = T(`图片 ${i + 1}/${files.length}`); urls.push(typeof files[i] === 'string' ? files[i] : await uploadImage(files[i])); }
       go.textContent = T(edit ? '保存中…' : '发布中…');
@@ -2591,7 +2626,7 @@ function evTime(iso) {
 const goingHTML = (e) => { const on = e.linli_event_rsvps?.some((r) => r.user_id === meId()); return `<button class="btn small egoing ${on ? 'on' : 'ghost'}" data-id="${e.id}" aria-pressed="${!!on}">${on ? '已感兴趣' : '感兴趣'}</button>`; };
 function eventCard(e) {
   const d = new Date(e.starts_at), n = e.linli_event_rsvps?.length || 0, past = d < Date.now() - 3 * 36e5;
-  return `<article class="ecard" data-id="${e.id}">${e.image_url ? `<a href="#/e/${e.id}" class="eimg" tabindex="-1" aria-hidden="true"><img src="${esc(thumb(e.image_url))}" alt="" loading="lazy" decoding="async"></a>` : ''}
+  return `<article class="ecard" data-id="${e.id}">${e.image_url ? `<a href="#/e/${e.id}" class="eimg${imgRatio(e.image_url, 1) < 0.95 ? ' tall' : ''}" tabindex="-1" aria-hidden="true"><img src="${esc(thumb(e.image_url))}" alt="" loading="lazy" decoding="async"></a>` : ''}
     <div class="e-in"><a class="e-date" href="#/e/${e.id}" tabindex="-1" aria-hidden="true"><b>${d.getDate()}</b><small>${d.getMonth() + 1}月</small></a>
     <a class="e-tx" href="#/e/${e.id}"><h3>${esc(e.title)}</h3><span>${evTime(e.starts_at)}</span><span>${esc([e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定')}</span></a></div>
     <div class="e-foot"><span class="p-meta">${esc(e.type || '活动')} · ${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span>${past ? '<span class="p-meta">已结束</span>' : goingHTML(e)}</div></article>`;
@@ -2645,7 +2680,7 @@ async function renderEvent(id) {
   if (!e) { v.innerHTML = emptyHTML('找不到这个活动', '可能已经被取消了。', '<a class="btn small" href="#/events">看其他活动</a>'); return; }
   const mine = e.created_by === meId(), n = e.linli_event_rsvps?.length || 0, link = location.origin + location.pathname + '#/e/' + id;
   const where = hasPos(e) ? { lat: e.lat, lon: e.lon, name: '活动', show_address: !e.loc_approx } : null;
-  v.innerHTML = `<article class="ev-page">${e.image_url ? `<button class="ev-hero" id="evPic" aria-label="看大图"><img src="${esc(e.image_url)}" alt=""></button>` : ''}
+  v.innerHTML = `<article class="ev-page">${e.image_url ? `<button class="ev-hero${imgRatio(e.image_url, 1) < 0.95 ? ' tall' : ''}" id="evPic" aria-label="看大图"><img src="${esc(e.image_url)}" alt=""></button>` : ''}
     <p class="p-tag"><b>${esc(e.type || '活动')}</b></p><h1>${esc(e.title)}</h1>
     <div class="facts"><div>${icon('events')}<span>${evTime(e.starts_at)}</span></div><div>${icon('pin')}<span>${esc([e.location, areaName(e.neighborhood)].filter(Boolean).join(' · ') || '地点待定')}</span></div><div>${icon('groups')}<span>${n ? `${n} 位邻居感兴趣` : '还没有人标记感兴趣'}</span></div></div>
     ${where ? `<div class="ev-where"><div class="bp-map" id="evMap"></div>${exact(where) ? `<a class="btn small" href="${navUrl(where)}" target="_blank" rel="noopener">${icon('locate', 's')}导航</a>` : '<p class="p-meta">地图上是大概位置，详细地址请私信问发起人</p>'}</div>` : ''}

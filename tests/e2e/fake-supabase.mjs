@@ -81,6 +81,7 @@ export function createClient() {
   const login = async ({ email }) => { if (/wrong/.test(email)) return { data: {}, error: { message: 'Invalid login credentials' } }; window.__UID = window.__LOGIN_AS || '8458d389'; sessionStorage.setItem('__uid', window.__UID); const s = ses(); setTimeout(() => subs.forEach((f) => f('SIGNED_IN', s)), 10); return { data: { session: s }, error: null }; };
   return {
     from: (t) => new Q(t),
+    functions: { invoke: async (n, o) => { (window.__CALLS ||= []).push([n, o.body]); await new Promise((r) => setTimeout(r, 300)); return { data: window.__POSTER || { err: 'busy' }, error: null }; } },
     rpc: async (n) => ({ data: n === 'linli_is_admin' ? !!window.__ADMIN : null, error: null }),
     auth: { getSession: async () => ({ data: { session: ses() } }), onAuthStateChange: (f) => { subs.push(f); return { data: { subscription: { unsubscribe() {} } } }; }, signInWithPassword: login,
       signUp: async () => ({ data: {}, error: { message: 'User already registered' } }), signOut: async () => { window.__UID = null; sessionStorage.removeItem('__uid'); subs.forEach((f) => f('SIGNED_OUT', null)); return {}; }, signInWithOAuth: async () => ({ error: null }), resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }) },

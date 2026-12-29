@@ -634,3 +634,16 @@ body.wide{padding:0;width:auto}
 .pl-tip{margin:0;padding:0 0 12px;font-size:15px;line-height:1.45;color:var(--faint)}.pl-tip[hidden]{display:none}
 .ev-where{display:grid;gap:10px;margin-top:14px}.ev-where .btn{justify-self:start;display:inline-flex;align-items:center;gap:6px}.ev-where .p-meta{margin:0}
 .pl-full{margin:0 0 8px;font-size:16px;line-height:1.4;color:var(--ink2);overflow-wrap:anywhere}
+
+/* ---------- 活动海报 ---------- */
+.eimg.tall img{object-position:top}
+.ev-hero.tall{aspect-ratio:auto;max-height:none;width:auto;max-width:100%;margin:0 auto 14px}.ev-hero.tall img{width:auto;max-width:100%;height:auto;max-height:78vh;object-fit:contain;margin:0 auto}
+.cp-pics[hidden]{display:none}
+.cp-poster{margin:0 0 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.cp-poster small{font-size:15.5px;line-height:1.45;color:var(--ink2);flex:1 1 200px}
+.cp-poster .btn{min-height:44px;gap:6px}.cp-poster .btn .i{color:var(--brand)}
+.po-wait{width:100%;padding:26px 16px;border-radius:14px;background:var(--brand-soft);display:grid;justify-items:center;gap:4px;text-align:center;font-size:18px}.po-wait span{font-size:16px;color:var(--ink2)}.po-wait .i{width:32px;height:32px;color:var(--brand);animation:po 1.6s ease-in-out infinite}
+@keyframes po{50%{opacity:.35;transform:scale(.85)}}@media (prefers-reduced-motion:reduce){.po-wait .i{animation:none}}
+.po-pic{flex:0 0 44%;max-width:200px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--surface);cursor:zoom-in}.po-pic img{display:block;width:100%}
+.po-acts{flex:1 1 130px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}.po-acts small{flex:none}
+.po-tip{margin:0;font-size:16px;line-height:1.45;color:var(--ink2)}

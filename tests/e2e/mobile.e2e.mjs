@@ -60,7 +60,7 @@ const T = {
       await ctx.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ body: px, contentType: 'image/png' })); await go(p, hash, 500); return p;
     };
     const say = async (p, t, ms = 900) => { await p.fill('#cpLoc', ''); await p.locator('#cpLoc').pressSequentially(t); await p.waitForTimeout(ms); }, last = async (p) => (await writes(p)).filter(([t]) => t === 'linli_events').at(-1)?.[2] || {};
-    let p = await start('#/new/event'); await p.fill('#cpT', '（测试）野餐'); ok((await txt(p, '.pl-tip')).includes('不要写门牌号'), '有门牌号提醒');
+    let p = await start('#/new/event'); await p.fill('#cpT', '（测试）野餐'); ok((await txt(p, '.pl-tip')).includes('门牌号请用私信说'), '有门牌号提醒');
     await say(p, 'Exhibition Park 野餐区'); ok(asked.at(-1)[0] === 'exhibition park' && asked.at(-1)[1] === '43.546', '只用英文部分查，附近优先：' + asked.at(-1)); ok(await p.locator('.pl-list [data-i]').count() === 2, '跳出匹配地址');
     await p.locator('.pl-list [data-i]').first().click(); await p.waitForSelector('.pl-map .bm-pin'); ok(await p.inputValue('#cpLoc') === 'Exhibition Park 野餐区, 81 London Road West', '填好地点：' + await p.inputValue('#cpLoc')); ok(!await p.locator('.pl-warn').count(), '公园不提醒门牌');
     await p.locator('.pl-map').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); const b = await p.locator('.pl-map .bm-pin').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 30, y + 10, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(300); ok((await txt(p, '.pl-foot')).includes('你放的位置'), '拖动标记有回应');

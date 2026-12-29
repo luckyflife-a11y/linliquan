@@ -39,19 +39,19 @@ export function bindPlace({ input, box, pos = null, area, change, esc, icon }) {
   let tm, seq = 0, picked = null, key = pos ? input.value.trim().split(', ')[0] : '', map = null;
   const row = input.closest('.cp-row');
   box.innerHTML = `<div class="pl-list" role="group" aria-label="匹配的地点" hidden></div><div class="pl-pick" hidden></div>
-    <p class="pl-tip">${icon('shield', 's')}<span>在家里办活动，不要写门牌号，写附近的路口就好。详细地址用私信告诉报名的人。</span></p>`;
-  const list = box.querySelector('.pl-list'), card = box.querySelector('.pl-pick');
+    <p class="pl-tip">在家办活动写附近路口就好，门牌号请用私信说</p>`;
+  const list = box.querySelector('.pl-list'), card = box.querySelector('.pl-pick'), tip = box.querySelector('.pl-tip');
   const hide = () => { clearTimeout(tm); seq++; list.hidden = true; list.innerHTML = ''; };
-  const drop = () => { map?.remove(); map = null; card.hidden = true; card.innerHTML = ''; };
+  const drop = () => { map?.remove(); map = null; card.hidden = true; card.innerHTML = ''; tip.hidden = false; };
   const set = (p) => { pos = p; change(p); };
   const forget = () => { picked = null; key = ''; drop(); if (pos) set(null); };
 
   function draw() {
-    drop(); if (!pos) return; card.hidden = false;
+    drop(); if (!pos) return; card.hidden = false; tip.hidden = true; // 选好以后，门牌号的提醒只在真的是门牌地址时出现
     const house = picked && isHouse(picked) && !pos.approx;
     card.innerHTML = `${house ? `<div class="pl-warn"><b>这是一个门牌地址，发布后所有人都能看到。</b><span>如果是你家，建议只显示大概位置。</span><button type="button" class="btn small" data-blur>隐藏门牌号，只显示大概位置</button></div>` : ''}
-      <p class="pl-full">${esc(input.value)}</p><div class="pl-map" role="img" aria-label="地点的小地图"></div>
-      <div class="pl-foot"><span>${pos.approx ? '别人只会看到这个大概范围' : '位置不准？按住绿色标记拖动'}</span><button type="button" class="plain" data-off>不要地图</button></div>`;
+      ${input.scrollWidth > input.clientWidth + 1 ? `<p class="pl-full">${esc(input.value)}</p>` : ''}<div class="pl-map" role="img" aria-label="地点的小地图"></div>
+      <div class="pl-foot"><span>${pos.approx ? '别人只会看到这个大概范围' : '位置不准可以拖动标记'}</span><button type="button" class="plain" data-off>不要地图</button></div>`;
     card.querySelector('[data-off]').onclick = forget;
     const b = card.querySelector('[data-blur]');
     if (b) b.onclick = () => { const x = blur(picked, pos); input.value = key = x.text; set(x.pos); draw(); };

@@ -629,8 +629,8 @@ body.wide{padding:0;width:auto}
 .pl-no{margin:0;padding:12px;font-size:16px;color:var(--ink2)}
 .pl-map{height:200px;border:1px solid var(--line);border-radius:12px;overflow:hidden;isolation:isolate}
 .pl-map .leaflet-marker-draggable{touch-action:none;cursor:grab}
-.pl-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px;color:var(--ink2)}.pl-foot .plain{flex:none;min-height:44px;padding:0;font-size:16px;color:var(--brand)}
+.pl-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--faint)}.pl-foot .plain{flex:none;min-height:44px;padding:0;font-size:15px;font-weight:500;color:var(--faint)}
 .pl-warn{display:grid;gap:4px;justify-items:start;background:#FFF4E0;border-radius:12px;padding:12px;margin-bottom:10px;font-size:16px;line-height:1.45;color:var(--ink)}.pl-warn .btn{margin-top:6px}
-.pl-tip{display:flex;gap:8px;margin:0;padding:2px 0 12px;font-size:16px;line-height:1.5;color:var(--ink2)}.pl-tip .i{flex:none;margin-top:3px;color:var(--brand)}
+.pl-tip{margin:0;padding:0 0 12px;font-size:15px;line-height:1.45;color:var(--faint)}.pl-tip[hidden]{display:none}
 .ev-where{display:grid;gap:10px;margin-top:14px}.ev-where .btn{justify-self:start;display:inline-flex;align-items:center;gap:6px}.ev-where .p-meta{margin:0}
-.pl-full{margin:0 0 8px;font-size:17px;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.pl-full{margin:0 0 8px;font-size:16px;line-height:1.4;color:var(--ink2);overflow-wrap:anywhere}

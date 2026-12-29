@@ -7,7 +7,7 @@ import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, thread
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=93';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
-import { bindPlace } from './modules/place.js?v=97';
+import { bindPlace } from './modules/place.js?v=102';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth } from './modules/native.js?v=100';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';

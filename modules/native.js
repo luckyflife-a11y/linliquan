@@ -4,10 +4,10 @@ const cap = () => window.Capacitor;
 export const isApp = () => !!(cap() && cap().isNativePlatform && cap().isNativePlatform());
 const plugin = (name) => (isApp() && cap().Plugins && cap().Plugins[name]) || null;
 
-// 能不能让人把图片存进相册：App 要第 4 版起才有这个许可，旧版点“存储图像”会闪退
+// 能不能让人把图片存进相册：App 要第 5 版起才有这个许可，旧版点“存储图像”会闪退
 export async function canSavePic() {
   if (!isApp()) return true;
-  try { return +(await plugin('App').getInfo()).build >= 4; } catch { return false; }
+  try { return +(await plugin('App').getInfo()).build >= 5; } catch { return false; }
 }
 
 // 能不能录音：App 要第 6 版起才有麦克风许可，旧版一打开麦克风就会闪退

@@ -10,10 +10,10 @@ import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, 
 import { bindPlace } from './modules/place.js?v=110';
 import { DM_BUCKET, dmHTML, playVoice, stopVoice, canRecord, audioExt, bindVoice, pickLocation, showLocation } from './modules/dm.js?v=110';
 import { drawPoster, posterArt, posterWhy } from './modules/poster.js?v=106';
-import { drawInvite, drawNote } from './modules/invite.js?v=109';
+import { drawInvite, drawNote } from './modules/invite.js?v=111';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=110';
+import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=111';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -2723,19 +2723,22 @@ function evTime(iso) {
 // 线上活动的人在不同时区：每个人看到的都是自己当地的时间，后面写明是哪里的时间
 const zoneName = (iso) => { try { return new Intl.DateTimeFormat('zh-CN', { timeZoneName: 'longGeneric' }).formatToParts(new Date(iso)).find((p) => p.type === 'timeZoneName').value.replace(/（.*）/, ''); } catch { return ''; } };
 const evWhen = (e) => evTime(e.starts_at) + (isOnline(e) && zoneName(e.starts_at) ? `（${zoneName(e.starts_at)}）` : '');
-// 邀请朋友：写好一段话，选发到哪里。微信放第一个；朋友圈和 Instagram 点不开网址，所以发带二维码的图片
+// 邀请朋友：写好一段话，选发到哪里。微信放第一个，手机面板里的微信可以再选朋友或朋友圈；Instagram 点不开网址，所以发带二维码的图片
 function inviteTo(e, fresh) {
   let link = linkOf('e', e), open = true; const on = isOnline(e), lead = T(`邀请你参加：${e.title}\n时间：${evWhen(e)}\n地点：${evWhere(e)}`), words = () => lead + T(`\n${on ? '打开链接，登录后点“加入线上活动”：' : '活动详情：'}`) + '\n' + link; let text = words();
   const phone = isPhone(), inWx = inWeChat(), sys = phone && !inWx && (isApp() || !!navigator.share), out = 'target="_blank" rel="noopener"';
-  const to = [['wx', '微信', logo('wx')], ['pyq', '朋友圈', icon('photo')], ['xhs', '小红书', '<b>小红书</b>'], ...(inWx ? [] : [['ig', 'Instagram', logo('ig')], ['th', 'Threads', logo('th'), (q) => `https://www.threads.com/intent/post?text=${q}`], ['wa', 'WhatsApp', logo('wa'), (q) => `https://wa.me/?text=${q}`], ['x', 'X', logo('x'), (q) => `https://x.com/intent/post?text=${q}`],
+  const to = [['wx', '微信', logo('wx')], ['xhs', '小红书', '<b>小红书</b>'], ...(inWx ? [] : [['ig', 'Instagram', logo('ig')], ['th', 'Threads', logo('th'), (q) => `https://www.threads.com/intent/post?text=${q}`], ['wa', 'WhatsApp', logo('wa'), (q) => `https://wa.me/?text=${q}`], ['x', 'X', logo('x'), (q) => `https://x.com/intent/post?text=${q}`],
     ...(phone ? [['sms', '短信', icon('comment'), (q) => `sms:?&body=${q}`], ['more', '更多', icon('dots')]] : [['mail', '邮件', icon('mail'), (q) => `mailto:?subject=${encodeURIComponent(T('邀请你参加：') + e.title)}&body=${q}`]])])];
   const s = openSheet(`<h2>${fresh ? '活动已发布，邀请朋友来参加' : '邀请朋友'}</h2><div class="sh-to">${to.map(([k, n, ic, href]) => (href ? `<a data-s="${k}" href="${esc(href(encodeURIComponent(text)))}" ${/^(sms|mail)$/.test(k) ? '' : out}>` : `<button type="button" data-s="${k}">`) + `<i class="${k}">${ic}</i>${n}` + (href ? '</a>' : '</button>')).join('')}</div>
     <div class="iv-text" data-noconv>${esc(text)}</div>${on ? '<p class="p-meta iv-tip">会议链接没有写在里面。朋友登录后，在活动页上就能看到。</p>' : ''}
     <div class="iv-acts"><button type="button" class="btn big ghost" id="ivCopy">复制邀请文字</button></div>`, { label: '邀请朋友', cls: 'sheet-share', onClose: () => { open = false; } });
+  // 先把 Instagram 的图片做好，点一下就能直接打开手机面板；还没做好就先看到图片页
+  let pic = null; const ready = async () => { const url = link, f = await inviteFile(e, url).catch(() => null); if (f && url === link && await canSendPic(f)) pic = f; };
+  if (sys) ready();
   // 刚发布时网页还没好：好了以后，把文字和按钮里的地址换成带图片的那个
-  if (justMade('e', e)) whenPage('e', e, () => open).then((ok) => { if (!ok || !open) return; link = linkOf('e', e); text = words(); s.el.querySelector('.iv-text').textContent = text; for (const [k, , , href] of to) if (href) s.el.querySelector(`[data-s=${k}]`).href = href(encodeURIComponent(text)); });
+  if (justMade('e', e)) whenPage('e', e, () => open).then((ok) => { if (!ok || !open) return; link = linkOf('e', e); text = words(); pic = null; if (sys) ready(); s.el.querySelector('.iv-text').textContent = text; for (const [k, , , href] of to) if (href) s.el.querySelector(`[data-s=${k}]`).href = href(encodeURIComponent(text)); });
   s.el.querySelector('#ivCopy').onclick = () => { s.close('ok'); copyText(text, '已复制，可以贴到微信群里'); };
-  const act = { wx: () => (sys ? shareItem('e', e, e.image_url) : sendWx(text)), pyq: () => invitePic(e, link, 'pyq'), ig: () => invitePic(e, link, 'ig'), xhs: () => notePic(eventNote(e)), more: () => shareItem('e', e, e.image_url) };
+  const act = { wx: () => (sys ? shareItem('e', e, e.image_url) : sendWx(text)), ig: () => (pic ? sendPic(pic) : invitePic(e, link)), xhs: () => notePic(eventNote(e)), more: () => shareItem('e', e, e.image_url) };
   s.el.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { s.close('ok'); act[b.dataset.s]?.(); }));
 }
 // 小红书不收网址和二维码：做一张图片，再配一段可以粘贴的文字
@@ -2758,22 +2761,22 @@ async function notePic(n) {
 const fileSrc = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }); // 不用 blob 地址，微信里才能长按保存
 const canSendPic = async (f) => !inWeChat() && isPhone() && await canSavePic() && !!navigator.canShare && navigator.canShare({ files: [f] });
 const sendPic = (f) => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
-async function invitePic(e, link, to) {
-  const name = to === 'ig' ? 'Instagram' : '微信';
-  const s = openSheet(`<h2>${to === 'ig' ? '发到 Instagram' : '发到朋友圈'}</h2><div class="iv-pic"><p class="p-meta">正在做邀请图片…</p></div><div class="iv-foot"></div>`, { label: '邀请图片', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
+async function inviteFile(e, link) {
+  if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
+  return drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);
+}
+async function invitePic(e, link) {
+  const s = openSheet('<h2>发到 Instagram</h2><div class="iv-pic"><p class="p-meta">正在做邀请图片…</p></div><div class="iv-foot"></div>', { label: '邀请图片', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
   try {
-    if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
-    const f = await drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);
-    const src = await fileSrc(f);
+    const f = await inviteFile(e, link), src = await fileSrc(f);
     if (!s.el.isConnected) return;
     box.innerHTML = `<img src="${src}" alt="${esc(T('邀请图片：') + e.title)}">`;
-    const send = await canSendPic(f);
-    const go = to === 'ig' ? '发到动态或快拍' : '发到朋友圈';
-    if (send) {
-      foot.innerHTML = `<ol class="sh-steps"><li>点“发送图片”，选${name}</li><li>没看到${name}，就选“存储图像”，再到${name}里${go}</li></ol><button type="button" class="btn big" id="ivPic">发送图片</button>`;
+    if (await canSendPic(f)) {
+      foot.innerHTML = '<ol class="sh-steps"><li>点“发送图片”，选 Instagram</li><li>没看到 Instagram，就选“存储图像”，再到 Instagram 里发到动态或快拍</li></ol><button type="button" class="btn big" id="ivPic">发送图片</button>';
       foot.querySelector('#ivPic').onclick = () => sendPic(f);
-    } else if (isPhone()) foot.innerHTML = `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张图' : '按住图片不放，保存到手机'}</li><li>打开${name}，选这张图${go}</li></ol>`;
-    else foot.innerHTML = `<ol class="sh-steps"><li>先保存图片</li><li>打开${name}，选这张图${go}</li></ol><a class="btn big" id="ivPic" href="${src}" download="linliquan-event.jpg">保存图片</a>`;
+    } else if (isPhone()) foot.innerHTML = `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张图' : '按住图片不放，保存到手机'}</li><li>打开 Instagram，选这张图发到动态或快拍</li></ol>`;
+    else foot.innerHTML = `<ol class="sh-steps"><li>先保存图片</li><li>打开 Instagram，选这张图发到动态或快拍</li></ol><a class="btn big" id="ivPic" href="${src}" download="linliquan-event.jpg">保存图片</a>`;
+    convertTree(foot);
   } catch (x) { console.warn('邀请图片', x); box.innerHTML = '<p>图片没有做成，请关掉再试一次。</p>'; }
 }
 const goingHTML = (e) => { const on = e.linli_event_rsvps?.some((r) => r.user_id === meId()); return `<button class="btn small egoing ${on ? 'on' : 'ghost'}" data-id="${e.id}" aria-pressed="${!!on}">${on ? '已感兴趣' : '感兴趣'}</button>`; };

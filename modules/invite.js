@@ -1,4 +1,4 @@
-// 邀请图片：上面是活动的图，下面写名称、时间、地点和二维码。发朋友圈、Instagram 用，因为这两个地方点不开网址
+// 邀请图片：上面是活动的图，下面写名称、时间、地点和二维码。发 Instagram 用，因为那里点不开网址
 import { wrapText } from './poster.js?v=106';
 const W = 1080, PANEL = 300, PAD = 60, QR = 212;
 const SANS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif';

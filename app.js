@@ -9,7 +9,7 @@ import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, qui
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=97';
 import { bindPlace } from './modules/place.js?v=102';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
-import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth } from './modules/native.js?v=100';
+import { isApp, shareLink, initPush, forgetPush, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=103';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
@@ -3572,6 +3572,7 @@ route();
 // 手机 App：标记一下（样式用），登录后开启推送通知
 if (isApp()) document.body.classList.add('is-app');
 const goHash = (h) => { location.hash = h; };
+initKeyboard();
 if (state.session && isApp()) initPush(sb, goHash);
 // 网页版：注册离线支持（“添加到主屏幕”后更像 App）
 if (!isApp() && 'serviceWorker' in navigator && IS_PROD) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -4,7 +4,12 @@
   "webDir": "www",
   "server": {
     "url": "https://fongbee.com",
-    "allowNavigation": ["fongbee.com", "www.fongbee.com", "*.supabase.co", "appleid.apple.com"],
+    "allowNavigation": [
+      "fongbee.com",
+      "www.fongbee.com",
+      "*.supabase.co",
+      "appleid.apple.com"
+    ],
     "errorPath": "offline.html"
   },
   "ios": {
@@ -13,7 +18,21 @@
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
-    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
-    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#f7f6ef", "showSpinner": false }
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#f7f6ef",
+      "showSpinner": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    }
   }
 }

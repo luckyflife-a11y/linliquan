@@ -69,12 +69,34 @@ export function openViewer(urls, start = 0) {
   open.push(close);
   track.scrollLeft = start * track.clientWidth; count();
   track.addEventListener('scroll', count, { passive: true });
-  v.onclick = close;
+  const zoom = pinchZoom(track);
+  v.onclick = () => { if (zoom.on()) zoom.reset(); else close(); };
   v.onkeydown = (e) => {
     if (e.key === 'Escape') close();
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') track.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.clientWidth, behavior: 'smooth' });
   };
   v.focus({ preventScroll: true }); opened();
+}
+
+// 看大图时两指放大缩小（App 里整页不能缩放，所以图片自己处理）；放大后单指拖动，点一下复原
+function pinchZoom(track) {
+  let img = null, s = 1, x = 0, y = 0, st = null;
+  const apply = () => { if (img) { img.style.transition = st ? 'none' : 'transform 150ms'; img.style.transform = s > 1 ? `translate(${x}px,${y}px) scale(${s})` : ''; } track.style.overflowX = s > 1 ? 'hidden' : ''; };
+  const reset = () => { s = 1; x = y = 0; st = null; apply(); img = null; };
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const grab = (t) => { st = s > 1 ? { px: t.clientX - x, py: t.clientY - y } : null; };
+  track.addEventListener('touchstart', (e) => {
+    const im = e.target.closest('.vw-track>div')?.querySelector('img'); if (!im) return;
+    if (img && img !== im) reset(); img = im;
+    if (e.touches.length === 2) { st = { d: dist(e.touches), s }; e.preventDefault(); } else if (e.touches.length === 1) grab(e.touches[0]);
+  }, { passive: false });
+  track.addEventListener('touchmove', (e) => {
+    if (!img || !st) return;
+    if (e.touches.length === 2 && st.d) { e.preventDefault(); s = Math.min(5, Math.max(1, st.s * dist(e.touches) / st.d)); if (s === 1) x = y = 0; apply(); }
+    else if (e.touches.length === 1 && st.px != null && s > 1) { e.preventDefault(); x = e.touches[0].clientX - st.px; y = e.touches[0].clientY - st.py; apply(); }
+  }, { passive: false });
+  track.addEventListener('touchend', (e) => { if (!e.touches.length) { st = null; if (s < 1.05) reset(); else apply(); } else if (e.touches.length === 1) grab(e.touches[0]); });
+  return { on: () => s > 1, reset };
 }
 
 // ---------- 往下滑收起顶栏，往上滑马上回来 ----------

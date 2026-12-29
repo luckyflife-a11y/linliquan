@@ -116,6 +116,9 @@ export async function nativeOAuth(sb, provider, done) {
 let kbReady = false;
 export function initKeyboard() {
   if (kbReady || !isApp()) return; kbReady = true;
+  // App 里整页固定，不能两指缩放（地图和看大图有自己的缩放）
+  const vp = document.querySelector('meta[name=viewport]');
+  if (vp && !/user-scalable/.test(vp.content)) vp.content += ', maximum-scale=1, user-scalable=no';
   const K = plugin('Keyboard');
   if (K && K.setAccessoryBarVisible) K.setAccessoryBarVisible({ isVisible: false }).catch(() => {});
   const typing = (el) => el && el.matches && el.matches('input,textarea,select,[contenteditable],[contenteditable] *');

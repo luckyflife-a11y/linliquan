@@ -8,6 +8,7 @@
 import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { splitVideos, videosIn, videoHTML, videoThumb, VIDEO_CSS } from '../modules/video.js';
+import { splitPics, withoutPics } from '../modules/post-pics.js';
 import { followHTML, FOLLOW_CSS } from '../modules/follow.js';
 
 const SITE = 'https://fongbee.com';
@@ -55,11 +56,11 @@ async function loadAreas() {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeUrl = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
-const plain = (s) => String(s || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s) => withoutPics(s).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // 正文：段落 + 链接（[文字](网址) 和直接写的网址都能点）
-const body = (text) => splitVideos(text).map((x) => (x.video ? videoHTML(x.video) : words(x.text))).join('\n');
+const body = (text, imgs, used, pic) => splitVideos(text).map((x) => (x.video ? videoHTML(x.video) : splitPics(x.text, imgs.length, used).map((y) => ('pic' in y ? pic(imgs[y.pic], y.pic) : words(y.text))).join('\n'))).join('\n');
 function words(text) {
   return String(text || '').split(/\n{2,}/).map((para) => {
     let out = ''; let last = 0;
@@ -140,6 +141,8 @@ function page(p, areas, recent) {
   const comments = p.linli_comments?.[0]?.count || 0;
   const label = p.topic || p.category || '动态';
   const titleFull = `${p.title}${area ? ' - ' + area : ''} | 邻里圈`;
+  const used = new Set(), pic = (u, i) => `<img class="pic" src="${esc(u)}" alt="${esc(p.title)}${i ? ' 图' + (i + 1) : ''}" loading="${i ? 'lazy' : 'eager'}">`;
+  const article = body(p.content, imgs, used, pic); // 插在文字中间的图，上面不再重复
   const price = priceOf(p) ? `<div class="price">${esc(priceOf(p))}</div>` : '';
   const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: clip(p.title, 110), description: desc, image: [img], datePublished: p.created_at, author: { '@type': 'Person', name: who }, publisher: { '@type': 'Organization', name: '邻里圈', logo: { '@type': 'ImageObject', url: DEFAULT_IMG } }, mainEntityOfPage: url };
   const more = recent.filter((r) => r.id !== p.id).slice(0, 6).map((r) => `<li><a href="/p/${r.id}/">${esc(r.title)}</a></li>`).join('');
@@ -185,8 +188,8 @@ ${fl ? FOLLOW_CSS + '.follow{margin-top:18px}' : ''}
 <article>
 <div class="meta"><span class="tag">${esc(label)}</span>${esc(area)}${area ? ' · ' : ''}${esc(who)} · ${fmtDate(p.created_at)}</div>
 <h1>${esc(p.title)}</h1>
-${price}${imgs.map((u, i) => `<img class="pic" src="${esc(u)}" alt="${esc(p.title)}${i ? ' 图' + (i + 1) : ''}" loading="${i ? 'lazy' : 'eager'}">`).join('\n')}
-${body(p.content)}
+${price}${imgs.map((u, i) => (used.has(i) ? '' : pic(u, i))).filter(Boolean).join('\n')}
+${article}
 <a class="cta" href="${app}">在邻里圈查看${comments ? ` ${comments} 条` : ''}评论、和邻居聊聊</a>
 <div class="sub">邻里圈 · 北美华人的本地生活与邻里互助平台</div>
 </article>

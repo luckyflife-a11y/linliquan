@@ -15,6 +15,7 @@ import { askPhone } from './modules/phone.js?v=114';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
 import { splitVideos, videosIn, withoutVideos, videoHTML, coverHTML, playerHTML } from './modules/video.js?v=116';
+import { splitPics, withoutPics, dropPic, putPic } from './modules/post-pics.js?v=118';
 import { followHTML, FOLLOW_CSS } from './modules/follow.js?v=115';
 import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=113';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
@@ -1023,7 +1024,7 @@ const likeLabel = (mine) => mine && mine.emoji !== '❤️' ? `<span class="em">
 const myReaction = (p) => (p.linli_reactions || []).find((r) => r.user_id === meId());
 const nCom = (p) => p.linli_comments?.[0]?.count ?? 0;
 const CAT_WORD = { 求助: '求助', 二手: '二手', 商家推荐: '推荐好店' };
-const plain = (s) => String(s || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s) => withoutPics(s).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
 const priceWord = (p) => (p.price == null ? '价格面议' : money(p.price));
 const isFree = (p) => p.price != null && +p.price === 0;
 const nego = (p) => !!p.negotiable && +p.price > 0 && !p.sold; // 卖家说可以讲价
@@ -1039,17 +1040,19 @@ function actionBar(p) {
     <button class="act save ${sv ? 'on' : ''}" aria-label="收藏" aria-pressed="${sv}">${icon('bookmark')}</button>
     <button class="act share" aria-label="分享">${icon('share')}</button><span class="rs">${reactionSummary(p.linli_reactions)}</span></div>`;
 }
-function mediaHTML(p, full) {
-  const imgs = p.image_urls || []; if (!imgs.length) return '';
-  if (imgs.length === 1) {
-    const r = imgRatio(imgs[0]);
-    return `<button class="pic one ${r ? '' : 'nr'}" data-zoom="0" aria-label="看大图" ${r ? `style="--r:${clamp(r, full ? 0.6 : 0.75, 2).toFixed(3)}"` : ''}><img src="${esc(thumb(imgs[0]))}" alt="" loading="${full ? 'eager' : 'lazy'}" decoding="async"></button>`;
+function mediaHTML(p, full, used) { // used：已经插在文字中间的图，这里不再重复
+  const imgs = p.image_urls || [], rest = imgs.map((u, i) => [u, i]).filter(([, i]) => !used?.has(i)); if (!rest.length) return '';
+  if (rest.length === 1) {
+    const [u, i] = rest[0], r = imgRatio(u);
+    return `<button class="pic one ${r ? '' : 'nr'}" data-zoom="${i}" aria-label="看大图" ${r ? `style="--r:${clamp(r, full ? 0.6 : 0.75, 2).toFixed(3)}"` : ''}><img src="${esc(thumb(u))}" alt="" loading="${full ? 'eager' : 'lazy'}" decoding="async"></button>`;
   }
   // 并排的小图，左右滑动。太宽的照片裁窄一点，让下一张露出一部分
-  return `<div class="strip-w"><div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.72, 1.2).toFixed(3)}"><img src="${esc(thumb(u))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div><span class="strip-n" aria-hidden="true">1/${imgs.length}</span></div>`;
+  return `<div class="strip-w"><div class="strip" tabindex="0" aria-label="${rest.length} 张图片，左右滑动">${rest.map(([u, i]) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.72, 1.2).toFixed(3)}"><img src="${esc(thumb(u))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div><span class="strip-n" aria-hidden="true">1/${rest.length}</span></div>`;
 }
+// 插在文字中间的图：和正文一样宽，保持原比例不裁
+const inlinePic = (u, i) => { const r = imgRatio(u); return `<button class="pic inl ${r ? '' : 'nr'}" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" ${r ? `style="--r:${r.toFixed(3)}"` : ''}><img src="${esc(u)}" alt="第 ${i + 1} 张图" loading="lazy" decoding="async"></button>`; };
 // 详情页的正文：贴了 YouTube 网址的地方直接放播放器
-const fullBody = (s) => splitVideos(s).map((x) => (x.video ? videoHTML(x.video) : `<p class="body">${linkify(x.text)}</p>`)).join('');
+const fullBody = (s, imgs = [], used = new Set()) => splitVideos(s).map((x) => (x.video ? videoHTML(x.video) : splitPics(x.text, imgs.length, used).map((y) => ('pic' in y ? inlinePic(imgs[y.pic], y.pic) : `<p class="body">${linkify(y.text)}</p>`)).join(''))).join('');
 // 列表里点封面：换成播放器；同时只放一个，前一个变回封面
 function playInList(box) {
   const old = document.querySelector('.yt.playing'); if (old && old._cover) { old.classList.remove('playing'); old.replaceChildren(old._cover); }
@@ -1062,8 +1065,8 @@ function postCard(p, full) {
   if (!full && isNews(p)) return newsRow(p);
   const prof = p.linli_profiles || {}, name = prof.nickname || '邻居';
   const word = isNews(p) ? p.topic : CAT_WORD[p.category] || '', topic = p.topic && p.topic !== word ? p.topic : '';
-  const showTitle = !titleRepeats(p.title, p.content), raw = showTitle && p.content === p.title ? '' : p.content || '', clips = full ? [] : videosIn(raw), body = clips.length ? withoutVideos(raw) : raw;
-  const media = mediaHTML(p, full), trade = p.category === '二手', tc = full ? null : topComment(p);
+  const showTitle = !titleRepeats(p.title, p.content), raw = showTitle && p.content === p.title ? '' : p.content || '', clips = full ? [] : videosIn(raw), body = full ? raw : withoutPics(clips.length ? withoutVideos(raw) : raw);
+  const used = new Set(), article = full && body ? fullBody(body, p.image_urls || [], used) : '', media = mediaHTML(p, full, used), trade = p.category === '二手', tc = full ? null : topComment(p);
   const H = full ? 'h1' : 'h3';
   return `<article class="post ${full ? 'full' : ''}" data-id="${p.id}">
     <a class="p-av" href="#/u/${p.user_id}" tabindex="-1" aria-hidden="true">${avatar(prof, p.user_id)}</a>
@@ -1075,7 +1078,7 @@ function postCard(p, full) {
       ${showTitle ? `<${H} class="ptitle">${full ? esc(p.title) : `<a href="#/post/${p.id}">${esc(p.title)}</a>`}</${H}>` : ''}
       ${trade ? `<div class="p-price">${priceWord(p)}${nego(p) ? '<i class="nego">可议价</i>' : ''}${p.orig_price != null && p.price != null && +p.orig_price > +p.price ? `<s>${money(p.orig_price)}</s>` : ''}${p.sold ? `<em>${soldWord(p)}</em>` : ''}</div>` : ''}
       ${isNews(p) ? media : ''}
-      ${body ? `<div class="body-wrap">${full ? fullBody(body) : `<p class="body clip">${linkify(body)}</p><button class="seemore" hidden>展开</button>`}</div>` : ''}
+      ${body ? `<div class="body-wrap">${full ? article : `<p class="body clip">${linkify(body)}</p><button class="seemore" hidden>展开</button>`}</div>` : ''}
       ${clips.length ? coverHTML(clips[0]) : ''}
       ${isNews(p) ? '' : media}
       ${actionBar(p)}
@@ -1245,7 +1248,7 @@ function bindPosts(root, posts) {
     el.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => openViewer(p.image_urls, +b.dataset.zoom));
     el.querySelectorAll('.yt-b').forEach((b) => b.onclick = () => playInList(b.parentElement));
     const strip = el.querySelector('.strip');
-    if (strip) strip.addEventListener('scroll', () => { const max = strip.scrollWidth - strip.clientWidth, n = p.image_urls.length; el.querySelector('.strip-n').textContent = `${max > 0 ? Math.round(clamp(strip.scrollLeft / max, 0, 1) * (n - 1)) + 1 : 1}/${n}`; }, { passive: true });
+    if (strip) strip.addEventListener('scroll', () => { const max = strip.scrollWidth - strip.clientWidth, n = strip.children.length; el.querySelector('.strip-n').textContent = `${max > 0 ? Math.round(clamp(strip.scrollLeft / max, 0, 1) * (n - 1)) + 1 : 1}/${n}`; }, { passive: true });
     if (!el.classList.contains('full')) el.addEventListener('click', (e) => { // 点空白处或正文 = 打开详情
       if (!e.target.isConnected || e.target.closest('a,button,.picker,.strip') || String(getSelection())) return;
       location.hash = '#/post/' + p.id;
@@ -1655,11 +1658,17 @@ async function renderEdit(kind, id) {
     d: { title: p.title, content: trade && p.content === p.title ? '' : p.content, price: p.price, orig: p.orig_price, nego: !!p.negotiable, mcat: p.market_cat, topic: p.topic || '', area: p.neighborhood } });
 }
 // 选图片的格子：发布页和商家资料共用。files 里可以是新选的文件，也可以是已经上传的网址
-function photoGrid(box, files, max, label, after) {
+// text 是正文输入框：给了的话，点一下图片就把它插到光标那一段后面
+function photoGrid(box, files, max, label, after, text) {
+  const setText = (v) => { if (v !== text.value) { text.value = v; text.dispatchEvent(new Event('input', { bubbles: true })); } };
+  const tip = text && Object.assign(document.createElement('p'), { className: 'cp-tip', hidden: true, textContent: T('想让图片出现在文字中间：先在正文里点一下要放的位置，再点图片上的「插入」。正文里会多一行 [图1]，发布后那里就是图片。没插的图片放在最后。') });
+  if (text) { box.after(tip); ['click', 'keyup', 'select', 'blur'].forEach((e) => text.addEventListener(e, () => { text.dataset.at = text.selectionStart; })); }
   const draw = () => {
-    box.innerHTML = files.map((f, i) => `<div><img src="${typeof f === 'string' ? esc(thumb(f)) : URL.createObjectURL(f)}" alt="第 ${i + 1} 张图片"><button type="button" data-i="${i}" aria-label="删掉第 ${i + 1} 张图片">${icon('x', 's')}</button></div>`).join('')
+    box.innerHTML = files.map((f, i) => `<div><img src="${typeof f === 'string' ? esc(thumb(f)) : URL.createObjectURL(f)}" alt="第 ${i + 1} 张图片">${text ? `<button type="button" class="cp-ins" data-ins="${i}" aria-label="把第 ${i + 1} 张图插到文字中间"><b>${i + 1}</b><span>插入</span></button>` : ''}<button type="button" data-i="${i}" aria-label="删掉第 ${i + 1} 张图片">${icon('x', 's')}</button></div>`).join('')
       + (files.length < max ? `<label class="cp-add">${icon('photo')}<span>${files.length ? `${files.length}/${max}` : label}</span><input type="file" accept="image/*" ${max > 1 ? 'multiple' : ''}></label>` : '');
-    box.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { files.splice(+b.dataset.i, 1); draw(); });
+    box.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { files.splice(+b.dataset.i, 1); if (text) setText(dropPic(text.value, +b.dataset.i)); draw(); });
+    box.querySelectorAll('[data-ins]').forEach((b) => b.onclick = () => { const x = putPic(text.value, text.dataset.at ? +text.dataset.at : null, +b.dataset.ins); setText(x.text); text.dataset.at = x.at; text.focus(); text.setSelectionRange(x.at, x.at); toast(`第 ${+b.dataset.ins + 1} 张图已插进正文`); });
+    if (text) tip.hidden = !files.length;
     const inp = box.querySelector('input'); if (inp) inp.onchange = () => {
       const got = [...inp.files].filter((f) => f.type.startsWith('image/')); if (files.length + got.length > max) toast(`最多 ${max} 张图片`);
       files.push(...got.slice(0, max - files.length)); draw();
@@ -1762,7 +1771,7 @@ async function renderCompose(type, edit) {
   if (isEv) $('#cpLink').onblur = (e) => { const u = pickLink(e.target.value); if (u && u !== e.target.value) { e.target.value = u; save(); } }; // 贴了整段邀请，只留下链接
   if (isEv) $('#cpLink').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); } };
   if (isEv) bindPlace({ input: $('#cpLoc'), box: $('#cpPlace'), pos, area: () => areaValue('cpHood') || home, change: (p) => { pos = p; save(); poster?.changed(); }, esc, icon });
-  const drawPics = photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片', () => poster?.show());
+  const drawPics = photoGrid($('#cpPics'), files, max, isEv ? '活动海报' : '加图片', () => poster?.show(), isEv ? null : $('#cpC'));
   if (isEv) { poster = bindPoster({ box: $('#cpPoster'), files, read, redraw: () => drawPics(), save, was: edit ? JSON.stringify([read().title, read().at, read().loc]) : '' }); poster.show(); $('#cpForm').addEventListener('input', () => poster.changed()); $('#cpForm').addEventListener('change', () => poster.changed()); }
   ready(); grow($('#cpC'));
   let biz = recBiz; if (type === 'shop' && !recBiz && !edit) biz = bindShopPick((b) => { biz = b; ready(); });
@@ -1792,7 +1801,7 @@ async function renderCompose(type, edit) {
       go.textContent = T(edit ? '保存中…' : '发布中…');
       const num = (s) => (s === '' ? null : Math.max(0, Number(s) || 0));
       const row = isEv ? { title: x.title, type: x.etype, starts_at: new Date(x.at).toISOString(), location: x.loc || null, ...(x.pos && x.loc ? { lat: x.pos.lat, lon: x.pos.lon, loc_approx: x.pos.approx } : hadPos ? { lat: null, lon: null, loc_approx: false } : {}), neighborhood, description: x.content || null, image_url: urls[0] || null }
-        : { topic: x.topic || null, title: t.title ? x.title : edit && !edit.auto && x.title ? x.title : deriveTitle(x.content), content: x.content || x.title, neighborhood, image_urls: urls,
+        : { topic: x.topic || null, title: t.title ? x.title : edit && !edit.auto && x.title ? x.title : deriveTitle(withoutPics(x.content) || '图片'), content: x.content || x.title, neighborhood, image_urls: urls,
           price: !trade ? null : x.gift ? 0 : num(x.price), orig_price: trade && !x.gift ? num(x.orig) : null, market_cat: trade ? x.mcat : null, ...(trade ? { negotiable: !x.gift && x.nego && +x.price > 0 } : {}) };
       const tb = sb.from(isEv ? 'linli_events' : 'linli_posts');
       const { data, error } = await gated(() => (edit ? tb.update(row).eq('id', edit.id) : tb.insert(isEv ? row : { ...row, business_id: biz?.id || null, group_id: gid, category: t.cat })).select('id').single());
@@ -2789,7 +2798,7 @@ function inviteTo(e, fresh) {
   s.el.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { s.close('ok'); act[b.dataset.s]?.(); }));
 }
 // 小红书不收网址和二维码：做一张图片，再配一段可以粘贴的文字
-const postNote = (p) => ({ tag: p.topic || p.category, title: p.title, price: p.category === '二手' ? priceWord(p) + (p.sold ? ' · ' + soldWord(p) : nego(p) ? '（可议价）' : '') : '', facts: [areaName(p.neighborhood)].filter(Boolean), text: noContact(p.content), image: p.image_urls?.[0], tags: ['华人邻居', areaName(p.neighborhood), p.topic || p.category] });
+const postNote = (p) => ({ tag: p.topic || p.category, title: p.title, price: p.category === '二手' ? priceWord(p) + (p.sold ? ' · ' + soldWord(p) : nego(p) ? '（可议价）' : '') : '', facts: [areaName(p.neighborhood)].filter(Boolean), text: noContact(withoutPics(p.content)), image: p.image_urls?.[0], tags: ['华人邻居', areaName(p.neighborhood), p.topic || p.category] });
 const eventNote = (e) => ({ tag: e.type || '活动', title: e.title, facts: [`时间：${evWhen(e)}`, `地点：${evWhere(e)}`], text: noContact(e.description), image: e.image_url, tags: ['华人活动', areaName(e.neighborhood), e.type] });
 async function notePic(n) {
   const text = T(noteText(n)), s = openSheet(`<h2>发到小红书</h2><div class="iv-pic"><p class="p-meta">正在做图片…</p></div><div class="iv-foot"></div><div class="iv-text" data-noconv>${esc(text)}</div><p class="p-meta iv-tip">小红书不让留网址、电话和微信号，发之前看一下文字里有没有。</p><div class="iv-acts"><button type="button" class="btn big ghost" id="ntCopy">复制文字</button></div>`, { label: '发到小红书', cls: 'sheet-share' }), box = s.el.querySelector('.iv-pic'), foot = s.el.querySelector('.iv-foot');
@@ -3491,7 +3500,7 @@ const postUrl = (id) => 'https://fongbee.com/p/' + id + '/';
 function wechatText(p, custom) {
   const link = postUrl(p.id);
   if (custom && custom.trim()) return custom.trim().replace(/\{链接\}/g, link) + (custom.includes('{链接}') ? '' : '\n👉 ' + link);
-  const plain = String(p.content || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/来源：[\s\S]*$/, '').replace(/\s+/g, ' ').trim();
+  const plain = withoutPics(p.content).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/来源：[\s\S]*$/, '').replace(/\s+/g, ' ').trim();
   const sum = plain.length > 70 ? plain.slice(0, 70) + '…' : plain;
   const area = p.neighborhood ? areaName(p.neighborhood) : '';
   return `【邻里圈${area ? ' · ' + area : ''}】${p.title}\n${sum}\n👉 全文：${link}`;
@@ -3539,7 +3548,7 @@ async function renderDrafts(body, st = sessionStorage.getItem('drSt') || 'draft'
   };
   body.querySelectorAll('.dr-card').forEach((el) => {
     const d = data.find((x) => String(x.id) === el.dataset.id);
-    const files = [...(d.image_urls || [])], pics = el.querySelector('[data-pics]'), redraw = pics && photoGrid(pics, files, 6, '加图片');
+    const files = [...(d.image_urls || [])], pics = el.querySelector('[data-pics]'), redraw = pics && photoGrid(pics, files, 6, '加图片', null, el.querySelector('[data-f=content]'));
     const vals = () => { const o = {}; el.querySelectorAll('[data-f]').forEach((f) => { o[f.dataset.f] = f.value.trim() || null; }); o.title = o.title || ''; o.content = o.content || ''; return o; };
     const save = async () => {
       const v = vals();

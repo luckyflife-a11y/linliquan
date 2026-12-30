@@ -27,12 +27,26 @@ const T = {
     await go(p, '#/', 700); ok(await p.locator(c).count() === 1, '首页又看得到'); await go(p, '#/post/901'); await p.locator('.more').first().click(); await p.waitForTimeout(300); ok(!/下架/.test(await txt(p, '.sheet-menu')), '别人的帖子没有下架');
     ok(!p.errors.length, '没有报错：' + p.errors);
   },
+  async '图片插在文字中间'() {
+    const d = testDB(), im = (n) => `https://img.test/${n}_1200x800_s.jpg`, imgs = [1, 2, 3].map(im), content = '第一段\n\n[图2]\n\n第二段\n\n[图9]';
+    d.linli_posts.push({ ...d.linli_posts.find((x) => x.id === 902), id: 961, user_id: U, category: '动态', topic: '装修维修', title: '【测试】插图', content, image_urls: imgs, created_at: new Date().toISOString() });
+    d.linli_post_drafts = [{ id: 8, title: '（测试）草稿', content: '甲\n\n乙', status: 'draft', source: 'ai', neighborhood: 'Guelph', topic: '装修维修', image_urls: imgs.slice(0, 2), created_at: new Date().toISOString() }]; d.linli_bot_profiles = [];
+    const { page: p } = await open({ base, db: d, uid: U, init: () => { window.__ADMIN = true; } }), c = '#view article.post[data-id="961"]';
+    ok(!/图2/.test(await txt(p, c)), '列表里不显示标记'); ok(await p.locator(c + ' .strip .pic').count() === 3, '列表里三张图都在');
+    await go(p, '#/post/961', 700); const order = await p.$$eval('.body-wrap > *', (a) => a.map((x) => x.dataset.zoom ?? x.innerText.trim())); ok(order.join('|') === '第一段|1|第二段\n\n[图9]', '顺序对：' + order.join('|'));
+    ok((await p.$$eval('.strip .pic', (a) => a.map((x) => x.dataset.zoom))).join() === '0,2', '没插的图在最后'); ok(await txt(p, '.strip-n') === '1/2', '张数对');
+    await p.click('.pic.inl'); await p.waitForTimeout(400); ok(await p.locator('.viewer, .pv, [role=dialog]').count() > 0, '点插图看大图'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+    await go(p, '#/admin/drafts', 900); const ta = p.locator('[data-f=content]'); await ta.click(); await ta.evaluate((e) => { e.setSelectionRange(1, 1); e.dispatchEvent(new Event('select')); });
+    await p.click('[data-ins="1"]'); ok(await ta.inputValue() === '甲\n\n[图2]\n\n乙', '插到光标那一段后面：' + await ta.inputValue());
+    await p.click('[data-pics] [data-i="0"]'); ok(await ta.inputValue() === '甲\n\n[图1]\n\n乙', '删图后编号跟着变'); await p.click('[data-a=save]'); await p.waitForTimeout(600); ok(/\[图1\]/.test(await p.evaluate(() => window.__DB.linli_post_drafts[0].content)), '存好了');
+    await go(p, '#/post/961/edit', 700); ok(await p.locator('.cp-ins').count() === 3, '修改帖子时也能插图'); ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async '后台：草稿加图片，帖子管理下架'() {
     const d = testDB(), S = process.env.SHOTS; d.linli_post_drafts = [{ id: 7, title: '（测试）草稿', content: '（测试）正文', status: 'draft', source: 'ai', neighborhood: 'Guelph', topic: '装修维修', image_urls: [], created_at: new Date().toISOString() }]; d.linli_bot_profiles = [];
     const { page: p } = await open({ base, db: d, uid: U, width: 1100, init: () => { window.__ADMIN = true; } }); await go(p, '#/admin/drafts', 900);
     await p.setInputFiles('[data-pics] input', [ROOT + 'icons/apple-touch-icon.png', ROOT + 'icons/icon-512.png']); ok(await p.locator('[data-pics] img').count() === 2, '选好两张图'); if (S) { await p.setViewportSize({ width: 1100, height: 1500 }); await p.evaluate(() => scrollTo(0, 0)); await p.locator('.dr-card').screenshot({ path: S + '/5-草稿加图片.png' }); };
     await p.click('[data-a=save]'); await p.waitForTimeout(900); ok((await p.evaluate(() => window.__DB.linli_post_drafts[0].image_urls)).length === 2, '图片存进草稿');
-    await p.locator('[data-pics] button').first().click(); await p.click('[data-a=save]'); await p.waitForTimeout(500); ok((await p.evaluate(() => window.__DB.linli_post_drafts[0].image_urls)).length === 1, '可以去掉一张');
+    await p.locator('[data-pics] [data-i]').first().click(); await p.click('[data-a=save]'); await p.waitForTimeout(500); ok((await p.evaluate(() => window.__DB.linli_post_drafts[0].image_urls)).length === 1, '可以去掉一张');
     await go(p, '#/admin/posts', 900); const r = p.locator('.adm-row[data-id="901"]'); await r.locator('[data-hide]').click(); await p.waitForTimeout(700); ok(/已下架/.test(await r.innerText()) && /重新发布/.test(await r.innerText()), '管理员下架'); if (S) await p.screenshot({ path: S + '/6-帖子管理.png' });
     ok(!p.errors.length, '没有报错：' + p.errors);
   },

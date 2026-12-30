@@ -82,7 +82,10 @@ export function createClient() {
   return {
     from: (t) => new Q(t),
     functions: { invoke: async (n, o) => { (window.__CALLS ||= []).push([n, o.body]); await new Promise((r) => setTimeout(r, 300)); return { data: window.__POSTER || { err: 'busy' }, error: null }; } },
-    rpc: async (n) => ({ data: n === 'linli_is_admin' ? !!window.__ADMIN : null, error: null }),
+    rpc: async (n, a) => {
+      if (n === 'linli_post_hide') { const p = DB.linli_posts.find((x) => x.id === a.pid); p.hidden_at = a.on_ ? new Date().toISOString() : null; return { data: null, error: null }; }
+      return { data: n === 'linli_is_admin' ? !!window.__ADMIN : null, error: null };
+    },
     auth: { getSession: async () => ({ data: { session: ses() } }), onAuthStateChange: (f) => { subs.push(f); return { data: { subscription: { unsubscribe() {} } } }; }, signInWithPassword: login,
       signUp: async () => ({ data: {}, error: { message: 'User already registered' } }), signOut: async () => { window.__UID = null; sessionStorage.removeItem('__uid'); subs.forEach((f) => f('SIGNED_OUT', null)); return {}; }, signInWithOAuth: async () => ({ error: null }), resetPasswordForEmail: async () => ({ error: null }), updateUser: async () => ({ error: null }) },
     storage: { from: () => ({ upload: async () => ({ error: null }), getPublicUrl: (p) => ({ data: { publicUrl: '/street.webp#' + p } }) }) },

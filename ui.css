@@ -725,3 +725,10 @@ body.wide{padding:0;width:auto}
 .cp-yt p{margin:0 0 12px;font-size:16px;line-height:1.5;color:var(--ink2)}
 .cp-yt-i{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:16px;line-height:1.45;color:var(--ink2)}
 .cp-yt-i img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface);flex:none}.cp-yt-i .i{color:var(--brand);margin-right:4px}
+
+/* 下架的帖子 */
+.p-hid{color:#9a4b12;font-weight:600;font-size:var(--fs-small)}
+.hid-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px var(--side);background:#fdf3e7;border-bottom:1px solid var(--line)}
+.hid-bar b{display:block}.hid-bar small{color:var(--muted);font-size:var(--fs-small)}.hid-bar .btn{flex:none}
+.dr-card .cp-pics{grid-template-columns:repeat(6,1fr)}.dr-card .cp-pics .cp-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:0;cursor:pointer}
+@media(max-width:760px){.dr-card .cp-pics{grid-template-columns:repeat(3,1fr)}}

@@ -13,6 +13,29 @@ const txt = (p, s) => p.locator(s).first().innerText({ timeout: 2000 }).catch(()
 const writes = (p) => p.evaluate(() => (window.__WRITES || []).map(([t, o, r]) => [t, o, r[0]]));
 const many = () => { const d = testDB(); for (let i = 0; i < 55; i++) d.linli_posts.push({ ...d.linli_posts.find((x) => x.id === 902), id: 2000 + i, title: `【测试】第 ${i} 条`, category: '动态', content: `（测试内容）${i}`, created_at: new Date(Date.now() - (60 + i) * 6e4).toISOString() }); return d; };
 const T = {
+  async '下架和重新发布，修改标题'() {
+    const d = testDB(); d.linli_posts.push({ ...d.linli_posts.find((x) => x.id === 902), id: 960, user_id: U, category: '动态', topic: '装修维修', title: '【测试】我的装修故事', content: '（测试内容）正文第一段', created_at: new Date().toISOString() });
+    const { page: p } = await open({ base, db: d, uid: U }), c = '#view article.post[data-id="960"]', S = process.env.SHOTS;
+    const menu = async (t) => { await p.locator(c + ' .more').click(); await p.waitForTimeout(300); if (S && t === '下架帖子') await p.screenshot({ path: S + '/1-菜单.png' }); await p.locator('.sheet-menu button', { hasText: t }).click(); await p.waitForTimeout(700); };
+    ok(await p.locator(c).count() === 1, '首页看得到'); await go(p, '#/post/960'); await menu('下架帖子');
+    ok(/已下架/.test(await txt(p, '.hid-bar')), '详情页写明已下架'); if (S) await p.screenshot({ path: S + '/2-已下架.png' });
+    await go(p, '#/', 700); ok(await p.locator(c).count() === 0, '首页不再显示'); await go(p, '#/s/装修故事', 700); ok(await p.locator(c).count() === 0, '搜不到');
+    await go(p, '#/u/' + U, 700); ok(/已下架/.test(await txt(p, c + ' .p-hid')), '自己主页里还在，有标记'); if (S) await p.screenshot({ path: S + '/3-我的主页.png' });
+    await go(p, '#/post/960/edit', 600); ok(await p.inputValue('#cpT') === '【测试】我的装修故事', '修改时有标题'); if (S) await p.screenshot({ path: S + '/4-修改.png' });
+    await p.fill('#cpT', '【测试】新标题'); await p.click('#cpGo'); await p.waitForTimeout(900); ok(/新标题/.test(await txt(p, '.ptitle')), '标题改好了');
+    await p.click('#unhideBtn'); await p.waitForTimeout(700); ok(!await p.locator('.hid-bar').count(), '重新发布后没有提示条');
+    await go(p, '#/', 700); ok(await p.locator(c).count() === 1, '首页又看得到'); await go(p, '#/post/901'); await p.locator('.more').first().click(); await p.waitForTimeout(300); ok(!/下架/.test(await txt(p, '.sheet-menu')), '别人的帖子没有下架');
+    ok(!p.errors.length, '没有报错：' + p.errors);
+  },
+  async '后台：草稿加图片，帖子管理下架'() {
+    const d = testDB(), S = process.env.SHOTS; d.linli_post_drafts = [{ id: 7, title: '（测试）草稿', content: '（测试）正文', status: 'draft', source: 'ai', neighborhood: 'Guelph', topic: '装修维修', image_urls: [], created_at: new Date().toISOString() }]; d.linli_bot_profiles = [];
+    const { page: p } = await open({ base, db: d, uid: U, width: 1100, init: () => { window.__ADMIN = true; } }); await go(p, '#/admin/drafts', 900);
+    await p.setInputFiles('[data-pics] input', [ROOT + 'icons/apple-touch-icon.png', ROOT + 'icons/icon-512.png']); ok(await p.locator('[data-pics] img').count() === 2, '选好两张图'); if (S) { await p.setViewportSize({ width: 1100, height: 1500 }); await p.evaluate(() => scrollTo(0, 0)); await p.locator('.dr-card').screenshot({ path: S + '/5-草稿加图片.png' }); };
+    await p.click('[data-a=save]'); await p.waitForTimeout(900); ok((await p.evaluate(() => window.__DB.linli_post_drafts[0].image_urls)).length === 2, '图片存进草稿');
+    await p.locator('[data-pics] button').first().click(); await p.click('[data-a=save]'); await p.waitForTimeout(500); ok((await p.evaluate(() => window.__DB.linli_post_drafts[0].image_urls)).length === 1, '可以去掉一张');
+    await go(p, '#/admin/posts', 900); const r = p.locator('.adm-row[data-id="901"]'); await r.locator('[data-hide]').click(); await p.waitForTimeout(700); ok(/已下架/.test(await r.innerText()) && /重新发布/.test(await r.innerText()), '管理员下架'); if (S) await p.screenshot({ path: S + '/6-帖子管理.png' });
+    ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async 'YouTube 视频：贴网址就能播放，新闻仍然只有链接'() {
     const d = testDB(), Y = 'aqz-KE-bpKQ', b = d.linli_posts.find((x) => x.id === 902);
     d.linli_posts.push({ ...b, id: 950, title: '【测试】带视频', category: '动态', content: `前面的字\nhttps://youtu.be/${Y}?t=30\n后面的字`, created_at: new Date().toISOString() },

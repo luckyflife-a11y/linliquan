@@ -46,7 +46,7 @@ async function digest() {
   const load = async (area: string) => {
     if (cache.has(area)) return cache.get(area)!;
     const m = metroOf(area), week = new Date(+now - 7 * 864e5 - 36e5).toISOString();
-    const posts = must(await sb.from('linli_posts').select('id,user_id,title,content,topic,neighborhood,created_at,sold,group_id').in('neighborhood', m).gt('created_at', week).order('created_at', { ascending: false }).limit(300)) as any[];
+    const posts = must(await sb.from('linli_posts').select('id,user_id,title,content,topic,neighborhood,created_at,sold,group_id').is('hidden_at', null).in('neighborhood', m).gt('created_at', week).order('created_at', { ascending: false }).limit(300)) as any[];
     const events = must(await sb.from('linli_events').select('id,created_by,title,starts_at').in('neighborhood', m).gt('starts_at', now.toISOString()).lt('starts_at', new Date(+now + 14 * 864e5).toISOString()).order('starts_at').limit(10)) as any[];
     const v = { posts, events }; cache.set(area, v); return v;
   };

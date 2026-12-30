@@ -30,6 +30,24 @@ img.pic{width:100%;height:auto;border-radius:10px;margin:6px 0 10px;background:#
 .cta{display:block;text-align:center;background:#106348;color:#fff;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;margin:18px 0 6px}
 .sub{text-align:center;color:#4B5852;font-size:16px}.more{background:#fff;border:1px solid #e6e3d6;border-radius:14px;padding:14px 18px;margin-top:14px}
 .more h2{font-size:18px;margin:0 0 6px}.more ul{margin:0;padding-left:18px}.more li{margin:4px 0}footer{text-align:center;color:#56635C;font-size:16px;padding:22px 0 30px}
+.follow{display:flex;flex-wrap:wrap;gap:28px 72px;padding:30px 0;border-top:1px solid #d9ded3;color:#163f34;text-align:left}
+.follow h2{font:700 19px/1.4 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;margin:0 0 14px}
+.follow .fl-row{display:flex;flex-wrap:wrap;gap:12px}
+.follow .fl-i,.follow .fl-app,.follow .fl-soon{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 17px;border-radius:14px;font-size:17px;line-height:1.25;color:#163f34;font-weight:500;text-decoration:none;box-sizing:border-box}
+.follow .fl-i{background:#fff;border:1px solid #d9ded3;cursor:pointer;list-style:none}
+.follow .fl-i::-webkit-details-marker{display:none}.follow summary.fl-i::after{content:none!important}
+.follow svg{width:22px;height:22px;fill:currentColor;flex:none}
+.follow svg.fl-w{width:40px}.follow summary.fl-i{font-weight:500}
+.follow .fl-i:hover,.follow details[open] .fl-i{border-color:#106348;color:#106348}
+.follow details.fl-wx{padding:0;border:0;margin:0}.follow details[open] summary.fl-i{margin:0}
+.follow .fl-tip{margin:10px 0 0;padding:12px 15px;border-radius:12px;background:#e7f0ea;color:#163f34;font-size:17px;line-height:1.6;max-width:300px}
+.follow .fl-tip b{font:inherit;font-weight:700;margin:0}.follow .fl-tip img{display:block;margin:0 0 8px;border-radius:8px}
+.follow .fl-app{background:#12211b;color:#fff;font-weight:650;min-height:56px;padding:0 20px;font-size:19px}.follow .fl-app:hover{background:#106348;color:#fff}
+.follow .fl-app svg{width:27px;height:27px}.follow .fl-app small{display:block;font-size:14px;font-weight:400;color:#fff;margin:0}
+.follow .fl-soon{background:#eef1ea;color:#4B5852}
+.set-page .follow{margin-top:28px}
+.rightbar .follow{display:block;padding:18px 4px 0;margin-top:14px}.rightbar .follow>div+div{margin-top:18px}.rightbar .follow .fl-i{min-height:44px;padding:0 13px;font-size:16px}.rightbar .follow h2{font-size:17px;margin-bottom:10px}
+@media(max-width:760px){.follow{display:block;padding:24px 0}.follow>div+div{margin-top:24px}}.follow{margin-top:18px}
 </style>
 </head>
 <body>
@@ -47,6 +65,7 @@ img.pic{width:100%;height:auto;border-radius:10px;margin:6px 0 10px;background:#
 <div class="sub">邻里圈 · 北美华人的本地生活与邻里互助平台</div>
 </article>
 <section class="more"><h2>附近邻居还在聊</h2><ul><li><a href="/p/156/">士嘉堡 Lawrence Ave E 一处公寓，64 岁男子节礼日被发现身亡，警方定为今年第 40 宗凶杀案</a></li><li><a href="/p/117/">士嘉堡 Danforth 和 Eastwood 一带行人被车撞，东行 Danforth 一度封路</a></li><li><a href="/p/116/">士嘉堡 Bellamy Rd 一带步道上蒙面男子从背后捅人，21 岁嫌疑人被捕</a></li><li><a href="/p/88/">士嘉堡 Kingston Rd 三车相撞，一名司机涉嫌醉驾被扣</a></li><li><a href="/p/75/">多伦多动物园的小河马 Harvey 过 32 岁生日</a></li><li><a href="/p/70/">士嘉堡 Markham Rd 和 McNicoll Ave 路口三车相撞，一名男子情况危急</a></li></ul></section>
+<section class="follow" aria-label="关注和下载"><div><h2>关注我们</h2><div class="fl-row"><details class="fl-wx" name="fl-wx"><summary class="fl-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 5h11a2 2 0 0 1 2 2v2.6l4.2-2.7a.5.5 0 0 1 .8.4v9.4a.5.5 0 0 1-.8.4L17 14.4V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm4 3.8v6.4l5-3.2Z"/></svg><span>视频号</span></summary><p class="fl-tip">打开微信，搜索视频号「<b data-noconv>邻里圈</b>」就能关注</p></details></div></div><div><h2>手机 App</h2><div class="fl-row"><span class="fl-soon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>iPhone App 即将上线</span></div></div></section>
 </main>
 <footer><a href="/">fongbee.com</a> · <a href="/privacy.html">隐私政策</a></footer>
 </body>

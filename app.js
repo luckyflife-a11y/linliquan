@@ -14,6 +14,7 @@ import { drawInvite, drawNote } from './modules/invite.js?v=111';
 import { askPhone } from './modules/phone.js?v=114';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
+import { followHTML, FOLLOW_CSS } from './modules/follow.js?v=115';
 import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=113';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
 import { createClient } from './vendor/supabase-js-2.121.0.js';
@@ -413,7 +414,7 @@ async function renderRightbar() {
     `<div class="card side-card promo"><img src="${BIZ_PHOTO}" alt="一位店主在店里用平板电脑" loading="lazy">
       <div class="promo-in"><b>你有本地生意吗？</b><p>创建商家页面，让附近的邻居认识你、推荐你，带来新顾客。</p></div>
       <a class="side-link" href="#/biz/claim">创建商家页面${icon('right', 's')}</a></div>
-    <div class="footlinks">邻里圈 · <a href="#/rules">社区守则</a> · <a href="#/rules">隐私</a></div>`;
+    <div class="footlinks">邻里圈 · <a href="#/rules">社区守则</a> · <a href="#/rules">隐私</a></div>${followHTML({ inApp: isApp() })}`;
   if (hood) {
     const { count } = await sb.from('linli_profiles').select('id', { count: 'exact', head: true }).eq('neighborhood', hood);
     const s = $('#hoodSub'); if (s) s.textContent = T(`${count || 1} 位邻居`);
@@ -445,6 +446,7 @@ ${state.watchOn ? '<a class="hood-sos" href="#/watch"><span class="hs-long">邻�
 <a class="tp" href="#/t/公共服务"><i><svg viewBox="0 0 24 24"><path d="M12 2v2M5 11a7 7 0 0 1 14 0v3l2 4H3l2-4ZM10 21q2 2 4 0"/></svg></i><span>公共服务<small>留意社区通知</small></span></a>
 </section>
 ${state.watchOn ? `<section class="frame hood-watch" aria-labelledby="hwT"><div><h2 id="hwT">邻里守望</h2><p>遇到暴力、歧视、欺凌或诈骗？不用注册，马上找到美国和加拿大的官方求助渠道。紧急危险请直接拨打 <a href="tel:911">911</a>。</p></div><a class="hw-go" href="#/watch">进入邻里守望 →</a></section>` : ''}
+<div class="frame">${followHTML({ inApp: isApp() })}</div>
 <footer class="frame">${state.watchOn ? '<a href="#/watch">邻里守望</a>' : ''}<a href="#/events">附近活动</a><a href="#/business">商家中心</a><a href="#/rules">社区守则与隐私</a></footer>
 </div>`;
   $('#langBtn2').onclick = toggleLang;
@@ -1862,7 +1864,7 @@ function renderSettings() {
     <h2 class="sec-t">商家</h2><nav class="rows"><span id="stBiz"></span>${row(on ? '#/biz/claim' : '#/business', 'store', on ? '创建商家页面' : '商家中心')}</nav>
     ${state.isAdmin ? `<h2 class="sec-t">网站管理</h2><nav class="rows">${row('#/admin', 'shield', '管理后台')}</nav>` : ''}
     <h2 class="sec-t">关于</h2><nav class="rows">${state.watchOn ? row('#/watch', 'warn', '邻里守望 · 紧急帮助') : ''}${row('#/about', 'home', '关于邻里圈')}${row('#/rules', 'check', '社区守则')}${row('privacy.html', 'shield', '隐私政策')}${row('support.html', 'help', '帮助与联系')}<button id="stInv">${icon('share')}<span>邀请邻居</span></button></nav>
-    ${on ? `<nav class="rows"><button id="stOut" class="danger">${icon('logout')}<span>退出登录</span></button><button id="stOutAll">${icon('phone')}<span>退出所有设备<small>手机丢了，或在别人的电脑上登录过时用</small></span></button></nav><p class="p-meta set-mail">登录邮箱：${esc(state.session.user.email || '')}</p>` : '<button class="btn big" id="stIn">登录 / 注册</button>'}</div>`;
+    ${on ? `<nav class="rows"><button id="stOut" class="danger">${icon('logout')}<span>退出登录</span></button><button id="stOutAll">${icon('phone')}<span>退出所有设备<small>手机丢了，或在别人的电脑上登录过时用</small></span></button></nav><p class="p-meta set-mail">登录邮箱：${esc(state.session.user.email || '')}</p>` : '<button class="btn big" id="stIn">登录 / 注册</button>'}${followHTML({ inApp: isApp() })}</div>`;
   $('#stLang').onclick = toggleLang; $('#stInv').onclick = inviteNeighbor; $('#stCity').onclick = () => openCity(() => { lists.clear(); route(); });
   if (on) sb.rpc('linli_my_phone').then(({ data }) => { const e = $('#stPh'); if (e && data) e.outerHTML = T(`<div class="st-ph">${icon('phone')}<span>已验证手机<small>${data.last2 ? `号码最后两位是 ${esc(data.last2)}，` : ''}其他用户看不到号码</small></span></div>`); });
   if (on) { $('#stOut').onclick = () => logout(); $('#stOutAll').onclick = () => logout(true); myBusinesses().then((l) => { const e = $('#stBiz'); if (e) e.outerHTML = l.map((x) => row('#/ba/' + x.id, 'store', esc(x.name))).join(''); }); } else $('#stIn').onclick = () => askLogin('', null, '/');
@@ -3927,6 +3929,7 @@ else if (OAUTH_BACK || FLOW) {
 route();
 // 手机 App：标记一下（样式用），登录后开启推送通知
 if (isApp()) document.body.classList.add('is-app');
+{ const st = document.createElement('style'); st.textContent = FOLLOW_CSS; document.head.append(st); }
 const goHash = (h) => { location.hash = h; };
 initKeyboard();
 if (state.session && isApp()) initPush(sb, goHash);

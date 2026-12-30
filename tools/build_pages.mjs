@@ -7,10 +7,12 @@
 // 只用网站本来就公开的钥匙，只能读到任何人都能看到的帖子（审核小组里的帖子读不到）。
 import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { followHTML, FOLLOW_CSS } from '../modules/follow.js';
 
 const SITE = 'https://fongbee.com';
 const ROOT = new URL('..', import.meta.url).pathname;
 const OUT = ROOT + 'p/';
+const fl = followHTML();
 const DEFAULT_IMG = SITE + '/icons/icon-512.png';
 const cover = (k) => `${SITE}/icons/share/${k}.jpg`; // 没有照片时用的图
 
@@ -170,6 +172,7 @@ img.pic{width:100%;height:auto;border-radius:10px;margin:6px 0 10px;background:#
 .cta{display:block;text-align:center;background:#106348;color:#fff;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;margin:18px 0 6px}
 .sub{text-align:center;color:#4B5852;font-size:16px}.more{background:#fff;border:1px solid #e6e3d6;border-radius:14px;padding:14px 18px;margin-top:14px}
 .more h2{font-size:18px;margin:0 0 6px}.more ul{margin:0;padding-left:18px}.more li{margin:4px 0}footer{text-align:center;color:#56635C;font-size:16px;padding:22px 0 30px}
+${fl ? FOLLOW_CSS + '.follow{margin-top:18px}' : ''}
 </style>
 </head>
 <body>
@@ -184,6 +187,7 @@ ${body(p.content)}
 <div class="sub">邻里圈 · 北美华人的本地生活与邻里互助平台</div>
 </article>
 ${more ? `<section class="more"><h2>附近邻居还在聊</h2><ul>${more}</ul></section>` : ''}
+${fl}
 </main>
 <footer><a href="/">fongbee.com</a> · <a href="/privacy.html">隐私政策</a></footer>
 </body>

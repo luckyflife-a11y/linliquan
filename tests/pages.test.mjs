@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { execFileSync } from 'node:child_process';
 import { noContact, noteText } from '../modules/feed-logic.js';
 const R = new URL('..', import.meta.url).pathname, D = mkdtempSync(tmpdir() + '/pages-');
-for (const d of ['tools', 'modules']) mkdirSync(`${D}/${d}`); for (const f of ['tools/build_pages.mjs', 'modules/areas.js', 'modules/follow.js', 'config.js', 'package.json']) cpSync(R + f, `${D}/${f}`);
+for (const d of ['tools', 'modules']) mkdirSync(`${D}/${d}`); for (const f of ['tools/build_pages.mjs', 'modules/areas.js', 'modules/follow.js', 'modules/video.js', 'config.js', 'package.json']) cpSync(R + f, `${D}/${f}`);
 const at = '2027-01-15T23:00:00Z', P = { category: '二手', created_at: at, neighborhood: 'Guelph', image_urls: [], content: '九成新', topic: null, group_id: null };
 writeFileSync(D + '/f.json', JSON.stringify({
   posts: [{ ...P, id: 1, title: '冰箱', price: 1400, negotiable: true, image_urls: ['https://x.test/a_s.jpg'] }, { ...P, id: 2, title: '书', price: 0 }, { ...P, id: 3, title: '桌子', price: null }, { ...P, id: 4, title: '"><script>x</script>', category: '动态', price: null }, { ...P, id: 5, title: '组里的帖子', category: '动态', group_id: 9 }],

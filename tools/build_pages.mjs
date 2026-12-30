@@ -7,6 +7,7 @@
 // 只用网站本来就公开的钥匙，只能读到任何人都能看到的帖子（审核小组里的帖子读不到）。
 import { readFile, writeFile, mkdir, rm, readdir } from 'node:fs/promises';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { splitVideos, videosIn, videoHTML, videoThumb, VIDEO_CSS } from '../modules/video.js';
 import { followHTML, FOLLOW_CSS } from '../modules/follow.js';
 
 const SITE = 'https://fongbee.com';
@@ -58,7 +59,8 @@ const plain = (s) => String(s || '').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 // 正文：段落 + 链接（[文字](网址) 和直接写的网址都能点）
-function body(text) {
+const body = (text) => splitVideos(text).map((x) => (x.video ? videoHTML(x.video) : words(x.text))).join('\n');
+function words(text) {
   return String(text || '').split(/\n{2,}/).map((para) => {
     let out = ''; let last = 0;
     const re = /\[([^\]\n]{1,80})\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<>"'）)]+)/g;
@@ -132,7 +134,8 @@ function page(p, areas, recent) {
   const area = areas[p.neighborhood] || p.neighborhood || '';
   const desc = postDesc(p, area);
   const imgs = (p.image_urls || []).map(safeUrl).filter(Boolean);
-  const img = imgs[0] ? small(imgs[0]) : coverOf(p);
+  const clip1 = videosIn(p.content)[0]; // 没有照片但有视频：转发时用视频封面
+  const img = imgs[0] ? small(imgs[0]) : clip1 ? videoThumb(clip1) : coverOf(p);
   const who = p.linli_profiles?.nickname || '邻居';
   const comments = p.linli_comments?.[0]?.count || 0;
   const label = p.topic || p.category || '动态';
@@ -172,6 +175,7 @@ img.pic{width:100%;height:auto;border-radius:10px;margin:6px 0 10px;background:#
 .cta{display:block;text-align:center;background:#106348;color:#fff;text-decoration:none;font-weight:700;padding:13px;border-radius:12px;margin:18px 0 6px}
 .sub{text-align:center;color:#4B5852;font-size:16px}.more{background:#fff;border:1px solid #e6e3d6;border-radius:14px;padding:14px 18px;margin-top:14px}
 .more h2{font-size:18px;margin:0 0 6px}.more ul{margin:0;padding-left:18px}.more li{margin:4px 0}footer{text-align:center;color:#56635C;font-size:16px;padding:22px 0 30px}
+${clip1 ? VIDEO_CSS : ''}
 ${fl ? FOLLOW_CSS + '.follow{margin-top:18px}' : ''}
 </style>
 </head>

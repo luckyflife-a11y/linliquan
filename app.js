@@ -3,7 +3,7 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js?v=114';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=109';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=116';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=113';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=110';
@@ -14,6 +14,7 @@ import { drawInvite, drawNote } from './modules/invite.js?v=111';
 import { askPhone } from './modules/phone.js?v=114';
 import { ONLINE, isOnline, pickLink, linkHost } from './modules/online.js?v=106';
 import { showWatch, watchRightbar, watchSignedIn } from './features/watch/index.js';
+import { splitVideos, videosIn, withoutVideos, videoHTML, coverHTML, playerHTML } from './modules/video.js?v=116';
 import { followHTML, FOLLOW_CSS } from './modules/follow.js?v=115';
 import { isApp, canSavePic, canMic, shareLink, initPush, forgetPush, pushState, canNativeLogin, nativeOAuth, initKeyboard } from './modules/native.js?v=113';
 import { nav, currentPath, bindNav, trackNav, redirect, goBack, prevPath, bindOverlay, pushOverlay } from './modules/nav.js?v=89';
@@ -1047,12 +1048,20 @@ function mediaHTML(p, full) {
   // 并排的小图，左右滑动。太宽的照片裁窄一点，让下一张露出一部分
   return `<div class="strip-w"><div class="strip" tabindex="0" aria-label="${imgs.length} 张图片，左右滑动">${imgs.map((u, i) => `<button class="pic" data-zoom="${i}" aria-label="看第 ${i + 1} 张图" style="aspect-ratio:${clamp(imgRatio(u, 0.8), 0.72, 1.2).toFixed(3)}"><img src="${esc(thumb(u))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div><span class="strip-n" aria-hidden="true">1/${imgs.length}</span></div>`;
 }
+// 详情页的正文：贴了 YouTube 网址的地方直接放播放器
+const fullBody = (s) => splitVideos(s).map((x) => (x.video ? videoHTML(x.video) : `<p class="body">${linkify(x.text)}</p>`)).join('');
+// 列表里点封面：换成播放器；同时只放一个，前一个变回封面
+function playInList(box) {
+  const old = document.querySelector('.yt.playing'); if (old && old._cover) { old.classList.remove('playing'); old.replaceChildren(old._cover); }
+  box._cover = box.firstElementChild; box.classList.add('playing');
+  box.innerHTML = playerHTML({ id: box.dataset.yt, start: +box.dataset.start }, { autoplay: true });
+}
 function postCard(p, full) {
   if (!full && isBlocked(p.user_id)) return '';
   if (!full && isNews(p)) return newsRow(p);
   const prof = p.linli_profiles || {}, name = prof.nickname || '邻居';
   const word = isNews(p) ? p.topic : CAT_WORD[p.category] || '', topic = p.topic && p.topic !== word ? p.topic : '';
-  const showTitle = !titleRepeats(p.title, p.content), body = showTitle && p.content === p.title ? '' : p.content || '';
+  const showTitle = !titleRepeats(p.title, p.content), raw = showTitle && p.content === p.title ? '' : p.content || '', clips = full ? [] : videosIn(raw), body = clips.length ? withoutVideos(raw) : raw;
   const media = mediaHTML(p, full), trade = p.category === '二手', tc = full ? null : topComment(p);
   const H = full ? 'h1' : 'h3';
   return `<article class="post ${full ? 'full' : ''}" data-id="${p.id}">
@@ -1064,7 +1073,8 @@ function postCard(p, full) {
       ${showTitle ? `<${H} class="ptitle">${full ? esc(p.title) : `<a href="#/post/${p.id}">${esc(p.title)}</a>`}</${H}>` : ''}
       ${trade ? `<div class="p-price">${priceWord(p)}${nego(p) ? '<i class="nego">可议价</i>' : ''}${p.orig_price != null && p.price != null && +p.orig_price > +p.price ? `<s>${money(p.orig_price)}</s>` : ''}${p.sold ? `<em>${soldWord(p)}</em>` : ''}</div>` : ''}
       ${isNews(p) ? media : ''}
-      ${body ? `<div class="body-wrap"><p class="body ${full ? '' : 'clip'}">${linkify(body)}</p>${full ? '' : '<button class="seemore" hidden>展开</button>'}</div>` : ''}
+      ${body ? `<div class="body-wrap">${full ? fullBody(body) : `<p class="body clip">${linkify(body)}</p><button class="seemore" hidden>展开</button>`}</div>` : ''}
+      ${clips.length ? coverHTML(clips[0]) : ''}
       ${isNews(p) ? '' : media}
       ${actionBar(p)}
       ${tc ? `<a class="c-top" href="#/post/${p.id}"><b>${esc(tc.linli_profiles?.nickname || '邻居')}</b> ${esc(tc.text.slice(0, 90))}</a>` : ''}
@@ -1223,6 +1233,7 @@ function bindPosts(root, posts) {
     }
     const more = el.querySelector('.more'); if (more) more.onclick = () => openMenu(more, postMenu(p, el));
     el.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => openViewer(p.image_urls, +b.dataset.zoom));
+    el.querySelectorAll('.yt-b').forEach((b) => b.onclick = () => playInList(b.parentElement));
     const strip = el.querySelector('.strip');
     if (strip) strip.addEventListener('scroll', () => { const max = strip.scrollWidth - strip.clientWidth, n = p.image_urls.length; el.querySelector('.strip-n').textContent = `${max > 0 ? Math.round(clamp(strip.scrollLeft / max, 0, 1) * (n - 1)) + 1 : 1}/${n}`; }, { passive: true });
     if (!el.classList.contains('full')) el.addEventListener('click', (e) => { // 点空白处或正文 = 打开详情
@@ -1695,7 +1706,7 @@ async function renderCompose(type, edit) {
       <div id="cpOff" ${online ? 'hidden' : ''}><label class="cp-row">${icon('pin')}<span>地点</span><input id="cpLoc" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="例如：Exhibition Park 野餐区" value="${esc(d.loc === ONLINE ? '' : d.loc || '')}"></label><div class="pl" id="cpPlace"></div></div>
       <div id="cpNet" ${online ? '' : 'hidden'}><label class="cp-row">${icon('link')}<span>链接</span><input id="cpLink" maxlength="3000" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="贴上 Zoom 等会议链接" value="${esc(d.link || '')}"></label><p class="pl-tip">登录的邻居才能看到链接。还没有链接可以先空着，之后再补，或者<a href="https://meet.google.com/new" target="_blank" rel="noopener">用 Google Meet 新建一个会议</a>。</p></div>` : ''}
     <textarea class="cp-text" id="cpC" maxlength="${isEv ? 3000 : 5000}" aria-label="内容" placeholder="${t.ph}">${esc(d.content || '')}</textarea>
-    <div class="cp-pics" id="cpPics"></div>${isEv ? '<div class="cp-poster" id="cpPoster"></div>' : ''}
+    ${isEv ? '' : '<div class="cp-yt" id="cpYt" aria-live="polite"></div>'}<div class="cp-pics" id="cpPics"></div>${isEv ? '<div class="cp-poster" id="cpPoster"></div>' : ''}
     <div class="cp-rows">
       <button type="button" class="cp-row" id="cpArea" aria-expanded="false">${icon('pin')}<span>发到</span><b>${esc(areaName(area) || '选择城市')}</b>${icon('right', 's')}</button><div class="cp-area" id="cpAreaBox" ${area ? 'hidden' : ''}>${areaPicker('cpHood', area, home ? { lock: lockFor(home) } : {})}</div>
       ${trade ? `<label class="cp-row">${icon('sale')}<span>物品分类</span><select id="cpM">${opt(MARKET_CATS, d.mcat || '其他')}</select></label>` : ''}
@@ -1712,7 +1723,15 @@ async function renderCompose(type, edit) {
   const ready = () => { const x = read(); go.classList.toggle('dim', !(t.title ? x.title && (type !== 'shop' || x.content) : x.content)); };
   const save = () => { ready(); if (ctx) return; const x = read(); if (hasText(x)) localStorage.setItem('draft.' + type, JSON.stringify(x)); else localStorage.removeItem('draft.' + type); };
   const grow = (e) => { e.style.height = 'auto'; e.style.height = Math.max(e.scrollHeight, 120) + 'px'; };
-  $('#cpForm').addEventListener('input', () => { save(); grow($('#cpC')); }); $('#cpForm').addEventListener('change', save);
+  // 贴了 YouTube 网址：马上显示封面，让人知道发出去可以播放
+  let ytNow = null;
+  const showYt = () => {
+    const box = $('#cpYt'); if (!box) return;
+    const vs = videosIn(val('#cpC')), key = vs.map((x) => x.id).join(); if (key === ytNow) return; ytNow = key;
+    box.innerHTML = vs.length ? vs.map((x) => `<div class="cp-yt-i"><img src="https://i.ytimg.com/vi/${x.id}/mqdefault.jpg" alt=""><span>${icon('check', 's')}视频已加上，发布后可以直接播放</span></div>`).join('') : '<p>想放视频？把 YouTube 链接贴在上面的文字里就行。</p>';
+  };
+  showYt();
+  $('#cpForm').addEventListener('input', () => { save(); grow($('#cpC')); showYt(); }); $('#cpForm').addEventListener('change', save);
   if (!edit && (hasText(d) || files.length)) $('#cpDraft').hidden = false;
   $('#cpClr').onclick = () => { localStorage.removeItem('draft.' + type); files.length = 0; renderCompose(type); };
   $('#cpArea').onclick = () => { const b = $('#cpAreaBox'); b.hidden = !b.hidden; $('#cpArea').setAttribute('aria-expanded', !b.hidden); };

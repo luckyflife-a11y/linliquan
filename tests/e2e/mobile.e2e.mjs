@@ -13,6 +13,18 @@ const txt = (p, s) => p.locator(s).first().innerText({ timeout: 2000 }).catch(()
 const writes = (p) => p.evaluate(() => (window.__WRITES || []).map(([t, o, r]) => [t, o, r[0]]));
 const many = () => { const d = testDB(); for (let i = 0; i < 55; i++) d.linli_posts.push({ ...d.linli_posts.find((x) => x.id === 902), id: 2000 + i, title: `【测试】第 ${i} 条`, category: '动态', content: `（测试内容）${i}`, created_at: new Date(Date.now() - (60 + i) * 6e4).toISOString() }); return d; };
 const T = {
+  async 'YouTube 视频：贴网址就能播放，新闻仍然只有链接'() {
+    const d = testDB(), Y = 'aqz-KE-bpKQ', b = d.linli_posts.find((x) => x.id === 902);
+    d.linli_posts.push({ ...b, id: 950, title: '【测试】带视频', category: '动态', content: `前面的字\nhttps://youtu.be/${Y}?t=30\n后面的字`, created_at: new Date().toISOString() },
+      { ...b, id: 951, title: '【测试】新闻', topic: '本地新闻', category: '动态', content: `新闻正文。\n[CTV 新闻视频 ▶](https://www.youtube.com/watch?v=${Y})`, created_at: new Date().toISOString() });
+    const { page: p } = await open({ base, db: d, uid: U });
+    const c = p.locator('article.post[data-id="950"]'); ok(await c.locator('.yt-b').count() === 1 && !await c.locator('iframe').count(), '列表先放封面'); ok(!(await c.innerText()).includes('youtu'), '网址不显示');
+    await c.locator('.yt-b').click(); ok((await c.locator('iframe').getAttribute('src')).includes(`${Y}?playsinline=1&rel=0&start=30&autoplay=1`), '点封面就播放'); ok(await p.evaluate(() => location.hash) === '#/', '没有跳走');
+    await go(p, '#/post/950'); ok(await p.locator('.full .body').count() === 2 && await p.locator('.full .yt iframe').count() === 1, '详情页：文字、播放器、文字');
+    await go(p, '#/post/951'); ok(!await p.locator('.full iframe').count() && await p.locator('.full a.plink').count() === 1, '新闻还是链接');
+    await go(p, '#/new/post'); await p.fill('#cpC', `https://www.youtube.com/watch?v=${Y}`); ok(await p.locator('.cp-yt-i').count() === 1, '发帖时马上显示视频');
+    ok(!p.errors.length, '没有报错：' + p.errors);
+  },
   async '游客可以逛所有公开页面'() {
     const { page: p } = await open({ base, db: testDB() });
     ok(await p.locator('article.post').count() > 3, '首页有帖子'); ok(await p.locator('#tabbar a, #tabbar button').count() === 5, '底部 5 个入口');

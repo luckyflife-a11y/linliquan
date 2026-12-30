@@ -1,4 +1,5 @@
 // 信息流、评论、发帖用到的纯计算（不碰页面和数据库，方便测试）。
+import { withoutVideos } from './video.js?v=116';
 export const LOCAL_TOPICS = ['本地新闻', '安全提醒', '公共服务'];
 export const isNews = (p) => LOCAL_TOPICS.includes(p?.topic);
 const DAY = 864e5;
@@ -44,7 +45,8 @@ export function threadComments(list, nameOf = (c) => c.linli_profiles?.nickname 
 
 // 标题没填时，从正文第一句取一个（数据库要求帖子必须有标题）
 export function deriveTitle(content, max = 40) {
-  const line = String(content || '').trim().split('\n')[0].trim();
+  const text = withoutVideos(content).trim(); if (!text && content) return '分享一个视频'; // 只贴了视频网址，没写字
+  const line = text.split('\n')[0].trim();
   const m = line.match(/^.{4,}?[。！？!?；;]/), s = (m ? m[0].replace(/[。；;]$/, '') : line).trim();
   const ch = [...s];
   return ch.length > max ? ch.slice(0, max - 1).join('') + '…' : s;

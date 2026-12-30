@@ -712,3 +712,16 @@ body.wide{padding:0;width:auto}
 .pv-err{color:#b42318;margin:8px 0 0}.pv .btn.big{margin-top:16px}.pv-more{display:flex;justify-content:space-between;margin-top:14px}.pv-more .plain{min-height:44px}.pv-more .plain:disabled{color:var(--ink2)}
 .ph-ok{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:14px;font-weight:600;color:var(--brand);background:var(--brand-soft);padding:1px 7px;border-radius:6px;margin-left:6px;white-space:nowrap}.ph-ok .i{width:14px;height:14px}.pf-top .ph-ok{margin:6px 0 0}
 .set-page .rows .st-ph{display:flex;align-items:center;gap:14px;padding:13px 0;min-height:52px}.set-page .rows .st-ph>span{padding:0}.set-page .st-ph small{display:block;color:var(--ink2)}
+/* 帖子里的 YouTube 视频（和 modules/video.js 里的 VIDEO_CSS 一致，转发网页用那一份） */
+.yt{position:relative;aspect-ratio:16/9;width:100%;margin-top:10px;border-radius:var(--r-img);overflow:hidden;background:#17221d}
+.yt.tall{aspect-ratio:9/16;width:min(100%,300px)}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.yt-b{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
+.yt-b img{width:100%;height:100%;object-fit:cover;display:block}
+.yt-p{position:absolute;left:50%;top:50%;width:68px;height:68px;margin:-34px 0 0 -34px;border-radius:50%;background:#000a;display:grid;place-items:center}
+.yt-p svg{width:36px;height:36px;fill:#fff}.yt-b:hover .yt-p{background:var(--brand)}.yt-b:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.yt-w{margin:0 0 14px}.yt-out{display:inline-block;padding:8px 0;font-size:16px;color:var(--brand)}
+.body+.yt-w{margin-top:4px}
+.cp-yt p{margin:0 0 12px;font-size:16px;line-height:1.5;color:var(--ink2)}
+.cp-yt-i{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:16px;line-height:1.45;color:var(--ink2)}
+.cp-yt-i img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface);flex:none}.cp-yt-i .i{color:var(--brand);margin-right:4px}

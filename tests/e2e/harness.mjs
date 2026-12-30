@@ -38,6 +38,7 @@ export async function open({ base, width = 390, height = 844, db, uid = null, ha
   const ctx = await br.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, locale: 'zh-CN', ...(ua && { userAgent: ua }), timezoneId: 'America/Toronto' });
   const js = (b) => (r) => r.fulfill({ body: b, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await ctx.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<body style="margin:0;background:#000;color:#fff;font:20px sans-serif;display:grid;place-items:center;height:100vh">测试播放器' })); // 不连真的 YouTube
   await ctx.route('**/vendor/supabase-js-*', js(readFileSync(HERE + 'fake-supabase.mjs', 'utf8')));
   await ctx.addInitScript(([d, u, dl, st]) => { window.__DB = d; window.__UID = sessionStorage.getItem('__uid') || u; window.__DELAY = dl; for (const k in st) if (localStorage.getItem(k) === null) localStorage.setItem(k, st[k]); }, [db || realDB(), uid, delay ?? 20, store]);
   if (init) await ctx.addInitScript(init);

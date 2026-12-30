@@ -36,7 +36,7 @@ export const withoutVideos = (content) => { const p = splitVideos(content); retu
 export const videoThumb = (v) => `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
 export const videoPage = (v) => `https://www.youtube.com/${v.tall ? `shorts/${v.id}` : `watch?v=${v.id}${v.start ? `&amp;t=${v.start}s` : ''}`}`;
 // referrerpolicy 不能去掉：YouTube 看不到是哪个网站在播放，就会报“错误 153”
-export const playerHTML = (v, { autoplay = false } = {}) => `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&amp;rel=0${v.start ? `&amp;start=${v.start}` : ''}${autoplay ? '&amp;autoplay=1' : ''}" title="YouTube 视频" ${autoplay ? '' : 'loading="lazy" '}referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+export const playerHTML = (v, { autoplay = false } = {}) => `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?playsinline=1&amp;rel=0${v.start ? `&amp;start=${v.start}` : ''}${autoplay ? '&amp;autoplay=1' : ''}" title="YouTube 视频" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
 // 详情页和转发网页：直接放播放器，点一下就播放
 export const videoHTML = (v) => `<div class="yt-w"><div class="yt${v.tall ? ' tall' : ''}">${playerHTML(v)}</div><a class="yt-out" href="${videoPage(v)}" target="_blank" rel="noopener nofollow ugc">在 YouTube 打开 ›</a></div>`;
 // 列表里：先只放封面，点了才加载播放器，翻列表不会变慢

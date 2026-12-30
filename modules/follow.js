@@ -2,7 +2,7 @@
 // 规则：只填真的存在的账号。没填的不会显示；全部没填时，整块都不显示。
 // url = 点了直接打开；wx = 微信里没有网页链接，点开后告诉对方在微信里搜什么；qr = 二维码图片（可不填）。
 export const FOLLOW = [
-  { id: 'channels', name: '视频号', wx: '', qr: '' },
+  { id: 'channels', name: '视频号', wx: '邻里圈', qr: '' },
   { id: 'mp', name: '公众号', wx: '', qr: '' },
   { id: 'xhs', name: '小红书', url: '' },
   { id: 'x', name: 'X', url: '' },
@@ -10,7 +10,7 @@ export const FOLLOW = [
   { id: 'facebook', name: 'Facebook', url: '' },
 ];
 // iosSoon：还没上架时，只显示一行“即将上线”，不能点。上架后填 ios 链接，自动换成下载按钮。
-export const APPS = { ios: '', iosSoon: false, android: '' };
+export const APPS = { ios: '', iosSoon: true, android: '' };
 
 const P = {
   channels: 'M4 5h11a2 2 0 0 1 2 2v2.6l4.2-2.7a.5.5 0 0 1 .8.4v9.4a.5.5 0 0 1-.8.4L17 14.4V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm4 3.8v6.4l5-3.2Z',

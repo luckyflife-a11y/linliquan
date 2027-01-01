@@ -4,9 +4,9 @@ const DIR = new URL('../../vendor/vision/', import.meta.url).href, MAX = 1280;
 let tool = null;
 export function warmUp() { // 第一次用要下载约 3MB，选了照片页就先准备
   return tool ||= (async () => {
-    const { ImageSegmenter } = await import(DIR + 'vision_bundle.mjs');
+    const [{ ImageSegmenter }, model] = await Promise.all([import(DIR + 'vision_bundle.mjs'), import(DIR + 'selfie_segmenter.js')]);
     return ImageSegmenter.createFromOptions({ wasmLoaderPath: DIR + 'vision_wasm_internal.js', wasmBinaryPath: DIR + 'vision_wasm_internal.wasm' },
-      { baseOptions: { modelAssetPath: DIR + 'selfie_segmenter.tflite', delegate: 'CPU' }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false });
+      { baseOptions: { modelAssetBuffer: Uint8Array.from(atob(model.default), (c) => c.charCodeAt(0)), delegate: 'CPU' }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false });
   })().catch((e) => { tool = null; throw e; });
 }
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };

@@ -274,6 +274,7 @@ const ICONS = {
   mega: '<path d="M3 10v4h3l6 4V6L6 10z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
   car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3h-3v-1H6v1H3z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/>',
   bookmark: '<path d="M6 4h12a1 1 0 0 1 1 1v15.5l-7-4.7-7 4.7V5a1 1 0 0 1 1-1z"/>',
+  card: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 15.5s-4-2.3-4-5a2.1 2.1 0 0 1 4-1 2.1 2.1 0 0 1 4 1c0 2.7-4 5-4 5z"/>',
   gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7S10.5 3 8 3a2 2 0 0 0 0 4zM12 7s1.5-4 4-4a2 2 0 0 1 0 4z"/>',
   filter: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
@@ -325,6 +326,7 @@ function barOf(h) {
   if (newsPath(h) || TABS.some(([, p]) => p === h)) return 'root';
   if (/^\/(new|e\/new)(\/|$)|^\/(post|e)\/\d+\/edit$/.test(h) || h === '/search' || h.startsWith('/s/')) return 'none';
   if (h === '/events') return ['活动', null];
+  if (h === '/card') return ['做贺卡', '/'];
   if (h === '/messages' || h.startsWith('/notifications')) return ['消息', null];
   if (h === me) return ['我的', null];
   if (h === '/login') return ['登录', '/'];
@@ -339,7 +341,7 @@ function renderChrome() {
   b.classList.remove('bar-up');
   b.classList.toggle('is-chat', path.startsWith('/messages/'));
   b.classList.toggle('is-desk', /^\/(admin|ba)(\/|$)/.test(path)); // 管理类页面：保留内边距和分块
-  b.classList.toggle('no-tabs', /^\/(post|messages(?=\/)|new|e|search|s|g\/new|admin|ba|login|signup|forgot|reset)(\/|$)|^\/e\/\d+\/edit$/.test(path));
+  b.classList.toggle('no-tabs', /^\/(card|post|messages(?=\/)|new|e|search|s|g\/new|admin|ba|login|signup|forgot|reset)(\/|$)|^\/e\/\d+\/edit$/.test(path));
   $('#tbTitle').textContent = sub ? T(bar[0]) : '';
   $('#tbBack').onclick = () => goBack(sub ? bar[1] : '/');
   const va = viewArea();
@@ -1637,7 +1639,7 @@ const CAT_PUB = { 动态: 'life', 求助: 'help', 二手: 'sell', 商家推荐: 
 function openPublish() {
   if (state.publishing) return;
   sessionStorage.removeItem('postGroup'); sessionStorage.removeItem('recBiz');
-  const s = openSheet(`<h2>想发布什么？</h2><div class="pub-grid">${Object.entries(PUB).map(([k, t]) => `<a href="#/new/${k}">${icon(t.icon)}<b>${t.label}</b><small>${t.sub}</small></a>`).join('')}</div>`, { label: '选择发布类型', cls: 'sheet-pub' });
+  const s = openSheet(`<h2>想发布什么？</h2><div class="pub-grid">${Object.entries(PUB).map(([k, t]) => `<a href="#/new/${k}">${icon(t.icon)}<b>${t.label}</b><small>${t.sub}</small></a>`).join('')}<a href="#/card">${icon('card')}<b>做贺卡</b><small>放照片，送祝福</small></a></div>`, { label: '选择发布类型', cls: 'sheet-pub' });
   return s;
 }
 const composeFiles = {}; // 选好的图片只留在内存里，换类型或去登录再回来都还在
@@ -2817,6 +2819,19 @@ async function notePic(n) {
 const fileSrc = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); }); // 不用 blob 地址，微信里才能长按保存
 const canSendPic = async (f) => !inWeChat() && isPhone() && await canSavePic() && !!navigator.canShare && navigator.canShare({ files: [f] });
 const sendPic = (f) => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
+// ================= 做贺卡 =================
+async function renderCard() {
+  if (!document.getElementById('cardCss')) { const l = document.createElement('link'); l.id = 'cardCss'; l.rel = 'stylesheet'; l.href = 'modules/card/card.css?v=119'; document.head.append(l); }
+  $('#view').innerHTML = skeleton(1); const { mountCard } = await import('./modules/card/index.js?v=119'); if (currentPath() !== '/card') return;
+  const v = $('#view'), box = document.createElement('div'); box.className = 'card-page'; v.replaceChildren(box);
+  mountCard(box, { T, tw: state.lang === 'zh-TW', toast, save: cardPic });
+}
+async function cardPic(f) { // 做好的贺卡：手机上打开系统面板（微信、存图），电脑上下载
+  const src = await fileSrc(f), can = await canSendPic(f);
+  const s = openSheet(`<h2>贺卡做好了</h2><div class="iv-pic"><img src="${src}" alt="做好的贺卡"></div><div class="iv-foot">${can ? '<ol class="sh-steps"><li>点“发送或保存”，选微信，再选朋友或朋友圈</li><li>想存到手机里，就选“存储图像”</li></ol><button type="button" class="btn big" id="ivPic">发送或保存</button>'
+    : isPhone() ? `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张贺卡' : '按住贺卡不放，保存到手机，或直接发给朋友'}</li></ol>` : `<a class="btn big" id="ivPic" href="${src}" download="${f.name}">保存图片</a>`}</div>`, { label: '贺卡做好了', cls: 'sheet-share' });
+  convertTree(s.el); if (can) s.el.querySelector('#ivPic').onclick = () => sendPic(f);
+}
 async function inviteFile(e, link) {
   if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
   return drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);
@@ -3924,6 +3939,7 @@ function paint(h, keep) {
   if (h === '/c/二手') { sessionStorage.setItem('lastCat', '二手'); return renderMarket(); }
   if (h === '/c/商家推荐') { sessionStorage.setItem('lastCat', '商家推荐'); return renderFaves(); }
   if (h === '/events') return renderEvents();
+  if (h === '/card') return renderCard();
   if (h === '/e/new') return renderCompose('event');
   if (/^\/e\/\d+$/.test(h)) return renderEvent(+h.slice(3));
   { const m = h.match(/^\/(post|e)\/(\d+)\/edit$/); if (m) return renderEdit(m[1], +m[2]); }

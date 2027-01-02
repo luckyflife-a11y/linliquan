@@ -5,12 +5,16 @@ const now = Date.parse('2026-12-22T12:00:00Z'), ago = (h) => new Date(now - h * 
 const P = (id, h, topic = null, category = '动态') => ({ id, topic, category, created_at: ago(h) });
 const ids = (l) => l.map((p) => p.id);
 
-test('邻居内容排在新闻前面，一条都不丢', () => {
-  const out = ids(blendHome([P(1, 1, '本地新闻'), P(2, 50), P(3, 2, '公共服务'), P(4, 5)], { now }));
+test('邻居内容排在旧新闻前面，一条都不丢', () => {
+  const out = ids(blendHome([P(1, 7, '本地新闻'), P(2, 50), P(3, 8, '公共服务'), P(4, 5)], { now }));
   assert.deepEqual(out, [4, 2, 1, 3]);
 });
+test('6 小时内的新闻排在最上面，最新的第一', () => {
+  const out = ids(blendHome([P(1, 0.5), P(2, 3, '本地新闻'), P(3, 0.2, '安全提醒'), P(4, 7, '本地新闻')], { now }));
+  assert.deepEqual(out, [3, 2, 1, 4]);
+});
 test('每 3 条邻居内容穿插 1 条新闻', () => {
-  const l = [1, 2, 3, 4, 5, 6].map((i) => P(i, i)).concat([P(11, 1, '本地新闻'), P(12, 2, '本地新闻'), P(13, 3, '本地新闻')]);
+  const l = [1, 2, 3, 4, 5, 6].map((i) => P(i, i)).concat([P(11, 7, '本地新闻'), P(12, 8, '本地新闻'), P(13, 9, '本地新闻')]);
   assert.deepEqual(ids(blendHome(l, { now })), [1, 2, 3, 11, 4, 5, 6, 12, 13]);
 });
 test('超过 30 天的旧帖不会压住今天的新闻', () => assert.deepEqual(ids(blendHome([P(1, 24 * 40), P(2, 1, '本地新闻')], { now })), [2, 1]));

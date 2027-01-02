@@ -145,6 +145,23 @@ export const FESTIVALS = [
     ['第一个雪季', 'Our First White Christmas', '第一次在这里看雪过圣诞，真好。', '远方'],
     ['最好的礼物', 'You Are My Best Gift', '圣诞树下最好的礼物，是你。', '爱人'],
     ['谢谢大家', 'Happy Holidays, Team', '忙了一年，放下工作，好好休息！', '同事']] },
+  { k: 'hi', n: '每日问候', zh: 'kai', en: 'dancing', bg: [['hi1', '日出山谷', 'd'], ['hi2', '海上日出', 'd'], ['hi3', '满园花开', 'd'], ['hi4', '雨后彩虹', 'd'], ['hi5', '窗边早餐', 'd'], ['hi6', '竹林清晨', 'd'], ['hi7', '荷塘晨光', 'd'], ['hi8', '星空晚安', 'w'], ['hi9', '樱花枝头', 'r'], ['hi10', '向日葵田', 'd'], ['hi11', '满屏小美好', 'd'], ['hi12', '圆窗小景', 'g'], ['hi13', '热闹一堆', 'd'], ['hi14', '金边框', 'd', 0.06], ['hi15', '圆日海浪', 'g'], ['hi16', '夜色灯光', 'g'], ['hi17', '花瓣飘落', 'r'], ['hi18', '格子卡片', 'd', 0.06], ['hi19', '围一圈', 'g'], ['hi20', '放射光', 'w']], say: [
+    ['早上好', 'Good Morning', '新的一天，愿您身体好，心情好。', '早安'],
+    ['天天开心', 'Happy Every Day', '把烦恼留给昨天，把笑容留给今天。', '通用'],
+    ['周末愉快', 'Happy Weekend', '忙了一周，好好歇一歇，陪陪家人。', '周末'],
+    ['谢谢你', 'Thank You', '谢谢你的帮忙，我一直记在心里。', '感谢'],
+    ['晚安，好梦', 'Good Night', '放下手机，早点休息，明天又是好天气。', '晚安'],
+    ['早安，家人们', 'Good Morning, Family', '起床喝杯温水，吃顿热乎早餐。', '家人'],
+    ['平安健康', 'Peace and Good Health', '不求事事圆满，只愿人人平安。', '长辈'],
+    ['周一加油', 'Happy Monday', '新的一周，慢慢来，也能走得很远。', '朋友'],
+    ['辛苦了', 'You Did Great', '忙了一天，给自己一个大大的拥抱。', '朋友'],
+    ['天冷多穿点', 'Stay Warm', '出门戴好帽子手套，别着凉了。', '关心'],
+    ['多喝水，多走走', 'Take Good Care', '身体是自己的，记得好好照顾。', '长辈'],
+    ['想你了', 'Thinking of You', '好久没见，找个时间一起吃顿饭吧。', '朋友'],
+    ['邻居，早上好', 'Good Morning, Neighbor', '出门碰见笑一笑，一天都有好心情。', '邻居'],
+    ['下午好', 'Good Afternoon', '累了就喝杯茶，看看窗外。', '午后'],
+    ['祝您顺顺利利', 'Best of Luck to You', '愿您今天出门遇好人，办事都顺心。', '通用'],
+    ['今天也要加油', "You've Got This", '一步一步来，你比自己想的更厉害。', '鼓励']] },
   { k: 'bd', n: '生日', zh: 'kuai', en: 'pacifico', bg: [['bd1', '草莓蛋糕', 'w'], ['bd2', '彩色气球', 'r'], ['bd3', '金色气球', 'g'], ['bd4', '水彩蛋糕', 'r'], ['bd5', '剪纸气球', 'd'], ['bd6', '动物派对', 'r'], ['bd7', '纸杯蛋糕', 'd'], ['bd8', '国画仙鹤', 'r'], ['bd9', '金线寿桃', 'g'], ['bd10', '热气球', 'd'], ['bd11', '满屏蛋糕', 'd'], ['bd12', '圆窗小景', 'g'], ['bd13', '热闹一堆', 'd'], ['bd14', '金边框', 'd', 0.06], ['bd15', '圆日海浪', 'g'], ['bd16', '夜色灯光', 'g'], ['bd17', '气球彩纸', 'd'], ['bd18', '格子卡片', 'd', 0.06], ['bd19', '围一圈', 'g'], ['bd20', '放射光', 'w']], say: [
     ['生日快乐', 'Happy Birthday', '愿你眼里有光，心里有爱，年年有今日。', '朋友'],
     ['福寿安康', 'Happy Birthday', '祝您福如东海，寿比南山，笑口常开。', '长辈'],
@@ -161,6 +178,7 @@ export const FESTIVALS = [
 ];
 // ---------- 哪些节日现在显示 ----------
 // 提前 20 天出现，过完节的第二天还在，再过一天就收起来；春节留到元宵节。生日全年都有。
+export const DAILY = ['hi', 'bd']; // 不看日期，全年都显示
 const EARLY = 20, LATE = { cny: 14 };
 // 农历节日换算成公历，写成 月*100+日，从 2027 年排到 2040 年（查表得来；别用浏览器自带的农历，2027 年春节它会算错一天）
 const LUNAR = {
@@ -180,10 +198,10 @@ export function windowOf(k, now = new Date()) {
   for (const y of [today.getFullYear(), today.getFullYear() + 1]) for (const [m, d] of daysOf(k, y)) all.push({ day: new Date(y, m - 1, d), from: new Date(y, m - 1, d - EARLY), to: new Date(y, m - 1, d + (LATE[k] ?? 1)) });
   return all.find((w) => w.to >= today) || null;
 }
-// 现在该显示的节日，离得近的排前面，生日放最后
+// 现在该显示的节日，离得近的排前面，每日问候和生日全年都有，放最后
 export function openFestivals(now = new Date()) {
-  const list = FESTIVALS.filter((f) => f.k !== 'bd').map((f) => [f, windowOf(f.k, now)]).filter(([, w]) => w && w.from <= now).sort((a, b) => a[1].day - b[1].day).map(([f]) => f);
-  return [...list, FESTIVALS.find((f) => f.k === 'bd')];
+  const list = FESTIVALS.filter((f) => !DAILY.includes(f.k)).map((f) => [f, windowOf(f.k, now)]).filter(([, w]) => w && w.from <= now).sort((a, b) => a[1].day - b[1].day).map(([f]) => f);
+  return [...list, ...FESTIVALS.filter((f) => DAILY.includes(f.k))];
 }
 // 字体都来自 Google Fonts，可以免费商用。trad=繁体字齐全
 export const ZH_FONTS = [

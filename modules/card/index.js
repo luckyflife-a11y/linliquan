@@ -1,5 +1,5 @@
 // 做贺卡：选节日和背景，放自己的照片（自动抠人像），选祝福语和字体，存成图片
-import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=120';
+import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=125';
 import { drawCard, personBox, homeOf, W, H } from './draw.js?v=122';
 import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=120';
 import { quietFocus } from '../ui.js?v=113';
@@ -88,7 +88,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
 
   // ---------- 下面四栏 ----------
   const on = (x) => `class="${x ? 'on' : ''}" aria-pressed="${!!x}"`;
-  const md = (d) => `${d.getMonth() + 1}月${d.getDate()}日`, when = () => { const w = windowOf(s.k); return w ? `上线后，${fest().n}模板从 ${w.from.getFullYear()} 年 ${md(w.from)} 显示到 ${md(w.to)}，过后自动收起` : '生日模板全年都显示'; };
+  const md = (d) => `${d.getMonth() + 1}月${d.getDate()}日`, when = () => { const w = windowOf(s.k); return w ? `上线后，${fest().n}模板从 ${w.from.getFullYear()} 年 ${md(w.from)} 显示到 ${md(w.to)}，过后自动收起` : `${fest().n}全年都显示`; };
   const views = {
     bg: () => `<div class="cm-row" data-keep="fest">${fests.map((f) => `<button type="button" ${on(f.k === s.k)} data-fest="${f.k}">${T(f.n)}</button>`).join('')}</div>${all ? `<p class="cm-note">${when()}</p>` : ''}
       <h3>${T('推荐的背景')}</h3><div class="cm-bgs">${fest().bg.map(([, n], i) => `<button type="button" ${on(!s.back && i === s.bg)} data-bg="${i}"><i aria-hidden="true" style="background:url(${BG}${s.k}-all.webp?n=${fest().bg.length}) ${(i * 1.02 + 0.01) / (fest().bg.length * 1.02 - 1) * 100}% 0/${fest().bg.length * 102}% 100%"></i><span>${T(n)}</span></button>`).join('')}<button type="button" ${on(s.back)} data-pick="back"><i aria-hidden="true">＋</i><span>${T('用我的照片')}</span></button></div>`,
@@ -97,7 +97,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
       ${s.cut ? `<div class="cm-row wrap cm-face"><span>${T('美颜')}</span>${['不用', '自然', '明显'].map((n, i) => `<button type="button" ${on(i === s.face)} data-face="${i}">${T(n)}</button>`).join('')}</div>` : ''}
       <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡就能挪照片，两根手指能放大缩小。发送之前随时都能改。')}</p>
       <div class="cm-row wrap"><button type="button" data-pick="photo">${T('换一张照片')}</button><button type="button" data-drop>${T('不放照片')}</button></div>`,
-    say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
+    say: () => `<h3>${T(`推荐的${fest().n}${s.k === 'hi' ? '' : '祝福语'}`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
       <h3>${T('也可以自己写')}</h3><div class="cm-form" data-noconv>${[['title', '大字', 10], ['eng', '英文', 40]].map(([k, n, m]) => `<label>${T(n)}<input id="cm-${k}" data-in="${k}" enterkeyhint="done" maxlength="${m}" value="${esc(s[k])}"></label>`).join('')}<label>${T('祝福语')}<textarea id="cm-words" data-in="words" maxlength="70" rows="3">${esc(s.words)}</textarea></label><label>${T('落款')}<input id="cm-from" data-in="from" enterkeyhint="done" maxlength="16" value="${esc(s.from)}" placeholder="${T('例如：小王一家')}"></label></div>`,
     font: () => `<h3>${T('中文字体')}</h3><div class="cm-fonts" data-keep="zh">${fontSet.map((f) => `<button type="button" ${on(f.k === pick(fontSet, s.zh).k)} data-zh="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">${T('祝福')}</b><span>${T(f.n)}</span></button>`).join('')}</div>
       <h3>${T('英文字体')}</h3><div class="cm-fonts en">${EN_FONTS.map((f) => `<button type="button" ${on(f.k === s.en)} data-en="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">Best Wishes</b></button>`).join('')}</div>

@@ -2,6 +2,7 @@
 import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=120';
 import { drawCard, personBox, homeOf, W, H } from './draw.js?v=122';
 import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=120';
+import { quietFocus } from '../ui.js?v=113';
 import { retouch } from './retouch.js?v=120';
 const BG = new URL('./bg/', import.meta.url).href, KEY = 'card';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -25,7 +26,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   function setSay(i) { const [a, b, c] = fest().say[i]; Object.assign(s, { say: i, title: T(a), eng: b, words: T(c) }); }
   if (!fests.some((f) => f.k === s.k)) setFest((fests.find((f) => f.k === start) || fests[0]).k);
 
-  root.innerHTML = `<div class="cardmk" data-noconv><div class="cm-stage"><canvas class="cm-cv" width="${W}" height="${H}" role="img"></canvas><p class="cm-busy" role="status" hidden></p></div>
+  root.innerHTML = `<div class="cardmk" data-noconv><div class="cm-stage"><canvas class="cm-cv" width="${W}" height="${H}" role="img"></canvas><button type="button" class="cm-done" data-done>${T('写好了')}</button><p class="cm-busy" role="status" hidden></p></div>
     <div class="cm-side"><div class="cm-tabs" role="tablist" aria-label="${T('做贺卡的步骤')}">${[['bg', '节日背景'], ['pic', '照片'], ['say', '祝福语'], ['font', '字体']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}">${T(n)}</button>`).join('')}</div>
     <div class="cm-panel" role="tabpanel"></div><div class="cm-foot"><button type="button" class="btn big" data-save>${T('做好了，去发送')}</button></div></div>
     <input type="file" accept="image/*" hidden data-file="photo"><input type="file" accept="image/*" hidden data-file="back"></div>`;
@@ -87,7 +88,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
       <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡上的照片，可以挪位置。')}</p>
       <div class="cm-row wrap"><button type="button" data-pick="photo">${T('换一张照片')}</button><button type="button" data-drop>${T('不放照片')}</button></div>`,
     say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
-      <h3>${T('也可以自己写')}</h3><div class="cm-form" data-noconv>${[['title', '大字', 10], ['eng', '英文', 40]].map(([k, n, m]) => `<label>${T(n)}<input id="cm-${k}" data-in="${k}" maxlength="${m}" value="${esc(s[k])}"></label>`).join('')}<label>${T('祝福语')}<textarea id="cm-words" data-in="words" maxlength="70" rows="3">${esc(s.words)}</textarea></label><label>${T('落款')}<input id="cm-from" data-in="from" maxlength="16" value="${esc(s.from)}" placeholder="${T('例如：小王一家')}"></label></div>`,
+      <h3>${T('也可以自己写')}</h3><div class="cm-form" data-noconv>${[['title', '大字', 10], ['eng', '英文', 40]].map(([k, n, m]) => `<label>${T(n)}<input id="cm-${k}" data-in="${k}" enterkeyhint="done" maxlength="${m}" value="${esc(s[k])}"></label>`).join('')}<label>${T('祝福语')}<textarea id="cm-words" data-in="words" maxlength="70" rows="3">${esc(s.words)}</textarea></label><label>${T('落款')}<input id="cm-from" data-in="from" enterkeyhint="done" maxlength="16" value="${esc(s.from)}" placeholder="${T('例如：小王一家')}"></label></div>`,
     font: () => `<h3>${T('中文字体')}</h3><div class="cm-fonts" data-keep="zh">${fontSet.map((f) => `<button type="button" ${on(f.k === pick(fontSet, s.zh).k)} data-zh="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">${T('祝福')}</b><span>${T(f.n)}</span></button>`).join('')}</div>
       <h3>${T('英文字体')}</h3><div class="cm-fonts en">${EN_FONTS.map((f) => `<button type="button" ${on(f.k === s.en)} data-en="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">Best Wishes</b></button>`).join('')}</div>
       <h3>${T('排列')}</h3><div class="cm-row wrap"><button type="button" ${on(!s.upright)} data-up="0">${T('横排')}</button><button type="button" ${on(s.upright)} data-up="1">${T('竖排')}</button></div>
@@ -98,6 +99,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     root.querySelectorAll('[data-tab]').forEach((b) => { b.setAttribute('aria-selected', b.dataset.tab === k); b.classList.toggle('on', b.dataset.tab === k); });
     panel.innerHTML = views[k]();
     const r = panel.querySelector('[data-keep]'), sel = r?.querySelector('.on'); if (r) r.scrollLeft = left ?? (sel ? sel.offsetLeft - r.clientWidth / 2 + sel.offsetWidth / 2 : 0);
+    if (k === 'say') panel.querySelectorAll('[data-in]').forEach(quietFocus);
     if (k === 'font') for (const f of [...fontSet, ...EN_FONTS]) useFont(f.f, f.w);
     if (k === 'pic') warmUp().catch(() => {});
   }
@@ -105,6 +107,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     const b = e.target.closest('button'); if (!b || !root.contains(b)) return; const d = b.dataset;
     if (d.tab) { tab(d.tab); if (panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ block: 'nearest' }); return; }
     if (d.pick) return $(`[data-file=${d.pick}]`).click();
+    if ('done' in d) return document.activeElement?.blur();
     if ('save' in d) return finish(b);
     if (d.fest) setFest(d.fest); else if (d.bg) setBg(+d.bg); else if (d.say) setSay(+d.say);
     else if (d.zh) s.zh = d.zh; else if (d.en) s.en = d.en; else if (d.ink) s.ink = d.ink;
@@ -113,6 +116,12 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     else if ('drop' in d) { s.raw = s.photo = s.body = null; } else return;
     const key = Object.keys(d)[0]; change(); tab(s.tab, true); root.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true });
   });
+  // 手机上打字：键盘会占掉半个屏幕，所以贺卡先收成上半截（文字都在那里），正在写的框紧贴在它下面
+  const mk = $('.cardmk'), phone = () => matchMedia('(pointer: coarse)').matches && mk.clientWidth < 800, field = () => { const a = document.activeElement; return a?.dataset?.in && panel.contains(a) ? a : null; };
+  const settle = () => { const f = field(); if (!f || !mk.classList.contains('typing')) return; const d = f.closest('label').getBoundingClientRect().top - $('.cm-stage').getBoundingClientRect().bottom - 6; if (Math.abs(d) > 4) window.scrollBy(0, d); };
+  root.addEventListener('focusin', () => { if (!field() || !phone()) return; mk.classList.add('typing'); settle(); for (const t of [120, 350, 700]) setTimeout(settle, t); });
+  root.addEventListener('focusout', () => setTimeout(() => { if (field() || !mk.classList.contains('typing')) return; const l = panel.querySelector('.cm-form'), was = l?.getBoundingClientRect().top; mk.classList.remove('typing'); if (l) window.scrollBy(0, l.getBoundingClientRect().top - Math.max(was, $('.cm-stage').getBoundingClientRect().bottom + 6)); }, 200));
+  root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('input[data-in]')) { e.preventDefault(); e.target.blur(); } });
   root.addEventListener('input', (e) => {
     const d = e.target.dataset; if (d.size !== undefined) return s.body && resize(+e.target.value);
     if (!d.in) return; s[d.in] = e.target.value; if (d.in !== 'from') { s.say = -1; panel.querySelectorAll('[data-say]').forEach((b) => { b.className = ''; b.setAttribute('aria-pressed', 'false'); }); }

@@ -39,3 +39,11 @@
 @container (min-width:800px){.cm-stage,.cm-side{display:block}.cm-stage{float:left;width:46%;padding:14px 0}.cm-cv{height:auto;width:min(100%,58vh)}.cm-side{margin-left:49%;padding-top:10px}}
 .card-page{--cm-top:calc(var(--bar-h,56px) + var(--safe-t,0px));--cm-safe:var(--safe-b,0px)}
 .card-page .cm-stage::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--cm-top);background:inherit;pointer-events:none}/* 往下翻时顶栏会收起，别让小图从贺卡上面露出来 */
+/* 手机上打字的时候 */
+.cm-done{display:none}
+.typing .cm-stage{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 12px}
+.typing .cm-cv{margin:0;height:auto;width:min(68cqw,300px);aspect-ratio:3/2;object-fit:cover;object-position:top}
+.typing .cm-done{display:block;flex:none;border:0;border-radius:999px;background:var(--cm-g);color:#fff;font:inherit;font-size:17px;font-weight:600;min-height:48px;padding:0 14px}
+.typing .cm-foot{position:static}.typing{padding-bottom:70vh}
+.typing textarea{height:84px}
+@media (max-height:700px){.typing .cm-cv{width:min(54cqw,300px)}}

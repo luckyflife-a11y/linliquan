@@ -7,16 +7,20 @@ const at = (p) => new Date(p.created_at).getTime();
 
 // 首页“推荐”：邻居自己发的内容排在新闻前面，每 3 条邻居内容穿插 1 条新闻。
 // 超过 30 天的旧内容不再优先，和剩下的新闻一起按时间排。
+// 刚发的新闻（6 小时内）排在最上面，最新的在第一条，之后再按上面的规则排。
+const BREAKING = 6 * 36e5;
 export function blendHome(posts, { now = Date.now(), topics = [], topicCat = {} } = {}) {
   const liked = (p) => topics.includes(p.topic) || topics.some((t) => topicCat[t] === p.category);
   const weight = (p) => at(p) + (liked(p) ? DAY : 0);
   const byTime = (a, b) => at(b) - at(a);
+  const top = posts.filter((p) => isNews(p) && now - at(p) <= BREAKING).sort(byTime);
+  posts = posts.filter((p) => !top.includes(p));
   const fresh = posts.filter((p) => !isNews(p) && now - at(p) <= 30 * DAY).sort((a, b) => weight(b) - weight(a));
   const rest = posts.filter((p) => !fresh.includes(p)).sort(byTime);
   const news = rest.filter((p) => isNews(p) && now - at(p) <= 7 * DAY);
   const out = [];
   fresh.forEach((p, i) => { out.push(p); if (i % 3 === 2 && news.length) out.push(news.shift()); });
-  return out.concat(rest.filter((p) => !out.includes(p)));
+  return top.concat(out, rest.filter((p) => !out.includes(p)));
 }
 
 // 热门：回应 1 分、评论 2 分，同分看时间

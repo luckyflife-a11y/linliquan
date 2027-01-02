@@ -1,6 +1,6 @@
 // 信息流、评论、发帖用到的纯计算（不碰页面和数据库，方便测试）。
 import { withoutVideos } from './video.js?v=116';
-export const LOCAL_TOPICS = ['本地新闻', '安全提醒', '公共服务'];
+export const LOCAL_TOPICS = ['本地新闻', '安全提醒', '公共服务', '全国新闻', '国际新闻'];
 export const isNews = (p) => LOCAL_TOPICS.includes(p?.topic);
 const DAY = 864e5;
 const at = (p) => new Date(p.created_at).getTime();

@@ -3,7 +3,7 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js?v=114';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=127';
+import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=128';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=113';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=110';
@@ -3541,7 +3541,7 @@ async function renderDrafts(body, st = sessionStorage.getItem('drSt') || 'draft'
   if (error) { body.innerHTML = `<div class="card empty">${esc(zhError(error))}</div>`; return; }
   const authors = [['', '我自己（' + (state.profile?.nickname || '管理员') + '）']].concat((bots || []).map((b) => [b.profile_id, b.label]));
   const tabs = [['draft', '待发布'], ['published', '已发布'], ['discarded', '已放弃']];
-  const topicOpts = (cur) => ['<option value="">（不选话题）</option>'].concat(TOPICS.concat(['安全提醒', '本地新闻', '公共服务']).filter((v, i, a) => a.indexOf(v) === i).map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`)).join('');
+  const topicOpts = (cur) => ['<option value="">（不选话题）</option>'].concat(TOPICS.concat(LOCAL_TOPICS).filter((v, i, a) => a.indexOf(v) === i).map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`)).join('');
   const card = (d) => {
     const ro = d.status !== 'draft';
     return `<div class="card adm-card dr-card" data-id="${d.id}">

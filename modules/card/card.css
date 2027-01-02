@@ -45,5 +45,5 @@
 .typing .cm-cv{margin:0;height:auto;width:min(68cqw,300px);aspect-ratio:3/2;object-fit:cover;object-position:top}
 .typing .cm-done{display:block;flex:none;border:0;border-radius:999px;background:var(--cm-g);color:#fff;font:inherit;font-size:17px;font-weight:600;min-height:48px;padding:0 14px}
 .typing .cm-foot{position:static}.typing{padding-bottom:70vh}
-.typing textarea{height:84px}
+.typing .cm-form textarea{height:84px;min-height:0}
 @media (max-height:700px){.typing .cm-cv{width:min(54cqw,300px)}}

@@ -1,5 +1,5 @@
 // 邻里圈 及时新闻小程序：每 10 分钟由数据库定时任务调用一次（不用 Claude，不花额度）。
-// 看几家可靠媒体的头条标题；同一件新的大事被两家以上媒体报道时，叫醒 Claude 的「及时新闻」自动任务去核实、写稿、发布。
+// 看几家可靠媒体的头条标题；多家报道的大事有新标题（含后续进展），或加拿大媒体头条有新消息时，叫醒 Claude 的「及时新闻」自动任务去核实、写稿、发布。
 // 钥匙：表 linli_news_cfg 的 watch_key（调用本程序要带 x-watch-key）；ROUTINE_FIRE_URL + ROUTINE_TOKEN（叫醒 Claude 用，没有就只记录不叫醒）。
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -51,18 +51,31 @@ Deno.serve(async (req) => {
     c.push(h);
   }
   const big = clusters.filter((c) => new Set(c.map((h) => h.out)).size >= 2);
-  // 没见过的：这件事里的标题都没记录过
-  const keys = big.flatMap((c) => c.map((h) => h.t.toLowerCase()));
+  // 2027-01-02 joel 要求放开：
+  // ① 多家媒体都在报的大事：只要出现没见过的新标题（包括后续进展）就算；
+  // ② 加拿大媒体头条（CBC / Global / CTV 前 8 条）：一家报道就算；体育娱乐不算。
+  const SKIP = /\b(nhl|nba|nfl|mlb|mls|raptors|leafs|oilers|canucks|canadiens|blue jays|world juniors?|hockey|basketball|soccer|football|baseball|tennis|golf|olympic|playoff|celebrity|actor|actress|singer|album|movie|film|oscars?|grammys?|netflix|recipe|horoscope)\b/i;
+  const CA = new Set(["CBC", "CBC Canada", "Global News", "CTV"]);
+  const caTop = all.filter((f) => CA.has(f.name)).flatMap((f) => f.items.slice(0, 8).map((i) => ({ src: f.name, out: OUTLET(f.name), ...i, w: words(i.t) })));
+  const cand = [...big.flat(), ...caTop].filter((h) => !SKIP.test(h.t));
+  const keys = [...new Set(cand.map((h) => h.t.toLowerCase()))];
   const { data: seen } = keys.length ? await sb.from("linli_news_watch").select("title").in("title", keys) : { data: [] };
   const seenSet = new Set((seen || []).map((s: { title: string }) => s.title));
-  const fresh = big.filter((c) => !c.some((h) => seenSet.has(h.t.toLowerCase())));
+  const freshHeads = cand.filter((h, i, a) => !seenSet.has(h.t.toLowerCase()) && a.findIndex((x) => x.t === h.t) === i);
+  // 把新标题按事件分组：同一个多家报道的事件放一起，并附上这件事别家的标题作参考
+  const fresh: (typeof heads)[] = [];
+  for (const h of freshHeads) {
+    const cl = big.find((c) => c.includes(h));
+    const g = fresh.find((f) => cl && f.some((x) => cl.includes(x)));
+    if (g) g.push(h); else fresh.push(cl ? [h, ...cl.filter((x) => x !== h && !freshHeads.includes(x)).slice(0, 2)] : [h]);
+  }
   const report = { feeds: all.map((f) => `${f.name}:${f.ok ? f.items.length : "失败"}`), big: big.length, fresh: fresh.map((c) => c.map((h) => `[${h.src}] ${h.t}`)) };
   if (dry) return Response.json(report);
 
-  // 先把这次看到的所有大事标题记下来（以后不再算新的）
-  const rows = big.flatMap((c) => c.map((h) => ({ title: h.t.toLowerCase(), src: h.src, link: h.l })));
+  // 把这次看到的候选标题都记下来（以后不再算新的）
+  const rows = cand.filter((h, i, a) => a.findIndex((x) => x.t === h.t) === i).map((h) => ({ title: h.t.toLowerCase(), src: h.src, link: h.l }));
   if (rows.length) await sb.from("linli_news_watch").upsert(rows, { onConflict: "title", ignoreDuplicates: true });
-  if (!fresh.length) return Response.json({ ...report, fired: false, why: "没有新的大事" });
+  if (!fresh.length || new URL(req.url).searchParams.has("seed")) return Response.json({ ...report, fired: false, why: fresh.length ? "只记录（seed）" : "没有新的大事" });
 
   // 限制：两次叫醒至少隔 30 分钟，一天最多 12 次；没叫醒的留到下一次一起
   const now = new Date(), dayAgo = new Date(now.getTime() - 86400000).toISOString();
@@ -76,10 +89,10 @@ Deno.serve(async (req) => {
   if (why) {
     if (!url || !token) return Response.json({ ...report, fired: false, why }); // 还没设钥匙：只记录
     // 这次没叫醒：把新的大事标题从记录里去掉，下次还能算新的
-    await sb.from("linli_news_watch").delete().in("title", fresh.flatMap((c) => c.map((h) => h.t.toLowerCase())));
+    await sb.from("linli_news_watch").delete().in("title", freshHeads.map((h) => h.t.toLowerCase()));
     return Response.json({ ...report, fired: false, why });
   }
-  const text = fresh.slice(0, 8).map((c, i) => `${i + 1}. ` + c.slice(0, 4).map((h) => `[${h.src}] ${h.t} ${h.l}`).join(" | ")).join("\n");
+  const text = fresh.slice(0, 10).map((c, i) => `${i + 1}. ` + c.slice(0, 3).map((h) => `[${h.src}] ${h.t} ${h.l}`).join(" | ")).join("\n");
   const r = await fetch(url!, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "anthropic-beta": "experimental-cc-routine-2026-04-01", "anthropic-version": "2023-06-01", "content-type": "application/json" },

@@ -1,6 +1,6 @@
 // 做贺卡：选节日和背景，放自己的照片（自动抠人像），选祝福语和字体，存成图片
 import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=120';
-import { drawCard, personBox, homeOf, W, H } from './draw.js?v=120';
+import { drawCard, personBox, homeOf, W, H } from './draw.js?v=122';
 import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=120';
 import { retouch } from './retouch.js?v=120';
 const BG = new URL('./bg/', import.meta.url).href, KEY = 'card';

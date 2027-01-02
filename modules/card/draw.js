@@ -25,7 +25,11 @@ export function drawCard(cv, c) {
   }
   g.fillStyle = color; g.textBaseline = 'alphabetic'; g.save();
   (c.upright ? vertical : across)(g, c, tone); g.restore();
-  if (c.brand) { g.font = `500 26px ${BACK}`; g.textAlign = 'right'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 8; g.fillText(c.brand, W - 34, H - 30); g.shadowBlur = 0; g.textAlign = 'left'; }
+  if (c.brand) { // 右下角的网站名：绿底白字，深浅背景上都看得清，微信里看小图也认得出
+    g.font = `700 42px ${BACK}`; g.textAlign = 'left'; g.shadowColor = 'transparent'; g.shadowBlur = 0; const w = g.measureText(c.brand).width + 52, h = 72, x = W - w - 26, y = H - h - 26;
+    g.fillStyle = 'rgba(23,99,75,.92)'; g.beginPath(); g.moveTo(x + h / 2, y); g.arcTo(x + w, y, x + w, y + h, h / 2); g.arcTo(x + w, y + h, x, y + h, h / 2); g.arcTo(x, y + h, x, y, h / 2); g.arcTo(x, y, x + w, y, h / 2); g.fill();
+    g.fillStyle = '#fff'; g.fillText(c.brand, x + 26, y + 51);
+  }
 }
 const shrink = (g, text, f, size, min, wide) => { for (let s = size; s > min; s -= 4) { g.font = fontOf(f, s); if (g.measureText(text).width <= wide) return s; } return min; };
 // 一行放不下时，先在标点的地方换行，免得最后一行只剩两个字

@@ -38,3 +38,4 @@
 @media (min-width:761px){.cm-cv{height:min(58vh,133cqw)}}
 @container (min-width:800px){.cm-stage,.cm-side{display:block}.cm-stage{float:left;width:46%;padding:14px 0}.cm-cv{height:auto;width:min(100%,58vh)}.cm-side{margin-left:49%;padding-top:10px}}
 .card-page{--cm-top:calc(var(--bar-h,56px) + var(--safe-t,0px));--cm-safe:var(--safe-b,0px)}
+.card-page .cm-stage::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--cm-top);background:inherit;pointer-events:none}/* 往下翻时顶栏会收起，别让小图从贺卡上面露出来 */

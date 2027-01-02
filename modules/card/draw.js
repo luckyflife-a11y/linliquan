@@ -40,7 +40,7 @@ function across(g, c, tone) { // 横排：都在上面居中
   const wide = W - PAD * 2; let y = 70; g.textAlign = 'center';
   if (c.title) { const s = shrink(g, c.title, c.zh, 190, 72, wide); g.font = fontOf(c.zh, s); glow(g, tone, true, 18); y += s * 0.95; g.fillText(c.title, W / 2, y); y += s * 0.16; }
   if (c.en) { const s = shrink(g, c.en, c.enf, 84 * c.enf.s, 34, wide); g.font = fontOf(c.enf, s); glow(g, tone, true, 12); y += s * 1.02; g.fillText(c.en, W / 2, y); y += s * 0.42; }
-  const f = { ...c.zh, w: Math.min(c.zh.w, 700) };
+  const f = c.small;
   glow(g, tone, true, 10);
   if (c.words) { let s = 54, lines; for (; s >= 38; s -= 4) { g.font = fontOf(f, s); lines = c.words.split('\n').flatMap((t) => breakUp(t, (q) => g.measureText(q.trim()).width <= wide)); if (lines.length <= 3) break; } s = Math.max(s, 38); g.font = fontOf(f, s); y += 14; for (const l of lines.slice(0, 5)) { y += s * 1.34; write(g, l, W / 2, y); } }
   if (c.from) { const s = shrink(g, '—— ' + c.from, f, 46, 30, wide); g.font = fontOf(f, s); y += s * 1.6; g.textAlign = 'right'; write(g, '—— ' + c.from, W - PAD - 20, y); }
@@ -59,7 +59,7 @@ function column(g, text, x, top, s, gap) {
 function vertical(g, c, tone) {
   const n = [...(c.title || '')].length, s = Math.min(176, 860 / Math.max(1, n)); let x = W - PAD - 88;
   if (c.title) { g.font = fontOf(c.zh, s); glow(g, tone, true, 18); column(g, c.title, x, 84, s, 1.1); x -= s / 2 + 66; }
-  const f = { ...c.zh, w: Math.min(c.zh.w, 700) }, z = 50; glow(g, tone, true, 10); g.font = fontOf(f, z);
+  const f = c.small, z = 50; glow(g, tone, true, 10); g.font = fontOf(f, z);
   const cols = []; for (const line of (c.words || '').split('\n')) { let cur = ''; for (const p of line.match(/[^，。！？；,.!?;]+[，。！？；,.!?;]*/g) || []) { if (cur && (cur + p).length > 11) { cols.push(cur); cur = ''; } cur += p; while (cur.length > 13) { cols.push(cur.slice(0, 12)); cur = cur.slice(12); } } if (cur) cols.push(cur); }
   for (const l of cols.slice(0, 5)) { column(g, l, x, 96, z, 1.12); x -= z * 1.55; }
   if (c.from) column(g, c.from, x, 260, z, 1.12);

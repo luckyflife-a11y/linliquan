@@ -1,5 +1,5 @@
 // 做贺卡：选节日和背景，放自己的照片（自动抠人像），选祝福语和字体，存成图片
-import { FESTIVALS, nextFestival, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=119';
+import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=119';
 import { drawCard, personBox, homeOf, W, H } from './draw.js?v=119';
 import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=119';
 const BG = new URL('./bg/', import.meta.url).href, KEY = 'card';
@@ -12,8 +12,9 @@ function useFont(name, w) { // 用到哪个字体才下载哪个
 }
 let kept = null; // 照片只留在内存里，离开页面再回来还在；关掉网页就没有了
 
-// T：简繁转换；save(file)：把做好的图片交给外面保存或发送；toast：小提示；start：先打开哪个节日
-export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => {}, start } = {}) {
+// T：简繁转换；save(file)：把做好的图片交给外面保存或发送；toast：小提示；start：先打开哪个节日；all：不管日期，全部节日都显示（试用版）
+export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => {}, start, all = false } = {}) {
+  const fests = all ? FESTIVALS : openFestivals();
   const fontSet = tw ? ZH_FONTS.filter((f) => f.trad).map((f) => ({ ...f, f: f.t || f.f })) : ZH_FONTS, pick = (l, k) => l.find((f) => f.k === k) || l[0];
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 存不了也能用 */ }
   const s = { tab: 'bg', say: 0, mine: false, upright: false, cut: true, edge: true, photo: null, raw: null, body: null, look: null, back: null, ...kept, from: kept?.from ?? saved.from ?? '' };
@@ -21,7 +22,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   function setFest(k) { s.k = k; const f = fest(); s.zh = f.zh; s.en = f.en; setBg(0); setSay(0); }
   function setBg(i) { s.bg = i; s.back = null; s.ink = fest().bg[i][2]; }
   function setSay(i) { const [a, b, c] = fest().say[i]; Object.assign(s, { say: i, title: T(a), eng: b, words: T(c) }); }
-  if (!s.k) setFest(FESTIVALS.some((f) => f.k === start) ? start : nextFestival());
+  if (!fests.some((f) => f.k === s.k)) setFest((fests.find((f) => f.k === start) || fests[0]).k);
 
   root.innerHTML = `<div class="cardmk" data-noconv><div class="cm-stage"><canvas class="cm-cv" width="${W}" height="${H}" role="img"></canvas><p class="cm-busy" role="status" hidden></p></div>
     <div class="cm-side"><div class="cm-tabs" role="tablist" aria-label="${T('做贺卡的步骤')}">${[['bg', '节日背景'], ['pic', '照片'], ['say', '祝福语'], ['font', '字体']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}">${T(n)}</button>`).join('')}</div>
@@ -31,14 +32,15 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   const busy = (t) => { busyEl.hidden = !t; busyEl.textContent = t ? T(t) : ''; };
 
   let bgImg = null, bgKey = '', turn = 0, queued = false;
-  const spec = () => ({ bg: bgImg, person: s.body, look: s.look, title: s.title.trim(), en: s.eng.trim(), words: s.words.trim(), from: s.from.trim(), zh: pick(fontSet, s.zh), enf: pick(EN_FONTS, s.en), ink: [s.ink, COLORS[s.ink][1]], upright: s.upright, veil: s.back ? 0 : fest().bg[s.bg][3], brand: T('邻里圈') + ' fongbee.com' });
+  const small = () => { const f = pick(fontSet, /^(xing|cao)$/.test(s.zh) ? 'kai' : s.zh); return { ...f, w: Math.min(f.w, 700) }; }; // 行书、草书写小字认不清，小字改用楷体
+  const spec = () => ({ bg: bgImg, person: s.body, look: s.look, title: s.title.trim(), en: s.eng.trim(), words: s.words.trim(), from: s.from.trim(), zh: pick(fontSet, s.zh), small: small(), enf: pick(EN_FONTS, s.en), ink: [s.ink, COLORS[s.ink][1]], upright: s.upright, veil: s.back ? 0 : fest().bg[s.bg][3], brand: T('邻里圈') + ' fongbee.com' });
   const paint = () => { cv.classList.toggle('can-move', !!s.body); if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawCard(cv, spec()); }); };
   async function ready() { // 背景和字体都到了再画一遍，保存前也等它
     const me = ++turn, c = spec(), key = s.back ? 'mine' : fest().bg[s.bg][0];
     cv.setAttribute('aria-label', `${T('贺卡预览：')}${c.title}，${c.words}`);
     const jobs = [];
     if (s.back) { bgImg = s.back; bgKey = key; } else if (key !== bgKey) jobs.push(load(`${BG}${key}.webp`).then((i) => { if (me === turn) { bgImg = i; bgKey = key; paint(); } }).catch(() => toast(T('背景没有打开，请再点一次'))));
-    jobs.push(Promise.race([new Promise((r) => setTimeout(r, 6000)), Promise.all([[c.zh, c.title, c.zh.w], [c.zh, c.words + c.from + '—', Math.min(700, c.zh.w)], [c.enf, c.en, c.enf.w]].map(([f, t, w]) => useFont(f.f, f.w).then(() => document.fonts.load(`${w} 60px "${f.f}"`, t || 'a')).catch(() => {})))]));
+    jobs.push(Promise.race([new Promise((r) => setTimeout(r, 6000)), Promise.all([[c.zh, c.title, c.zh.w], [c.small, c.words + c.from + '—', c.small.w], [c.enf, c.en, c.enf.w]].map(([f, t, w]) => useFont(f.f, f.w).then(() => document.fonts.load(`${w} 60px "${f.f}"`, t || 'a')).catch(() => {})))]));
     paint(); await Promise.all(jobs); if (me === turn) paint();
   }
   const change = () => { remember(); ready(); };
@@ -71,15 +73,16 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
 
   // ---------- 下面四栏 ----------
   const on = (x) => `class="${x ? 'on' : ''}" aria-pressed="${!!x}"`;
+  const md = (d) => `${d.getMonth() + 1}月${d.getDate()}日`, when = () => { const w = windowOf(s.k); return w ? `上线后，${fest().n}模板从 ${w.from.getFullYear()} 年 ${md(w.from)} 显示到 ${md(w.to)}，过后自动收起` : '生日模板全年都显示'; };
   const views = {
-    bg: () => `<div class="cm-row" data-keep="fest">${FESTIVALS.map((f) => `<button type="button" ${on(f.k === s.k)} data-fest="${f.k}">${T(f.n)}</button>`).join('')}</div>
-      <h3>${T('推荐的背景')}</h3><div class="cm-bgs">${fest().bg.map(([k, n], i) => `<button type="button" ${on(!s.back && i === s.bg)} data-bg="${i}"><img src="${BG}${k}-s.webp" alt="" width="180" height="240"><span>${T(n)}</span></button>`).join('')}<button type="button" ${on(s.back)} data-pick="back"><i aria-hidden="true">＋</i><span>${T('用我的照片')}</span></button></div>
+    bg: () => `<div class="cm-row" data-keep="fest">${fests.map((f) => `<button type="button" ${on(f.k === s.k)} data-fest="${f.k}">${T(f.n)}</button>`).join('')}</div>${all ? `<p class="cm-note">${when()}</p>` : ''}
+      <h3>${T('推荐的背景')}</h3><div class="cm-bgs">${fest().bg.map(([, n], i) => `<button type="button" ${on(!s.back && i === s.bg)} data-bg="${i}"><i aria-hidden="true" style="background:url(${BG}${s.k}-all.webp) ${i / (fest().bg.length - 1) * 100}% 0/${fest().bg.length * 100}% 100%"></i><span>${T(n)}</span></button>`).join('')}<button type="button" ${on(s.back)} data-pick="back"><i aria-hidden="true">＋</i><span>${T('用我的照片')}</span></button></div>
       <p class="cm-note">${T('推荐的背景由 AI 绘制。')}</p>`,
     pic: () => !s.raw ? `<button type="button" class="cm-drop" data-pick="photo"><b>${T('选一张照片')}</b><span>${T('会自动把人像抠出来，放到贺卡上')}</span></button><p class="cm-note">${T('照片只在你的手机里处理，不会上传。')}</p>`
       : `<div class="cm-row wrap">${s.photo ? `<button type="button" ${on(s.cut)} data-cut="1">${T('只要人像')}</button>` : ''}<button type="button" ${on(!s.cut)} data-cut="0">${T('整张照片')}</button>${s.cut ? `<button type="button" ${on(s.edge)} data-edge>${T('白边')}</button>` : ''}</div>
       <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡上的照片，可以挪位置。')}</p>
       <div class="cm-row wrap"><button type="button" data-pick="photo">${T('换一张照片')}</button><button type="button" data-drop>${T('不放照片')}</button></div>`,
-    say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><span>${T(c)}</span></button>`).join('')}</div>
+    say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
       <h3>${T('也可以自己写')}</h3><div class="cm-form" data-noconv>${[['title', '大字', 10], ['eng', '英文', 40]].map(([k, n, m]) => `<label>${T(n)}<input id="cm-${k}" data-in="${k}" maxlength="${m}" value="${esc(s[k])}"></label>`).join('')}<label>${T('祝福语')}<textarea id="cm-words" data-in="words" maxlength="70" rows="3">${esc(s.words)}</textarea></label><label>${T('落款')}<input id="cm-from" data-in="from" maxlength="16" value="${esc(s.from)}" placeholder="${T('例如：小王一家')}"></label></div>`,
     font: () => `<h3>${T('中文字体')}</h3><div class="cm-fonts" data-keep="zh">${fontSet.map((f) => `<button type="button" ${on(f.k === pick(fontSet, s.zh).k)} data-zh="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">${T('祝福')}</b><span>${T(f.n)}</span></button>`).join('')}</div>
       <h3>${T('英文字体')}</h3><div class="cm-fonts en">${EN_FONTS.map((f) => `<button type="button" ${on(f.k === s.en)} data-en="${f.k}"><b style="font-family:'${f.f}';font-weight:${f.w}">Best Wishes</b></button>`).join('')}</div>

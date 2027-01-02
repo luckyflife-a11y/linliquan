@@ -2826,12 +2826,18 @@ async function renderCard() {
   const v = $('#view'), box = document.createElement('div'); box.className = 'card-page'; v.replaceChildren(box);
   mountCard(box, { T, tw: state.lang === 'zh-TW', toast, save: cardPic });
 }
-async function cardPic(f) { // 做好的贺卡：手机上打开系统面板（微信、存图），电脑上下载
-  const src = await fileSrc(f), can = await canSendPic(f);
-  const s = openSheet(`<h2>贺卡做好了</h2><div class="iv-pic"><img src="${src}" alt="做好的贺卡"></div><div class="iv-foot">${can ? '<ol class="sh-steps"><li>点“发送或保存”，选微信，再选朋友或朋友圈</li><li>想存到手机里，就选“存储图像”</li></ol><button type="button" class="btn big" id="ivPic">发送或保存</button>'
-    : isPhone() ? `<ol class="sh-steps"><li>${isApp() ? '截屏保存这张贺卡' : '按住贺卡不放，保存到手机，或直接发给朋友'}</li></ol>` : `<a class="btn big" id="ivPic" href="${src}" download="${f.name}">保存图片</a>`}</div>`, { label: '贺卡做好了', cls: 'sheet-share' });
-  convertTree(s.el); if (can) s.el.querySelector('#ivPic').onclick = () => sendPic(f);
+async function cardPic(f) { // 做好的贺卡：手机上打开系统面板选微信；微信里长按；电脑上复制或下载
+  const src = await fileSrc(f), can = await canSendPic(f), down = (c) => `<a class="btn big ${c}" href="${src}" download="${f.name}">保存图片</a>`, steps = (l) => `<ol class="sh-steps">${l.map((t) => `<li>${t}</li>`).join('')}</ol>`;
+  const foot = can ? steps(['点“发到微信”，在弹出的面板里选微信', '选“发送给朋友”或“分享到朋友圈”', /android/i.test(navigator.userAgent) ? '想留一张，就点“保存图片”' : '想留一张，就在面板里选“存储图像”']) + '<button type="button" class="btn big" id="ivPic">发到微信</button>' + (!isApp() && /android/i.test(navigator.userAgent) ? down('ghost') : '')
+    : inWeChat() ? steps(['按住上面的贺卡不放', '选“发送给朋友”，或者先“保存图片”，再发朋友圈'])
+    : isPhone() ? steps(isApp() ? ['截屏保存这张贺卡', '打开微信，选这张图发给朋友或发朋友圈'] : ['按住上面的贺卡不放，保存到手机', '打开微信，选这张图发给朋友或发朋友圈'])
+    : steps(['点“复制图片”', '打开电脑上的微信，在聊天框里粘贴，就能发出去']) + `<button type="button" class="btn big" id="ivCopyPic">复制图片</button>${down('ghost')}`;
+  const s = openSheet(`<h2>贺卡做好了</h2><div class="iv-pic"><img src="${src}" alt="做好的贺卡"></div><div class="iv-foot">${foot}</div>`, { label: '贺卡做好了', cls: 'sheet-share' });
+  convertTree(s.el); const q = (x) => s.el.querySelector(x);
+  if (can) q('#ivPic').onclick = () => sendPic(f);
+  if (q('#ivCopyPic')) q('#ivCopyPic').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(src) })]); toast('已复制，到微信里粘贴'); } catch { toast('没有复制成，请点“保存图片”'); } };
 }
+const pngOf = async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d').drawImage(i, 0, 0); return new Promise((r) => c.toBlob(r, 'image/png')); }; // 剪贴板只收 PNG
 async function inviteFile(e, link) {
   if (!window.qrcode) await loadScript('vendor/qrcode-generator-1.4.4.js');
   return drawInvite({ title: T(e.title), type: e.type, when: T(evWhen(e)), where: T(evWhere(e)), image: e.image_url }, link, T);

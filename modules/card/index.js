@@ -25,7 +25,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
 
   root.innerHTML = `<div class="cardmk" data-noconv><div class="cm-stage"><canvas class="cm-cv" width="${W}" height="${H}" role="img"></canvas><p class="cm-busy" role="status" hidden></p></div>
     <div class="cm-side"><div class="cm-tabs" role="tablist" aria-label="${T('做贺卡的步骤')}">${[['bg', '节日背景'], ['pic', '照片'], ['say', '祝福语'], ['font', '字体']].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}">${T(n)}</button>`).join('')}</div>
-    <div class="cm-panel" role="tabpanel"></div><div class="cm-foot"><button type="button" class="btn big" data-save>${T('保存贺卡')}</button></div></div>
+    <div class="cm-panel" role="tabpanel"></div><div class="cm-foot"><button type="button" class="btn big" data-save>${T('做好了，去发送')}</button></div></div>
     <input type="file" accept="image/*" hidden data-file="photo"><input type="file" accept="image/*" hidden data-file="back"></div>`;
   const $ = (q) => root.querySelector(q), cv = $('.cm-cv'), panel = $('.cm-panel'), busyEl = $('.cm-busy');
   const busy = (t) => { busyEl.hidden = !t; busyEl.textContent = t ? T(t) : ''; };
@@ -123,7 +123,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
       const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.92)); if (!blob) throw new Error('图片没有生成');
       await save(new File([blob], `linliquan-card-${s.k}.jpg`, { type: 'image/jpeg' }));
     } catch (x) { console.warn('贺卡', x); toast(T('图片没有做成，请再试一次')); }
-    b.disabled = false; b.textContent = T('保存贺卡');
+    b.disabled = false; b.textContent = T('做好了，去发送');
   }
   tab(s.tab); ready();
 }

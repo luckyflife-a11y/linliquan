@@ -1,7 +1,8 @@
 // 做贺卡：选节日和背景，放自己的照片（自动抠人像），选祝福语和字体，存成图片
-import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=119';
-import { drawCard, personBox, homeOf, W, H } from './draw.js?v=119';
-import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=119';
+import { FESTIVALS, openFestivals, windowOf, ZH_FONTS, EN_FONTS, COLORS } from './data.js?v=120';
+import { drawCard, personBox, homeOf, W, H } from './draw.js?v=120';
+import { readPhoto, cutOut, whiteEdge, warmUp } from './cutout.js?v=120';
+import { retouch } from './retouch.js?v=120';
 const BG = new URL('./bg/', import.meta.url).href, KEY = 'card';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('图片没有打开')); i.src = src; });
@@ -17,7 +18,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   const fests = all ? FESTIVALS : openFestivals();
   const fontSet = tw ? ZH_FONTS.filter((f) => f.trad).map((f) => ({ ...f, f: f.t || f.f })) : ZH_FONTS, pick = (l, k) => l.find((f) => f.k === k) || l[0];
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 存不了也能用 */ }
-  const s = { tab: 'bg', say: 0, mine: false, upright: false, cut: true, edge: true, photo: null, raw: null, body: null, look: null, back: null, ...kept, from: kept?.from ?? saved.from ?? '' };
+  const s = { tab: 'bg', say: 0, mine: false, upright: false, cut: true, edge: true, face: 1, photo: null, raw: null, body: null, look: null, back: null, ...kept, from: kept?.from ?? saved.from ?? '' };
   const fest = () => FESTIVALS.find((f) => f.k === s.k), remember = () => { kept = s; };
   function setFest(k) { s.k = k; const f = fest(); s.zh = f.zh; s.en = f.en; setBg(0); setSay(0); }
   function setBg(i) { s.bg = i; s.back = null; s.ink = fest().bg[i][2]; }
@@ -46,9 +47,12 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   const change = () => { remember(); ready(); };
 
   // ---------- 照片 ----------
+  function person(rim) { // 美颜和白边做过一次就留着，来回切换不用再等
+    const made = s.photo.made ||= {}, face = made[s.face] ||= s.face ? retouch(s.photo.pic, s.face) : s.photo.pic; return rim ? (made['e' + s.face] ||= whiteEdge(face, rim)) : face;
+  }
   function place(keep) { // 按现在的选择准备好要画的人像
     if (!s.raw) { s.body = null; return; }
-    const cut = s.cut && s.photo, rim = cut && s.edge ? Math.max(4, Math.round(Math.max(s.photo.pic.width, s.photo.pic.height) * 0.011)) : 0; s.body = cut ? (rim ? (s.photo.edge ||= whiteEdge(s.photo.pic, rim)) : s.photo.pic) : s.raw;
+    const cut = s.cut && s.photo, rim = cut && s.edge ? Math.max(4, Math.round(Math.max(s.photo.pic.width, s.photo.pic.height) * 0.011)) : 0; s.body = cut ? person(rim) : s.raw;
     const look = { framed: !cut, foot: cut && s.photo.foot, rim, upright: s.upright }; s.look = keep && s.look ? { ...look, x: s.look.x, y: s.look.y, k: s.look.k } : { ...look, ...homeOf(s.body, look) };
   }
   async function takePhoto(file) {
@@ -59,7 +63,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   async function doCut() {
     s.photo = null; s.cut = true; busy('正在抠出人像，第一次要等几秒…'); await new Promise((r) => setTimeout(r, 40));
     try { s.photo = await cutOut(s.raw); if (!s.photo) toast(T('照片里没有找到人，先放整张照片')); } catch (e) { console.warn('抠像', e); toast(T('这次没有抠成，先放整张照片')); }
-    if (!s.photo) s.cut = false; busy(''); place(); change();
+    if (!s.photo) s.cut = false; place(); busy(''); change();
   }
   // 手指拖动人像，两根手指放大缩小
   const fingers = new Map(); let pinch = 0;
@@ -76,10 +80,10 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
   const md = (d) => `${d.getMonth() + 1}月${d.getDate()}日`, when = () => { const w = windowOf(s.k); return w ? `上线后，${fest().n}模板从 ${w.from.getFullYear()} 年 ${md(w.from)} 显示到 ${md(w.to)}，过后自动收起` : '生日模板全年都显示'; };
   const views = {
     bg: () => `<div class="cm-row" data-keep="fest">${fests.map((f) => `<button type="button" ${on(f.k === s.k)} data-fest="${f.k}">${T(f.n)}</button>`).join('')}</div>${all ? `<p class="cm-note">${when()}</p>` : ''}
-      <h3>${T('推荐的背景')}</h3><div class="cm-bgs">${fest().bg.map(([, n], i) => `<button type="button" ${on(!s.back && i === s.bg)} data-bg="${i}"><i aria-hidden="true" style="background:url(${BG}${s.k}-all.webp) ${i / (fest().bg.length - 1) * 100}% 0/${fest().bg.length * 100}% 100%"></i><span>${T(n)}</span></button>`).join('')}<button type="button" ${on(s.back)} data-pick="back"><i aria-hidden="true">＋</i><span>${T('用我的照片')}</span></button></div>
-      <p class="cm-note">${T('推荐的背景由 AI 绘制。')}</p>`,
+      <h3>${T('推荐的背景')}</h3><div class="cm-bgs">${fest().bg.map(([, n], i) => `<button type="button" ${on(!s.back && i === s.bg)} data-bg="${i}"><i aria-hidden="true" style="background:url(${BG}${s.k}-all.webp?n=${fest().bg.length}) ${(i * 1.02 + 0.01) / (fest().bg.length * 1.02 - 1) * 100}% 0/${fest().bg.length * 102}% 100%"></i><span>${T(n)}</span></button>`).join('')}<button type="button" ${on(s.back)} data-pick="back"><i aria-hidden="true">＋</i><span>${T('用我的照片')}</span></button></div>`,
     pic: () => !s.raw ? `<button type="button" class="cm-drop" data-pick="photo"><b>${T('选一张照片')}</b><span>${T('会自动把人像抠出来，放到贺卡上')}</span></button><p class="cm-note">${T('照片只在你的手机里处理，不会上传。')}</p>`
       : `<div class="cm-row wrap">${s.photo ? `<button type="button" ${on(s.cut)} data-cut="1">${T('只要人像')}</button>` : ''}<button type="button" ${on(!s.cut)} data-cut="0">${T('整张照片')}</button>${s.cut ? `<button type="button" ${on(s.edge)} data-edge>${T('白边')}</button>` : ''}</div>
+      ${s.cut ? `<div class="cm-row wrap cm-face"><span>${T('美颜')}</span>${['不用', '自然', '明显'].map((n, i) => `<button type="button" ${on(i === s.face)} data-face="${i}">${T(n)}</button>`).join('')}</div>` : ''}
       <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡上的照片，可以挪位置。')}</p>
       <div class="cm-row wrap"><button type="button" data-pick="photo">${T('换一张照片')}</button><button type="button" data-drop>${T('不放照片')}</button></div>`,
     say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
@@ -105,6 +109,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     if (d.fest) setFest(d.fest); else if (d.bg) setBg(+d.bg); else if (d.say) setSay(+d.say);
     else if (d.zh) s.zh = d.zh; else if (d.en) s.en = d.en; else if (d.ink) s.ink = d.ink;
     else if (d.up) { s.upright = d.up === '1'; place(); } else if (d.cut) { s.cut = d.cut === '1'; place(); } else if ('edge' in d) { s.edge = !s.edge; place(true); }
+    else if (d.face) { s.face = +d.face; if (s.face && !s.photo.made[s.face]) { busy('正在美颜…'); await new Promise((r) => setTimeout(r, 40)); } place(true); busy(''); }
     else if ('drop' in d) { s.raw = s.photo = s.body = null; } else return;
     const key = Object.keys(d)[0]; change(); tab(s.tab, true); root.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true });
   });

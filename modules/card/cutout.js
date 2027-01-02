@@ -15,7 +15,7 @@ export async function readPhoto(file) { // 缩到 1280 以内；手机照片的�
   try { im.src = url; await im.decode(); const k = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight)), c = canvas(im.naturalWidth * k, im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c; } finally { URL.revokeObjectURL(url); }
 }
 // 方框平均，横竖各走一遍
-function blur(a, w, h, r) {
+export function blur(a, w, h, r) {
   const t = new Float32Array(a.length), o = new Float32Array(a.length);
   for (let y = 0; y < h; y++) { const q = y * w; let s = 0, n = 0; for (let x = 0; x < Math.min(r, w); x++) { s += a[q + x]; n++; } for (let x = 0; x < w; x++) { if (x + r < w) { s += a[q + x + r]; n++; } if (x - r - 1 >= 0) { s -= a[q + x - r - 1]; n--; } t[q + x] = s / n; } }
   for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let y = 0; y < Math.min(r, h); y++) { s += t[y * w + x]; n++; } for (let y = 0; y < h; y++) { if (y + r < h) { s += t[(y + r) * w + x]; n++; } if (y - r - 1 >= 0) { s -= t[(y - r - 1) * w + x]; n--; } o[y * w + x] = s / n; } }

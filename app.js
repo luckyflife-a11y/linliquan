@@ -2821,8 +2821,8 @@ const canSendPic = async (f) => !inWeChat() && isPhone() && await canSavePic() &
 const sendPic = (f) => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
 // ================= 做贺卡 =================
 async function renderCard() {
-  if (!document.getElementById('cardCss')) { const l = document.createElement('link'); l.id = 'cardCss'; l.rel = 'stylesheet'; l.href = 'modules/card/card.css?v=119'; document.head.append(l); }
-  $('#view').innerHTML = skeleton(1); const { mountCard } = await import('./modules/card/index.js?v=119'); if (currentPath() !== '/card') return;
+  if (!document.getElementById('cardCss')) { const l = document.createElement('link'); l.id = 'cardCss'; l.rel = 'stylesheet'; l.href = 'modules/card/card.css?v=120'; document.head.append(l); }
+  $('#view').innerHTML = skeleton(1); const { mountCard } = await import('./modules/card/index.js?v=120'); if (currentPath() !== '/card') return;
   const v = $('#view'), box = document.createElement('div'); box.className = 'card-page'; v.replaceChildren(box);
   mountCard(box, { T, tw: state.lang === 'zh-TW', toast, save: cardPic });
 }

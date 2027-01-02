@@ -1321,6 +1321,9 @@ async function take(q, size = PAGE) { const { data, error } = await q; if (error
 // 没有内容时：每种页面一张小插画，说清楚能做什么
 function emptyHTML(title, text, acts = '', pic = artFor(currentPath())) { return `<div class="empty art">${art(pic)}<h3>${title}</h3>${text ? `<p>${text}</p>` : ''}${acts ? `<div class="e-acts">${acts}</div>` : ''}</div>`; }
 const metroList = (va) => metroOf(va);
+// 「全国和国际新闻」账号的帖子地区是「全国」：按城市看新闻时，每个城市都能看到
+const NATIONAL = '全国';
+const newsAreas = (va) => [...metroOf(va), NATIONAL];
 // 按城市看时没有内容：可以看所有地区，或来发第一条
 function emptyArea(root, { title, text = '', type, label }) {
   const va = viewArea();
@@ -1446,7 +1449,7 @@ async function renderHome() {
   bindSubnav(v, setSort);
   const ix = $('#introX'); if (ix) ix.onclick = () => { localStorage.setItem('introSeen', '1'); $('#introStrip').remove(); };
   if (state.session) checkLocation(() => { lists.clear(); route(); });
-  const m = metroOf(va), near = (q) => (va ? q.eq('neighborhood', va) : q), metro = (q) => (va ? q.in('neighborhood', m) : q);
+  const m = newsAreas(va), near = (q) => (va ? q.eq('neighborhood', va) : q), metro = (q) => (va ? q.in('neighborhood', m) : q);
   const load = {
     // 邻居发的和新闻分开取，再合在一起，这样新闻再多也不会把邻居的话挤掉
     foryou: async (n) => {
@@ -1475,7 +1478,7 @@ async function emptyFollow(r) {
 function renderFeed(cat, topic) {
   const v = $('#view'), va = viewArea(), type = cat === '求助' ? 'help' : 'life';
   v.innerHTML = (state.session ? composerHTML(cat === '求助' ? '需要邻居帮什么忙？' : topic ? `聊聊${esc(topic)}…` : '邻居，有什么新鲜事？', type) : '') + '<div id="list"></div>';
-  const load = (n) => { let q = postsQ(); if (cat) q = q.eq('category', cat); if (topic) q = q.eq('topic', topic); if (va) q = q.in('neighborhood', metroOf(va)); return take(pageOf(q, n)); };
+  const load = (n) => { let q = postsQ(); if (cat) q = q.eq('category', cat); if (topic) q = q.eq('topic', topic); if (va) q = q.in('neighborhood', newsAreas(va)); return take(pageOf(q, n)); };
   return pagedList($('#list'), `feed:${cat}:${topic}:${va}`, { load, draw: drawPosts, empty: (r) => emptyArea(r, cat === '求助'
     ? { title: '还没有人求助', text: '借个梯子、问问哪家牙医好、找人搭把手，都可以在这里说。', type: 'help', label: '发求助' }
     : { title: '还没有这类内容', text: '', type: 'life', label: '来发第一条' }) });
@@ -1484,7 +1487,7 @@ function renderNews(topic) {
   const v = $('#view'), va = viewArea();
   v.innerHTML = subnav([['', '全部'], ...LOCAL_TOPICS.map((t) => [t, t])], topic || '') + '<div id="list"></div>';
   bindSubnav(v, (k) => { location.hash = k ? '#/t/' + k : '#/news'; });
-  const load = (n) => { let q = postsQ(); q = topic ? q.eq('topic', topic) : q.in('topic', LOCAL_TOPICS); if (va) q = q.in('neighborhood', metroOf(va)); return take(pageOf(q, n)); };
+  const load = (n) => { let q = postsQ(); q = topic ? q.eq('topic', topic) : q.in('topic', LOCAL_TOPICS); if (va) q = q.in('neighborhood', newsAreas(va)); return take(pageOf(q, n)); };
   return pagedList($('#list'), `news:${topic}:${va}`, { load, draw: drawPosts, sk: 'row', empty: (r) => emptyArea(r, { title: '还没有本地新闻' }) });
 }
 

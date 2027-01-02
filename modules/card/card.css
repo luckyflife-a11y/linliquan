@@ -2,7 +2,7 @@
 .cardmk{--cm-g:var(--brand,#17634B);container-type:inline-size;padding-bottom:12px}
 .cm-stage{position:sticky;top:var(--cm-top,0px);z-index:3;background:var(--bg,#fff);padding:10px 0;text-align:center}
 .cm-cv{display:block;margin:0 auto;height:min(46vh,133cqw);height:min(46svh,133cqw);aspect-ratio:3/4;width:auto;border-radius:10px;box-shadow:0 2px 14px rgba(20,35,28,.22)}
-.cm-cv.can-move{touch-action:none;cursor:grab}
+.cm-cv{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.cm-cv.can-move{touch-action:none;cursor:grab}
 .cm-busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;background:rgba(23,34,29,.9);color:#fff;border-radius:12px;padding:12px 16px;font-size:17px;width:max-content;max-width:80%}
 .cm-side{padding:0 16px}
 .cm-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line,#E9EEEB)}

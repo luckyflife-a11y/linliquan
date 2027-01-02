@@ -31,6 +31,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     <div class="cm-panel" role="tabpanel"></div><div class="cm-foot"><button type="button" class="btn big" data-save>${T('做好了，去发送')}</button></div></div>
     <input type="file" accept="image/*" hidden data-file="photo"><input type="file" accept="image/*" hidden data-file="back"></div>`;
   const $ = (q) => root.querySelector(q), cv = $('.cm-cv'), panel = $('.cm-panel'), busyEl = $('.cm-busy');
+  const mk = $('.cardmk');
   const busy = (t) => { busyEl.hidden = !t; busyEl.textContent = t ? T(t) : ''; };
 
   let bgImg = null, bgKey = '', turn = 0, queued = false;
@@ -67,14 +68,23 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     if (!s.photo) s.cut = false; place(); busy(''); change();
   }
   // 手指拖动人像，两根手指放大缩小
-  const fingers = new Map(); let pinch = 0;
+  const fingers = new Map(); let pinch = 0, from = null;
   const at = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
   const resize = (k) => { const b = personBox(s.body, s.look), foot = s.look.y + b.h / 2; s.look.k = Math.max(0.4, Math.min(2.2, k)); s.look.y = foot - personBox(s.body, s.look).h / 2; const r = $('[data-size]'); if (r) r.value = s.look.k; paint(); };
-  cv.addEventListener('pointerdown', (e) => { if (!s.body) return; const p = at(e), b = personBox(s.body, s.look); if (!fingers.size && (Math.abs(p.x - s.look.x) > b.w / 2 || Math.abs(p.y - s.look.y) > b.h / 2)) return; cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, p); pinch = 0; });
-  cv.addEventListener('pointermove', (e) => { const was = fingers.get(e.pointerId); if (!was) return; const p = at(e); fingers.set(e.pointerId, p);
+  // 发送之前随时能改：不管停在哪一栏，按住贺卡任何地方都能挪人像；轻点人像去“照片”，轻点上面的字去“祝福语”
+  cv.addEventListener('touchstart', (e) => { if (s.body || mk.classList.contains('typing')) e.preventDefault(); }, { passive: false }); // 不让浏览器把它当成翻页或长按
+  cv.addEventListener('pointerdown', (e) => {
+    if (mk.classList.contains('typing')) { from = null; document.activeElement?.blur(); return untype(); } // 正在打字时碰一下贺卡：收起键盘，贺卡恢复原样
+    const p = at(e); if (e.isPrimary) { fingers.clear(); from = { ...p, moved: false }; } else if (from) from.moved = true; pinch = 0;
+    if (!s.body) return; try { cv.setPointerCapture(e.pointerId); } catch { /* 手指已经抬起 */ } fingers.set(e.pointerId, p);
+  });
+  cv.addEventListener('pointermove', (e) => { const was = fingers.get(e.pointerId); if (!was) return; const p = at(e); if (from && !from.moved) { if (fingers.size === 1 && Math.hypot(p.x - from.x, p.y - from.y) < 24) return; from.moved = true; } fingers.set(e.pointerId, p);
     if (fingers.size === 1) { s.look.x = Math.max(0, Math.min(W, s.look.x + p.x - was.x)); s.look.y = Math.max(300, Math.min(H + 300, s.look.y + p.y - was.y)); paint(); }
     else { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) resize(s.look.k * d / pinch); pinch = d; } });
-  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => { fingers.delete(e.pointerId); pinch = 0; remember(); });
+  for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, (e) => {
+    fingers.delete(e.pointerId); pinch = 0; remember(); const t = from; if (!e.isPrimary) return; from = null; if (!t || t.moved || n !== 'pointerup') return;
+    const b = s.body && personBox(s.body, s.look), on = b && Math.abs(t.x - s.look.x) < b.w / 2 && Math.abs(t.y - s.look.y) < b.h / 2, k = on ? 'pic' : t.y < 700 ? 'say' : ''; if (k && k !== s.tab) tab(k);
+  });
 
   // ---------- 下面四栏 ----------
   const on = (x) => `class="${x ? 'on' : ''}" aria-pressed="${!!x}"`;
@@ -85,7 +95,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     pic: () => !s.raw ? `<button type="button" class="cm-drop" data-pick="photo"><b>${T('选一张照片')}</b><span>${T('会自动把人像抠出来，放到贺卡上')}</span></button><p class="cm-note">${T('照片只在你的手机里处理，不会上传。')}</p>`
       : `<div class="cm-row wrap">${s.photo ? `<button type="button" ${on(s.cut)} data-cut="1">${T('只要人像')}</button>` : ''}<button type="button" ${on(!s.cut)} data-cut="0">${T('整张照片')}</button>${s.cut ? `<button type="button" ${on(s.edge)} data-edge>${T('白边')}</button>` : ''}</div>
       ${s.cut ? `<div class="cm-row wrap cm-face"><span>${T('美颜')}</span>${['不用', '自然', '明显'].map((n, i) => `<button type="button" ${on(i === s.face)} data-face="${i}">${T(n)}</button>`).join('')}</div>` : ''}
-      <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡上的照片，可以挪位置。')}</p>
+      <label class="cm-size"><span>${T('大小')}</span><input type="range" min="0.4" max="2.2" step="0.01" value="${s.look.k}" data-size></label><p class="cm-note">${T('按住贺卡就能挪照片，两根手指能放大缩小。发送之前随时都能改。')}</p>
       <div class="cm-row wrap"><button type="button" data-pick="photo">${T('换一张照片')}</button><button type="button" data-drop>${T('不放照片')}</button></div>`,
     say: () => `<h3>${T(`推荐的${fest().n}祝福语`)}</h3><div class="cm-says">${fest().say.map(([a, b, c, w], i) => `<button type="button" ${on(i === s.say)} data-say="${i}"><b>${T(a)}</b><em>${b}</em><i>${T(w)}</i><span>${T(c)}</span></button>`).join('')}</div>
       <h3>${T('也可以自己写')}</h3><div class="cm-form" data-noconv>${[['title', '大字', 10], ['eng', '英文', 40]].map(([k, n, m]) => `<label>${T(n)}<input id="cm-${k}" data-in="${k}" enterkeyhint="done" maxlength="${m}" value="${esc(s[k])}"></label>`).join('')}<label>${T('祝福语')}<textarea id="cm-words" data-in="words" maxlength="70" rows="3">${esc(s.words)}</textarea></label><label>${T('落款')}<input id="cm-from" data-in="from" enterkeyhint="done" maxlength="16" value="${esc(s.from)}" placeholder="${T('例如：小王一家')}"></label></div>`,
@@ -100,6 +110,7 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     panel.innerHTML = views[k]();
     const r = panel.querySelector('[data-keep]'), sel = r?.querySelector('.on'); if (r) r.scrollLeft = left ?? (sel ? sel.offsetLeft - r.clientWidth / 2 + sel.offsetWidth / 2 : 0);
     if (k === 'say') panel.querySelectorAll('[data-in]').forEach(quietFocus);
+    untype(); // 正在写的框被换掉时，苹果手机不一定会通知
     if (k === 'font') for (const f of [...fontSet, ...EN_FONTS]) useFont(f.f, f.w);
     if (k === 'pic') warmUp().catch(() => {});
   }
@@ -117,10 +128,12 @@ export function mountCard(root, { T = (s) => s, tw = false, save, toast = () => 
     const key = Object.keys(d)[0]; change(); tab(s.tab, true); root.querySelector(`[data-${key}="${d[key]}"]`)?.focus({ preventScroll: true });
   });
   // 手机上打字：键盘会占掉半个屏幕，所以贺卡先收成上半截（文字都在那里），正在写的框紧贴在它下面
-  const mk = $('.cardmk'), phone = () => matchMedia('(pointer: coarse)').matches && mk.clientWidth < 800, field = () => { const a = document.activeElement; return a?.dataset?.in && panel.contains(a) ? a : null; };
+  const phone = () => matchMedia('(pointer: coarse)').matches && mk.clientWidth < 800, field = () => { const a = document.activeElement; return a?.dataset?.in && panel.contains(a) ? a : null; };
   const settle = () => { const f = field(); if (!f || !mk.classList.contains('typing')) return; const d = f.closest('label').getBoundingClientRect().top - $('.cm-stage').getBoundingClientRect().bottom - 6; if (Math.abs(d) > 4) window.scrollBy(0, d); };
   root.addEventListener('focusin', () => { if (!field() || !phone()) return; mk.classList.add('typing'); settle(); for (const t of [120, 350, 700]) setTimeout(settle, t); });
-  root.addEventListener('focusout', () => setTimeout(() => { if (field() || !mk.classList.contains('typing')) return; const l = panel.querySelector('.cm-form'), was = l?.getBoundingClientRect().top; mk.classList.remove('typing'); if (l) window.scrollBy(0, l.getBoundingClientRect().top - Math.max(was, $('.cm-stage').getBoundingClientRect().bottom + 6)); }, 200));
+  function untype() { if (field() || !mk.classList.contains('typing')) return; const l = panel.querySelector('.cm-form'), was = l?.getBoundingClientRect().top; mk.classList.remove('typing'); if (l) window.scrollBy(0, l.getBoundingClientRect().top - Math.max(was, $('.cm-stage').getBoundingClientRect().bottom + 6)); }
+  root.addEventListener('focusout', () => setTimeout(untype, 200));
+  let keys = false; const html = document.documentElement, eye = new MutationObserver(() => { if (!mk.isConnected) return eye.disconnect(); const up = html.classList.contains('kb'); if (keys && !up) { field()?.blur(); untype(); } keys = up; }); eye.observe(html, { attributes: true, attributeFilter: ['class'] }); // 键盘收起了，有的手机不会告诉输入框
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.matches('input[data-in]')) { e.preventDefault(); e.target.blur(); } });
   root.addEventListener('input', (e) => {
     const d = e.target.dataset; if (d.size !== undefined) return s.body && resize(+e.target.value);

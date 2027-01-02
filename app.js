@@ -2821,8 +2821,8 @@ const canSendPic = async (f) => !inWeChat() && isPhone() && await canSavePic() &
 const sendPic = (f) => navigator.share({ files: [f] }).catch((x) => { if (!/abort|cancel/i.test(`${x.name}${x.message}`)) toast('没有打开，请截屏保存这张图'); });
 // ================= 做贺卡 =================
 async function renderCard() {
-  if (!document.getElementById('cardCss')) { const l = document.createElement('link'); l.id = 'cardCss'; l.rel = 'stylesheet'; l.href = 'modules/card/card.css?v=123'; document.head.append(l); }
-  $('#view').innerHTML = skeleton(1); const { mountCard } = await import('./modules/card/index.js?v=123'); if (currentPath() !== '/card') return;
+  if (!document.getElementById('cardCss')) { const l = document.createElement('link'); l.id = 'cardCss'; l.rel = 'stylesheet'; l.href = 'modules/card/card.css?v=124'; document.head.append(l); }
+  $('#view').innerHTML = skeleton(1); const { mountCard } = await import('./modules/card/index.js?v=124'); if (currentPath() !== '/card') return;
   const v = $('#view'), box = document.createElement('div'); box.className = 'card-page'; v.replaceChildren(box);
   mountCard(box, { T, tw: state.lang === 'zh-TW', toast, save: cardPic });
 }
@@ -2832,8 +2832,9 @@ async function cardPic(f) { // 做好的贺卡：手机上打开系统面板选�
     : inWeChat() ? steps(['按住上面的贺卡不放', '选“发送给朋友”，或者先“保存图片”，再发朋友圈'])
     : isPhone() ? steps(isApp() ? ['截屏保存这张贺卡', '打开微信，选这张图发给朋友或发朋友圈'] : ['按住上面的贺卡不放，保存到手机', '打开微信，选这张图发给朋友或发朋友圈'])
     : steps(['点“复制图片”', '打开电脑上的微信，在聊天框里粘贴，就能发出去']) + `<button type="button" class="btn big" id="ivCopyPic">复制图片</button>${down('ghost')}`;
-  const s = openSheet(`<h2>贺卡做好了</h2><div class="iv-pic"><img src="${src}" alt="做好的贺卡"></div><div class="iv-foot">${foot}</div>`, { label: '贺卡做好了', cls: 'sheet-share' });
+  const s = openSheet(`<h2>贺卡做好了</h2><div class="iv-pic"><img src="${src}" alt="做好的贺卡"></div><div class="iv-foot">${foot}<button type="button" class="btn big ghost" id="ivBack">返回再改一改</button></div>`, { label: '贺卡做好了', cls: 'sheet-share' });
   convertTree(s.el); const q = (x) => s.el.querySelector(x);
+  q('#ivBack').onclick = () => s.close();
   if (can) q('#ivPic').onclick = () => sendPic(f);
   if (q('#ivCopyPic')) q('#ivCopyPic').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngOf(src) })]); toast('已复制，到微信里粘贴'); } catch { toast('没有复制成，请点“保存图片”'); } };
 }

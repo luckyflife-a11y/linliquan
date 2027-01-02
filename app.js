@@ -3,7 +3,7 @@ import { suggest, lookupOnce, reverse as reverseGeo } from './modules/geocode.js
 import { catLabel, zhError } from './modules/display.js?v=114';
 import { watchGuard } from './modules/route-guard.js';
 import { areaName, isArea, areaFrom, areaPicker, bindAreaPicker, areaValue, lockFor, metroOf } from './modules/areas.js?v=79';
-import { LOCAL_TOPICS, isNews, blendHome, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=128';
+import { LOCAL_TOPICS, isNews, blendHome, mixLocal, byHot, parseReply, replyPrefix, threadComments, deriveTitle, titleRepeats, imgRatio, clamp, placeInColumns, readPending, thumb, noContact, noteText } from './modules/feed-logic.js?v=129';
 import { art, artFor } from './modules/art.js?v=89';
 import { openSheet, closeSheets, openViewer, bindHideOnScroll, bindKeyboard, quietFocus, keepAbove, onOverlay, skeleton } from './modules/ui.js?v=113';
 import { setMapProvider, bizMap, bizMiniMap, myPosition, navUrl, distKm, fmtKm, hasPos, exact } from './modules/bizmap.js?v=110';
@@ -1487,7 +1487,12 @@ function renderNews(topic) {
   const v = $('#view'), va = viewArea();
   v.innerHTML = subnav([['', '全部'], ...LOCAL_TOPICS.map((t) => [t, t])], topic || '') + '<div id="list"></div>';
   bindSubnav(v, (k) => { location.hash = k ? '#/t/' + k : '#/news'; });
-  const load = (n) => { let q = postsQ(); q = topic ? q.eq('topic', topic) : q.in('topic', LOCAL_TOPICS); if (va) q = q.in('neighborhood', newsAreas(va)); return take(pageOf(q, n)); };
+  // 「全部」：本地新闻和全国国际新闻分开取，再本地优先穿插，全国国际再多也不会把本地新闻挤到后面
+  const load = topic ? (n) => { let q = postsQ().eq('topic', topic); if (va) q = q.in('neighborhood', newsAreas(va)); return take(pageOf(q, n)); }
+    : async (n) => {
+      const local = postsQ().in('topic', LOCAL_TOPICS), [a, b] = await Promise.all([take(pageOf(va ? local.in('neighborhood', metroOf(va)) : local.neq('neighborhood', NATIONAL), n)), take(pageOf(postsQ().in('topic', LOCAL_TOPICS).eq('neighborhood', NATIONAL), n, 10), 10)]);
+      return { items: mixLocal([...a.items, ...b.items]), done: a.done && b.done };
+    };
   return pagedList($('#list'), `news:${topic}:${va}`, { load, draw: drawPosts, sk: 'row', empty: (r) => emptyArea(r, { title: '还没有本地新闻' }) });
 }
 

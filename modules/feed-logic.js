@@ -5,21 +5,31 @@ export const isNews = (p) => LOCAL_TOPICS.includes(p?.topic);
 const DAY = 864e5;
 const at = (p) => new Date(p.created_at).getTime();
 
-// 首页“推荐”：邻居自己发的内容排在新闻前面，每 3 条邻居内容穿插 1 条新闻。
+// 「全国和国际新闻」账号的帖子地区是「全国」
+export const isNational = (p) => p?.neighborhood === '全国';
+const byTime = (a, b) => at(b) - at(a);
+// 本地新闻优先：每 2 条本地新闻穿插 1 条全国/国际新闻，各自从新到旧（joel 01-02：全国国际太多时本地新闻看不到）
+export function mixLocal(list) {
+  const loc = list.filter((p) => !isNational(p)).sort(byTime), nat = list.filter(isNational).sort(byTime), out = [];
+  while (loc.length || nat.length) { out.push(...loc.splice(0, 2)); if (nat.length) out.push(nat.shift()); }
+  return out;
+}
+
+// 首页“推荐”：最上面是最新的新闻（本地 24 小时内、全国国际 6 小时内，本地优先穿插，最多 6 条）；
+// 接着邻居自己发的内容，每 3 条邻居内容穿插 1 条新闻（也是本地优先）。
 // 超过 30 天的旧内容不再优先，和剩下的新闻一起按时间排。
-// 刚发的新闻（6 小时内）排在最上面，最新的在第一条，之后再按上面的规则排。
-const BREAKING = 6 * 36e5;
+const BREAKING = 6 * 36e5, TOP = 6;
 export function blendHome(posts, { now = Date.now(), topics = [], topicCat = {} } = {}) {
   const liked = (p) => topics.includes(p.topic) || topics.some((t) => topicCat[t] === p.category);
   const weight = (p) => at(p) + (liked(p) ? DAY : 0);
-  const byTime = (a, b) => at(b) - at(a);
-  const top = posts.filter((p) => isNews(p) && now - at(p) <= BREAKING).sort(byTime);
+  const top = mixLocal(posts.filter((p) => isNews(p) && now - at(p) <= (isNational(p) ? BREAKING : DAY))).slice(0, TOP);
   posts = posts.filter((p) => !top.includes(p));
   const fresh = posts.filter((p) => !isNews(p) && now - at(p) <= 30 * DAY).sort((a, b) => weight(b) - weight(a));
   const rest = posts.filter((p) => !fresh.includes(p)).sort(byTime);
-  const news = rest.filter((p) => isNews(p) && now - at(p) <= 7 * DAY);
+  const news = mixLocal(rest.filter((p) => isNews(p) && now - at(p) <= 7 * DAY));
   const out = [];
   fresh.forEach((p, i) => { out.push(p); if (i % 3 === 2 && news.length) out.push(news.shift()); });
+  out.push(...news);
   return top.concat(out, rest.filter((p) => !out.includes(p)));
 }
 
